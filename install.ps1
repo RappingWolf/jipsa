@@ -1,0 +1,86 @@
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$repo = 'RappingWolf/jipsa'
+$file = 'Jipsa-windows.zip'
+$mode = if ($args.Count) { $args[0] } else { 'install' }
+$installed = if ($args.Count -gt 1) { $args[1] } else { '' }
+$programs = if ($env:JIPSA_APPS) { $env:JIPSA_APPS } else { Join-Path $env:LOCALAPPDATA 'Programs' }
+$target = Join-Path $programs 'Jipsa'
+$pending = Join-Path $programs '.Jipsa.installing'
+$previous = Join-Path $programs '.Jipsa.previous'
+function Test-Running {
+  [bool](Get-Process -Name Jipsa -ErrorAction SilentlyContinue | Where-Object { $_.Path -and ($_.Path.StartsWith($target + '\') -or $_.Path.StartsWith($previous + '\')) })
+}
+function Switch-Version($from) {
+  if (Test-Path $previous) { Remove-Item -Recurse -Force $previous }
+  if (Test-Path $target) { Move-Item $target $previous }
+  try { Move-Item $from $target } catch {
+    if (Test-Path $previous) { Move-Item $previous $target }
+    throw
+  }
+  Write-Output "Installed $target. The previous version, if any, is kept at $previous."
+  if (-not $env:JIPSA_APPS) {
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Programs') + '\Jipsa.lnk')
+    $shortcut.TargetPath = Join-Path $target 'Jipsa.exe'
+    $shortcut.Save()
+    Start-Process (Join-Path $target 'Jipsa.exe')
+  }
+}
+if ($mode -eq 'finish') {
+  while (Test-Running) { Start-Sleep -Seconds 2 }
+  $claimed = Join-Path $programs ('.Jipsa.installing.' + $PID)
+  try { Move-Item $pending $claimed } catch { return }
+  Switch-Version $claimed
+  return
+}
+if ($mode -eq 'install' -and (Test-Running)) {
+  throw 'Quit Jipsa completely, then run this again. A running app is never replaced.'
+}
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ('jipsa-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $tmp | Out-Null
+function Get-ReleaseFile($name) {
+  if ($env:JIPSA_RELEASE) {
+    $from = Join-Path $env:JIPSA_RELEASE $name
+    if (-not (Test-Path $from)) { return $false }
+    Copy-Item $from (Join-Path $tmp $name)
+    return $true
+  }
+  try {
+    Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$repo/releases/download/latest/$name" -OutFile (Join-Path $tmp $name)
+    return $true
+  } catch {
+    return $false
+  }
+}
+try {
+  $latest = 'unknown'
+  if (Get-ReleaseFile 'Jipsa-build.txt') { $latest = (Get-Content (Join-Path $tmp 'Jipsa-build.txt') -Raw).Trim() }
+  if ($mode -eq 'prepare' -and $latest -eq $installed) {
+    Write-Output 'latest'
+    return
+  }
+  foreach ($name in @($file, 'SHA256SUMS')) {
+    if (-not (Get-ReleaseFile $name)) {
+      throw "Could not download $name from GitHub Releases. Check your connection and run this again."
+    }
+  }
+  $zip = Join-Path $tmp $file
+  $line = Get-Content (Join-Path $tmp 'SHA256SUMS') | Where-Object { ($_ -split '\s+')[1] -eq $file } | Select-Object -First 1
+  if (-not $line -or ($line -split '\s+')[0] -ne (Get-FileHash -Algorithm SHA256 -Path $zip).Hash) {
+    throw "The downloaded $file does not match its SHA256SUMS checksum. Nothing was installed; run this again."
+  }
+  New-Item -ItemType Directory -Force -Path $programs | Out-Null
+  if (Test-Path $pending) { Remove-Item -Recurse -Force $pending }
+  Expand-Archive -Path $zip -DestinationPath $pending
+  Get-ChildItem -Recurse -File $pending | Unblock-File
+  if ($mode -eq 'prepare') {
+    Write-Output "ready $latest"
+    return
+  }
+  if ($mode -eq 'install' -and (Test-Running)) {
+    throw 'Quit Jipsa completely, then run this again. A running app is never replaced.'
+  }
+  Switch-Version $pending
+} finally {
+  Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+}

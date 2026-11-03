@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "module": "ESNext",
+    "rootDirs": ["apps/desktop/renderer", "."]
+  },
+  "include": ["apps/desktop/renderer/conversations/**/*.mjs"],
+  "exclude": ["**/*.test.mjs"]
+}

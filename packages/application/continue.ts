@@ -1,0 +1,52 @@
+import { Data, fail } from "../contracts";
+import { sendDocument } from "./document-send";
+import { validateMacroText } from "./macros";
+import { DocumentRepository, Repository } from "./ports";
+import { WorkTasks, namedWork } from "./work-tasks";
+import { taskLink } from "../tasks";
+import { Workspace } from "./index";
+
+export function continueInWork(
+  repo: Repository & DocumentRepository,
+  source: Data,
+  to: unknown,
+  summary: string,
+  documents: string[],
+  tasks: number[],
+  confirmed?: unknown,
+) {
+  validateMacroText(summary);
+  const target = namedWork(repo, to);
+  if (target.id === source.work_id) fail("이 업무가 아닌 다른 업무를 고르세요");
+  return repo.transaction(() => {
+    const links = [
+        ...documents.map(
+          (document) =>
+            sendDocument(repo, source.work_id, document, target.id, "copy")
+              .link,
+        ),
+        ...tasks.map((number) =>
+          taskLink(
+            new WorkTasks(repo).send(
+              source.work_id,
+              number,
+              target.id,
+              confirmed,
+            ).sent.number,
+          ),
+        ),
+      ],
+      space = new Workspace(repo),
+      now = Date.now() / 1000,
+      { id } = space.newSession(now, {
+        agent: source.agent,
+        cwd: source.cwd,
+        work_id: target.id,
+        initial_prompt: [summary.trim(), links.join("\n")]
+          .filter(Boolean)
+          .join("\n\n"),
+      });
+    space.recordMove(source.id, source.work_id, target.id, now, id);
+    return { work: target.title, session: id, links };
+  });
+}

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" role="img" aria-labelledby="title description">
+  <title id="title">Jipsa</title>
+  <desc id="description">A warm off-white rounded plate holds a yellow sticky note tilted seven degrees, with an ivory shirt collar and a navy bow tie.</desc>
+  <defs>
+    <linearGradient id="plate" x1="390" y1="100" x2="630" y2="924" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFCF5"/>
+      <stop offset="0.6" stop-color="#F5F1E8"/>
+      <stop offset="1" stop-color="#E8E2D7"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="300" y1="214" x2="688" y2="820" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F8DF7F"/>
+      <stop offset="0.52" stop-color="#F4D35E"/>
+      <stop offset="1" stop-color="#F2C14E"/>
+    </linearGradient>
+    <linearGradient id="collarPaper" x1="512" y1="334" x2="512" y2="560" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFCF2"/>
+      <stop offset="1" stop-color="#EDE3C9"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="348" y1="454" x2="676" y2="636" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2B3A4F"/>
+      <stop offset="1" stop-color="#1F2A3A"/>
+    </linearGradient>
+    <filter id="bodyShadow" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#34302A" flood-opacity="0.16"/>
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#34302A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="noteShadow" x="158" y="162" width="708" height="744" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="20" stdDeviation="16" flood-color="#65532D" flood-opacity="0.19"/>
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#65532D" flood-opacity="0.12"/>
+    </filter>
+    <filter id="collarShadow" x="260" y="306" width="504" height="308" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#89601C" flood-opacity="0.17"/>
+    </filter>
+  </defs>
+  <g filter="url(#bodyShadow)">
+    <rect id="body" x="100" y="100" width="824" height="824" rx="185.4" fill="url(#plate)"/>
+    <g id="postIt" transform="rotate(-7 512 512)">
+      <path d="M246 214H778Q804 214 804 240V750Q804 820 734 820H246Q220 820 220 794V240Q220 214 246 214Z" fill="url(#paper)" filter="url(#noteShadow)"/>
+      <g id="butler" transform="translate(64 84) scale(0.875)">
+        <path id="collar" d="M308 334L512 414L716 334L664 560L512 538L360 560L308 334Z" fill="url(#collarPaper)" filter="url(#collarShadow)"/>
+        <path id="bowTie" d="M318 450C304 443 288 454 288 471V613C288 630 304 641 318 634L476 565V568Q476 586 494 586H530Q548 586 548 568V565L706 634C720 641 736 630 736 613V471C736 454 720 443 706 450L548 519V516Q548 498 530 498H494Q476 498 476 516V519L318 450Z" fill="url(#ink)"/>
+      </g>
+    </g>
+  </g>
+</svg>

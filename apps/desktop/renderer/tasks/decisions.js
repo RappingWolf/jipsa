@@ -1,0 +1,92 @@
+import {
+  $,
+  button,
+  element,
+  exposeToScripts,
+  listing,
+  rememberOpen,
+  rpc,
+} from "../common.js";
+import { t, uiLanguage } from "../i18n.js";
+import { openTaskCard } from "./card.js";
+import { openWorkBoard, taskLabel } from "./index.js";
+import { elapsed } from "../time.js";
+let myDecisions = [];
+const openDecisionWorks = new Set();
+export async function refreshMyDecisions() {
+  myDecisions = (await rpc("task_attention")).tasks;
+  drawMyDecisions();
+}
+function decisionItem(task) {
+  const item = button(
+    "",
+    () => openWorkTask(task.work_id, task.number),
+    "item decision-item",
+  );
+  const meta = element(
+    "span",
+    task.blocked
+      ? "↳ " + t(task.answered ? "답 넣음" : "답하기") + " · "
+      : "★ " + t("확인 후 완료") + " · ",
+    task.blocked ? "decision-ask" : "decision-meta",
+  );
+  const since = element("span", elapsed(task.updated));
+  since.dataset.since = task.updated;
+  meta.append(since);
+  item.append(element("span", taskLabel(task), "decision-title"), meta);
+  item.title = task.blocked || task.criteria;
+  return item;
+}
+function drawMyDecisions() {
+  const host = $("my-decisions");
+  const works = new Map((listing.works || []).map((work) => [work.id, work]));
+  const items = myDecisions.filter((task) => works.has(task.work_id));
+  const signature = JSON.stringify([
+    items,
+    items.map((task) => works.get(task.work_id).title),
+    uiLanguage,
+  ]);
+  if (host.dataset.signature === signature) return;
+  host.dataset.signature = signature;
+  host.hidden = !items.length;
+  $("my-decisions-count").textContent = String(items.length);
+  const asks = items.filter((task) => task.blocked && !task.answered);
+  $("my-decisions-asks").textContent = asks.length
+    ? t("답하기") + " " + asks.length
+    : "";
+  const groups = new Map();
+  for (const task of items)
+    groups.set(task.work_id, [...(groups.get(task.work_id) || []), task]);
+  $("my-decisions-list").replaceChildren(
+    ...[...groups].map(([work, tasks]) => {
+      const group = element("details", undefined, "decision-group");
+      rememberOpen(group, openDecisionWorks, work);
+      const summary = element("summary");
+      summary.append(
+        element("span", works.get(work).title, "decision-work"),
+        button(t("보드로 가기"), () => openWorkBoard(work), "decision-board"),
+        element("span", String(tasks.length), "folder-count"),
+      );
+      const waiting = asks.filter((task) => task.work_id === work);
+      if (waiting.length)
+        summary.append(
+          element(
+            "span",
+            t("답하기") + " " + waiting.length + " · " + waiting[0].title,
+            "decision-ask",
+          ),
+        );
+      group.append(summary, ...tasks.map(decisionItem));
+      return group;
+    }),
+  );
+}
+export async function openWorkTask(workId, number) {
+  const [{ tasks }, { documents }] = await Promise.all([
+    rpc("task_list", { work_id: workId }),
+    rpc("document_list", { work_id: workId }),
+  ]);
+  const task = tasks.find((item) => item.number === number);
+  if (task) openTaskCard(task, workId, documents, tasks);
+}
+exposeToScripts({ openWorkTask, refreshMyDecisions }, {});

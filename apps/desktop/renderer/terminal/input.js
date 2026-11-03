@@ -1,0 +1,152 @@
+import { agents } from "../packages/agents/shared.js";
+const promptPrefix = new RegExp(
+  `^\\s*[${Object.values(agents)
+    .map((agent) => agent.prompt ?? "")
+    .join("")}]\\s`,
+);
+export function attachTerminalInput(term, send) {
+  let shiftEnter = false;
+  term.onKey(({ key, domEvent }) => {
+    shiftEnter =
+      key === "\r" &&
+      domEvent.key === "Enter" &&
+      domEvent.shiftKey &&
+      !domEvent.altKey &&
+      !domEvent.ctrlKey &&
+      !domEvent.metaKey;
+  });
+  term.onData((data) => {
+    if (/^\x1b\[<\d+;(?!\d+;\d+[mM]$)/.test(data)) return;
+    const input = shiftEnter && data === "\r" ? "\x1b\r" : data;
+    shiftEnter = false;
+    send(input);
+  });
+}
+
+function terminalPromptStart(line, agent) {
+  const prompt = agents[agent]?.prompt ?? null;
+  if (!prompt) return -1;
+  const text = line.translateToString(false);
+  const prefix = text.match(promptPrefix);
+  return prefix && prefix[0].trim() === prompt ? prefix[0].length : -1;
+}
+
+export function isTerminalPlaceholder(line, cursorX, agent) {
+  if (terminalPromptStart(line, agent) !== cursorX) return false;
+  let hasText = false;
+  for (let x = cursorX; x < line.length; x++) {
+    const cell = line.getCell(x);
+    if (!cell?.getChars().trim()) continue;
+    hasText = true;
+    if (!cell.isDim()) return false;
+  }
+  return hasText;
+}
+
+export function attachInputPresentation(term, agent) {
+  const kind = typeof agent === "function" ? agent : () => agent;
+  const screen = term.element.querySelector(".xterm-screen");
+  const composition = term.element.querySelector(".composition-view");
+  const band = document.createElement("div");
+  band.className = "terminal-input-band";
+  band.setAttribute("aria-hidden", "true");
+  band.hidden = true;
+  screen.prepend(band);
+  const paint = () => {
+    const buffer = term.buffer.active;
+    const y = buffer.baseY + buffer.cursorY;
+    const line = buffer.getLine(y);
+    const visibleY = y - buffer.viewportY;
+    const valid =
+      line &&
+      terminalPromptStart(line, kind()) >= 0 &&
+      visibleY >= 0 &&
+      visibleY < term.rows;
+    band.hidden = !valid;
+    if (!valid) return;
+    const height = screen.clientHeight / term.rows;
+    band.style.top = Math.max(0, visibleY * height - 4) + "px";
+    band.style.height = height + 8 + "px";
+  };
+  term.onRender(paint);
+  term.onScroll(paint);
+  term.onResize(paint);
+  let reentering = false,
+    reenteredAt = 0;
+  for (const type of ["blur", "focus"])
+    term.textarea.addEventListener(
+      type,
+      (event) => {
+        if (reentering) event.stopImmediatePropagation();
+      },
+      true,
+    );
+  const reenter = (why) => {
+    if (reentering || Date.now() - reenteredAt < 3000) return;
+    reentering = true;
+    term.textarea.blur();
+    setTimeout(() => {
+      window.jipsa
+        .refocus()
+        .catch(() => {})
+        .finally(() => {
+          if (
+            !document.activeElement ||
+            document.activeElement === document.body
+          )
+            term.textarea.focus();
+          reentering = false;
+          reenteredAt = Date.now();
+        });
+    }, 150);
+  };
+  globalThis.addEventListener?.("focus", (event) => {
+    if (
+      event.target === event.currentTarget &&
+      document.activeElement === term.textarea
+    )
+      reenter("window focus");
+  });
+  term.textarea.addEventListener(
+    "keydown",
+    (event) => {
+      if (
+        event.keyCode !== 229 &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        /^[\u3131-\u318e]$/.test(event.key ?? "")
+      ) {
+        reenter("plain jamo");
+      }
+    },
+    true,
+  );
+  term.textarea.addEventListener(
+    "compositionstart",
+    () => {
+      const end = term.textarea.value.length;
+      if (term.textarea.selectionStart !== end)
+        term.textarea.setSelectionRange(end, end);
+    },
+    true,
+  );
+  term.textarea.addEventListener("compositionstart", () => {
+    const buffer = term.buffer.active;
+    const line = buffer.getLine(buffer.baseY + buffer.cursorY);
+    composition.style.setProperty(
+      "--ime-cover-width",
+      (screen.clientWidth * (term.cols - buffer.cursorX)) / term.cols + "px",
+    );
+    composition.classList.toggle(
+      "ime-placeholder",
+      !!line && isTerminalPlaceholder(line, buffer.cursorX, kind()),
+    );
+  });
+  term.textarea.addEventListener("compositionend", () =>
+    composition.classList.remove("ime-placeholder"),
+  );
+  term.textarea.addEventListener("blur", () =>
+    composition.classList.remove("ime-placeholder"),
+  );
+}

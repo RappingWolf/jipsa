@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Jipsa</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="alert" role="alert" hidden></div>
+    <div
+      id="document-split"
+      data-pane="step-board"
+      data-view="document"
+      style="height: 100vh"
+    >
+      <section id="step-board-pane" aria-label="기보">
+        <div class="document-heading">
+          <strong id="step-board-title">기보</strong>
+        </div>
+        <div id="step-board-chips" class="step-board-chips"></div>
+        <div id="step-board-finds" class="step-board-finds" hidden></div>
+        <div id="step-board-found" class="step-board-found" hidden></div>
+        <div class="step-board-scene">
+          <div class="step-board-scene-in">
+            <div id="step-board-shelf" class="step-board-shelf" hidden></div>
+            <svg id="step-board-svg" role="img" aria-label="기보"></svg>
+            <div id="step-board-pop" class="step-board-pop" hidden></div>
+          </div>
+        </div>
+        <section id="step-board-talk" class="step-board-talk"></section>
+        <div class="step-board-timeline">
+          <div class="step-board-timeline-top">
+            <button id="step-board-play" type="button">▶ 다시 보기</button>
+            <span id="step-board-clock"></span>
+            <button id="step-board-live" type="button"></button>
+          </div>
+          <div id="step-board-strip" class="step-board-strip">
+            <div id="step-board-segments"></div>
+            <div id="step-board-head" class="step-board-head"></div>
+          </div>
+          <div class="step-board-axis">
+            <span id="step-board-axis-start"></span>
+            <span id="step-board-axis-span"></span>
+            <span id="step-board-axis-end"></span>
+          </div>
+        </div>
+        <div id="step-board-detail" class="step-board-detail"></div>
+        <section id="step-board-ask" class="step-board-ask" hidden>
+          <label for="step-board-ask-text" id="step-board-ask-label"></label>
+          <textarea
+            id="step-board-ask-text"
+            rows="2"
+            maxlength="2000"
+          ></textarea>
+          <div class="step-board-ask-actions">
+            <button id="step-board-ask-send" type="button">
+              다른 AI에게 묻기
+            </button>
+            <small class="muted"
+              >원래 대화는 그대로 두고, 대화를 복제한 AI가 답합니다. 같은 단계에 다시 물으면 앞의 질답을 함께 넘깁니다. 물을 때마다 AI 사용량(구독 한도나 API 요금)이 듭니다.</small
+            >
+          </div>
+          <div id="step-board-ask-answer"></div>
+        </section>
+        <ol id="step-board-steps" class="step-board-steps"></ol>
+        <dialog id="step-board-viewer" class="step-board-viewer">
+          <div class="step-board-viewer-head">
+            <div>
+              <strong id="step-board-viewer-title"></strong>
+              <div id="step-board-viewer-sub" class="muted"></div>
+            </div>
+            <button id="step-board-viewer-close" type="button" aria-label="닫기">×</button>
+          </div>
+          <div id="step-board-viewer-body" class="step-board-viewer-body"></div>
+          <p id="step-board-viewer-foot" class="muted"></p>
+        </dialog>
+      </section>
+    </div>
+    <script src="build.js"></script>
+    <script type="module" src="common.js"></script>
+    <script type="module" src="settings/choices.js"></script>
+    <script type="module" src="i18n.js"></script>
+    <script type="module" src="documents/markdown.js"></script>
+    <script type="module" src="step-board/model.js"></script>
+    <script type="module" src="step-board/view.js"></script>
+    <script type="module" src="step-board/panel.js"></script>
+    <script type="module" src="step-board/ask.js"></script>
+    <script type="module" src="step-board/index.js"></script>
+    <script type="module" src="step-board/window.js"></script>
+  </body>
+</html>

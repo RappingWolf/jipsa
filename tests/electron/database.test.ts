@@ -1,0 +1,142 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
+import {
+  SqliteRepository,
+  movedDocumentTables,
+  schemaVersion,
+} from "../../packages/persistence";
+import { taskStatuses } from "../../packages/tasks/shared";
+import {
+  documentStates,
+  documentStatusActors,
+} from "../../packages/documents/shared";
+import { workStatuses } from "../../packages/works/shared";
+import { memoAuthors, memoStatuses } from "../../packages/memos/shared";
+import { noteColors } from "../../packages/contracts/shared";
+import { sessionMarks } from "../../packages/conversations/shared";
+import { deployStates } from "../../packages/deploys/shared";
+
+test("a new database has exactly these tables and columns at the current version", () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-shape-"));
+  try {
+    new SqliteRepository(join(dir, "work.db")).close();
+    const db = new DatabaseSync(join(dir, "work.db"), { readOnly: true });
+    const tables = db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+      )
+      .all()
+      .map(({ name }) => String(name));
+    const shape = tables.map(
+      (table) =>
+        table +
+        ": " +
+        db
+          .prepare(`PRAGMA table_info(${table})`)
+          .all()
+          .map(({ name }) => name)
+          .join(" "),
+    );
+    const version = db.prepare("PRAGMA user_version").get()?.user_version;
+    db.close();
+    assert.equal(version, schemaVersion);
+    assert.deepEqual(shape, [
+      "daily_notes: id kind title color width body_json position side_position shown updated",
+      "daily_reports: id agent written writer",
+      "deploy_items: deploy_id work_id number services_json state updated note link",
+      "deploy_orders: deploy_id work_id why",
+      "deploy_services: deploy_id service state updated",
+      "deploys: id name planned_on closed_at note",
+      "document_drawings: work_id document_id version shapes_json updated",
+      "document_favorites: work_id document_id",
+      "document_folders: work_id document_id folder",
+      "document_notes: id work_id document_id version quote text created updated line_start line_end sent resolved reply replied",
+      "document_paths: work_id document_id path",
+      "document_progress: work_id document_id version aspect status evidence updated actor revision",
+      "document_purposes: work_id document_id purpose",
+      "document_reads: work_id document_id session version",
+      "document_refs: work_id document_id refs_json",
+      "document_tags: work_id document_id tag",
+      "document_transfers: kind from_work_id from_document_id from_version to_work_id to_document_id name sent_at",
+      "memos: id content version created updated_at status archived name color work_id task width height rotation position author card_x card_y session_id opacity remind_on board step place",
+      "notices: id session_id work_id text took source created read",
+      "session_agents: session_id agents ended updated_at",
+      "session_guides: session_id work_id",
+      "session_moves: session_id from_work_id to_work_id moved_at continued_as",
+      "sessions: id version agent cwd created updated_at title provider_session_id launched_at work_id initial_prompt model effort hidden mark last_used_at",
+      "task_links: work_id number other_work_id other_number created",
+      "user_macros: id title description instruction include_context created updated",
+      "work_documents: document_id work_id kind version name content sha256 bases created",
+      "work_tasks: work_id number title criteria status important blocked evidence record_json done_by done_at version created updated kind story position parent",
+      "works: id title brief references_json created status version kind show_deploy_tag",
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("every CHECK list in a new database allows exactly the members of the definition it mirrors", () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-checks-"));
+  try {
+    new SqliteRepository(join(dir, "work.db")).close();
+    const db = new DatabaseSync(join(dir, "work.db"), { readOnly: true });
+    const checks: [string, string, readonly string[]][] = [
+      ["work_tasks", "status", taskStatuses],
+      [
+        "document_progress",
+        "aspect='document' AND status",
+        Object.keys(documentStates),
+      ],
+      ["document_progress", "actor", Object.keys(documentStatusActors)],
+      ["works", "status", workStatuses],
+      ["memos", "color", noteColors],
+      ["memos", "status", memoStatuses],
+      ["memos", "author", memoAuthors],
+      ["sessions", "mark", sessionMarks],
+      ["deploy_items", "state", deployStates],
+    ];
+    const allowed = checks.map(([table, column]) => {
+      const { sql } = db
+        .prepare("SELECT sql FROM sqlite_master WHERE name = ?")
+        .get(table) as { sql: string };
+      const list = sql.match(new RegExp(`\\b${column} IN \\(([^)]*)\\)`));
+      return [...(list?.[1] ?? "").matchAll(/'([^']*)'/g)]
+        .map((m) => m[1])
+        .sort();
+    });
+    db.close();
+    assert.deepEqual(
+      allowed,
+      checks.map(([, , members]) => [...members].sort()),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("moving a document to another Work carries every table that holds its rows", () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-move-"));
+  try {
+    new SqliteRepository(join(dir, "work.db")).close();
+    const db = new DatabaseSync(join(dir, "work.db"), { readOnly: true });
+    const holding = (
+      db
+        .prepare(
+          "SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND c.name = 'document_id'",
+        )
+        .all() as { name: string }[]
+    ).map((row) => row.name);
+    db.close();
+    const deleted = ["document_folders"];
+    assert.deepEqual(
+      holding.filter((table) => !deleted.includes(table)).sort(),
+      [...movedDocumentTables].sort(),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

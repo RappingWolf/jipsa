@@ -1,0 +1,87 @@
+name: check
+on: [push, pull_request]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - if: runner.os == 'macOS'
+        run: npm run format:check
+      - run: npm test
+        timeout-minutes: 10
+      - if: runner.os == 'macOS'
+        run: npm run verify
+      - if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $failed = 0
+          function Probe($label, $name) {
+            Write-Output "== $label"
+            where.exe $name
+            node scripts/windows-cli-probe.cjs $name
+            if ($LASTEXITCODE) { $script:failed = 1 }
+          }
+          npm install -g @openai/codex
+          Probe 'codex from npm' codex
+          npm uninstall -g @openai/codex
+          irm https://chatgpt.com/codex/install.ps1 | iex
+          Probe 'codex from the PowerShell installer, PATH not refreshed' codex
+          npm install -g @anthropic-ai/claude-code
+          Probe 'claude from npm' claude
+          npm uninstall -g @anthropic-ai/claude-code
+          irm https://claude.ai/install.ps1 | iex
+          Probe 'claude from the PowerShell installer, PATH not refreshed' claude
+          exit $failed
+      - run: node scripts/package.cjs
+      - if: runner.os == 'macOS'
+        run: |
+          ditto -c -k --keepParent build/.electron-stage/Jipsa-darwin-arm64/Jipsa.app Jipsa-mac.zip
+          git log -1 --format=%cd-%h --date=format:%Y.%m.%d > Jipsa-build.txt
+      - if: runner.os == 'Windows'
+        run: Compress-Archive -Path build/.electron-stage/Jipsa-win32-x64/* -DestinationPath Jipsa-windows.zip
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="build-${{ github.sha }}"
+          gh release view "$tag" -R "${{ github.repository }}" > /dev/null 2>&1 || gh release create "$tag" -R "${{ github.repository }}" --target "${{ github.sha }}" --prerelease --title "$tag" --notes "Build files on their way to Latest." || true
+          gh release upload "$tag" Jipsa-* -R "${{ github.repository }}" --clobber
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "build-${{ github.sha }}" -R "${{ github.repository }}" -p "Jipsa-*"
+          sha256sum Jipsa-mac.zip Jipsa-windows.zip > SHA256SUMS
+          notes="Build $(cat Jipsa-build.txt). Install with the one-line command in the README."
+          if gh release view latest -R "${{ github.repository }}" > /dev/null 2>&1; then
+            gh release upload latest Jipsa-mac.zip Jipsa-windows.zip SHA256SUMS Jipsa-build.txt -R "${{ github.repository }}" --clobber
+            gh api -X PATCH "repos/${{ github.repository }}/git/refs/tags/latest" -f sha="${{ github.sha }}" -F force=true
+            gh release edit latest -R "${{ github.repository }}" --title "Latest" --notes "$notes"
+          else
+            gh release create latest Jipsa-mac.zip Jipsa-windows.zip SHA256SUMS Jipsa-build.txt -R "${{ github.repository }}" --target "${{ github.sha }}" --title "Latest" --notes "$notes"
+          fi
+          gh release list -R "${{ github.repository }}" --json tagName --jq '.[].tagName | select(startswith("build-"))' | while read tag; do gh release delete "$tag" -R "${{ github.repository }}" --cleanup-tag --yes; done

@@ -1,0 +1,8 @@
+.DS_Store
+build/
+*.db
+*.db-*
+node_modules/
+dist/
+.env*
+*.bak

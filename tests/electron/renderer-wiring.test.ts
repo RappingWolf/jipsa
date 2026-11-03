@@ -1,0 +1,561 @@
+import { test } from "node:test";
+import * as contractsShared from "../../packages/contracts/shared";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import * as ts from "typescript";
+import {
+  Request,
+  dailyWidths,
+  requests,
+  serviceNameMaxLength,
+} from "../../packages/contracts";
+import {
+  documentEvidenceMaxLength,
+  documentKinds,
+  documentNoteMaxLength,
+  documentQuoteMaxLength,
+  documentStates,
+} from "../../packages/documents/shared";
+import { workStatuses, workStatusNames } from "../../packages/works/shared";
+import { memoMaxLength } from "../../packages/memos/shared";
+import { sessionMarkNames } from "../../packages/conversations/shared";
+import {
+  deployNameMaxLength,
+  deployStateNames,
+} from "../../packages/deploys/shared";
+import {
+  taskStartStatuses,
+  taskTextMaxLength,
+  taskTitleMaxLength,
+} from "../../packages/tasks/shared";
+import {
+  activityAgentStates,
+  activityKinds,
+  imageMaxBytes,
+  noteColorNames,
+  noteColors,
+  noticeKeepDays,
+  noticeKeepNames,
+  noticeMaxCounts,
+  promptMaxLength,
+  reportBoardMaxColumns,
+  reportCells,
+  reportListMaxColumns,
+} from "../../packages/contracts/shared";
+import { saidLimit } from "../../packages/activity/shared";
+import { loadRendererModule } from "./renderer-module";
+
+test("session renderer controls all have DOM targets after removing work panels", () => {
+  const root = join(__dirname, "../../apps/desktop/renderer");
+  const html = readFileSync(join(root, "index.html"), "utf8");
+  const ids = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+  const dynamic = [
+    "works/index.js",
+    "documents/notes.js",
+    "documents/diff.js",
+    "documents/status.js",
+    "handoff.js",
+    "macros/index.js",
+  ]
+    .map((file) => readFileSync(join(root, file), "utf8"))
+    .join("\n");
+  for (const match of dynamic.matchAll(/\.id = "([^"]+)"/g)) ids.add(match[1]);
+  const source = join(__dirname, "../../../apps/desktop/renderer");
+  for (const file of readdirSync(source, { recursive: true }) as string[])
+    if (/\.m?js$/.test(file))
+      for (const match of readFileSync(join(source, file), "utf8").matchAll(
+        /\$\("([^"]+)"\)/g,
+      ))
+        assert.ok(
+          ids.has(match[1]),
+          `${file} references missing control ${match[1]}`,
+        );
+  for (const removed of [
+    "works",
+    "workflow",
+    "workflow-summary",
+    "open-workflow",
+    "document-tools",
+    "documents-guide",
+    "context",
+    "target-work",
+    "handoff",
+    "remind",
+    "work-detail",
+    "work-overview",
+  ])
+    assert.equal(ids.has(removed), false);
+});
+
+test("the board window and the main window show the same step board below the main window's side header", () => {
+  const root = join(__dirname, "../../apps/desktop/renderer");
+  const pane = (file: string) => {
+    const html = readFileSync(join(root, file), "utf8")
+      .replace(/\s+/g, " ")
+      .replace(/\s*([<>])\s*/g, "$1");
+    const start = html.indexOf('<section id="step-board-pane"');
+    assert.notEqual(start, -1, file + " is missing the step board");
+    const tags = /<\/?section\b[^>]*>/g;
+    tags.lastIndex = start;
+    for (let depth = 0, tag; (tag = tags.exec(html));)
+      if (!(depth += tag[0][1] === "/" ? -1 : 1))
+        return html.slice(start, tags.lastIndex);
+    assert.fail(file + " has an unclosed step board");
+  };
+  const main = pane("index.html");
+  const header = /<div class="side-head">.*?<\/div>/;
+  assert.match(main, header);
+  assert.equal(main.replace(header, ""), pane("step-board.html"));
+});
+
+test("board window page has every control its scripts use", () => {
+  const root = join(__dirname, "../../apps/desktop/renderer");
+  const html = readFileSync(join(root, "step-board.html"), "utf8");
+  const ids = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+  for (const file of [
+    "common.js",
+    "step-board/model.js",
+    "step-board/view.js",
+    "step-board/panel.js",
+    "step-board/ask.js",
+    "step-board/index.js",
+    "step-board/window.js",
+  ])
+    for (const match of readFileSync(join(root, file), "utf8").matchAll(
+      /\$\("([^"]+)"\)/g,
+    ))
+      assert.ok(
+        ids.has(match[1]),
+        `${file} references missing control ${match[1]}`,
+      );
+});
+
+test("board window sends only requests the request table allows from it", () => {
+  const root = join(__dirname, "../../apps/desktop/renderer");
+  const html = readFileSync(join(root, "step-board.html"), "utf8");
+  const sent: string[] = [];
+  for (const [, file] of html.matchAll(
+    /<script (?:type="module" )?src="([^"]+)"/g,
+  )) {
+    const text = readFileSync(join(root, file), "utf8");
+    assert.doesNotMatch(
+      text,
+      /(?<!function )\brpc\((?!\s*")/,
+      `${file} sends a request without writing its name`,
+    );
+    for (const [, action] of text.matchAll(/\brpc\(\s*"([a-z_]+)"/g))
+      sent.push(action);
+  }
+  assert.ok(sent.includes("activity_boards"));
+  for (const action of sent)
+    assert.ok(
+      requests[action as Request]?.stepBoard,
+      `${action} is not allowed from the board window`,
+    );
+});
+
+test("every Korean label a definition hands to t() has an English translation", () => {
+  const { translations } = contractsShared;
+  for (const label of [
+    ...Object.values(workStatusNames),
+    ...Object.values(noteColorNames),
+    ...Object.values(noticeKeepNames),
+    ...noticeMaxCounts.map((count) => count + "개"),
+    ...Object.values(sessionMarkNames),
+    ...Object.values(documentStates),
+    ...Object.values(documentKinds),
+  ])
+    assert.ok(translations[label], `${label} has no English translation`);
+  const packages = join(__dirname, "../../../packages");
+  const labels = (readdirSync(packages, { recursive: true }) as string[])
+    .filter((file) => file.endsWith(".ts"))
+    .flatMap((file) => [
+      ...readFileSync(join(packages, file), "utf8").matchAll(
+        /\bexpectVersion\(([^()]*)\)/g,
+      ),
+    ])
+    .map((call) => call[1].match(/"([^"]+)"\s*,?\s*$/)?.[1] ?? "대화");
+  for (const message of [
+    "업무 상태: " +
+      workStatuses.map((s) => `${s}(${workStatusNames[s]})`).join(", "),
+    "새 Task의 상태: " + taskStartStatuses.join(", "),
+    `메모 색은 ${noteColors.join(", ")} 중 하나입니다`,
+    `포스트잇 색은 ${noteColors.join("·")} 중 하나입니다`,
+    `포스트잇 너비는 ${dailyWidths.join("·")} 중 하나입니다`,
+    `리스트의 칸은 '이름:종류'로 쓰고 종류는 ${reportCells.join("·")} 중 하나입니다`,
+    `달력의 일정은 '2026-12-10|파트너 회의'처럼 날짜(YYYY-MM-DD, 여러 날은 시작~끝)와 내용을 |로 나눠 쓰고, 색은 그 뒤에 |${noteColors.join("·")} 중 하나로 붙입니다`,
+    `알림 보관 기간은 ${noticeKeepDays.join("·")}일 중 하나입니다`,
+    `알림 최대 개수는 ${noticeMaxCounts.join("·")} 중 하나입니다`,
+    ...labels.map(
+      (label) => `${label}가 변경되었습니다. 최신 상태를 조회하세요`,
+    ),
+  ])
+    assert.ok(translations[message], `${message} has no English translation`);
+});
+
+test("every error message the app can show has an English translation", () => {
+  const { t } = loadRendererModule(
+    "i18n.js",
+    {
+      "./common.js": { error() {}, exposeToScripts() {} },
+      "./packages/contracts/shared.js": contractsShared,
+    },
+    {
+      window: { jipsa: { language: "en" } },
+      document: { documentElement: {}, addEventListener() {} },
+    },
+  );
+  type Part = string | null;
+  const joined = (left: Part[][], right: Part[][]) =>
+    left.flatMap((l) => right.map((r) => [...l, ...r]));
+  const messages = (node: ts.Node): Part[][] => {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+      return [[node.text]];
+    if (ts.isParenthesizedExpression(node)) return messages(node.expression);
+    if (ts.isConditionalExpression(node))
+      return [...messages(node.whenTrue), ...messages(node.whenFalse)];
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.PlusToken
+    )
+      return joined(messages(node.left), messages(node.right));
+    if (ts.isTemplateExpression(node))
+      return node.templateSpans.reduce<Part[][]>(
+        (all, span) =>
+          joined(joined(all, messages(span.expression)), [[span.literal.text]]),
+        [[node.head.text]],
+      );
+    return [[null]];
+  };
+  const keys = Object.keys(contractsShared.translations);
+  let checked = 0;
+  for (const dir of ["packages", "apps/desktop/main", "apps/cli"]) {
+    const root = join(__dirname, "../../..", dir);
+    for (const file of readdirSync(root, { recursive: true }) as string[])
+      if (file.endsWith(".ts")) {
+        const visit = (node: ts.Node) => {
+          if (
+            ts.isCallExpression(node) &&
+            node.expression.getText() === "fail" &&
+            node.arguments[0]
+          )
+            for (const parts of messages(node.arguments[0])) {
+              const filled = (sample: string) =>
+                parts.map((part) => part ?? sample).join("");
+              if (!/[가-힣]/.test(filled("1"))) continue;
+              checked++;
+              const shape = new RegExp(
+                `^${parts.map((part) => (part === null ? "[\\s\\S]+" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("")}$`,
+              );
+              assert.ok(
+                ["1", "L1"].some(
+                  (sample) =>
+                    !/[가-힣]/.test(contractsShared.english(filled(sample))),
+                ) || keys.some((key) => shape.test(key)),
+                `${dir}/${file}: ${filled("…")} has no English translation`,
+              );
+            }
+          ts.forEachChild(node, visit);
+        };
+        visit(
+          ts.createSourceFile(
+            file,
+            readFileSync(join(root, file), "utf8"),
+            ts.ScriptTarget.ES2022,
+            true,
+          ),
+        );
+      }
+  }
+  assert.ok(checked > 300);
+  for (const message of [
+    "요약을 적으세요",
+    "체크리스트 항목을 적으세요",
+    ...[
+      "업무 이름",
+      "요청",
+      "참고자료",
+      "이슈 번호",
+      "대화 이름",
+      "매크로 이름",
+    ].map((label) => `${label}: 비어 있지 않은 문자열이 필요합니다`),
+  ])
+    assert.doesNotMatch(t(message), /[가-힣]/, message);
+});
+
+test("every templated error message has an English pattern", () => {
+  for (const message of [
+    "이미지는 20MB 이내로 첨부하세요",
+    "머지 커밋이 없는 서비스는 배포에 묶을 수 없습니다: payment-api, auth-api. 머지한 뒤 payment-api@커밋으로 적어 묶고, 머지 전이거나 revert했으면 묶지 마세요(이미 묶였으면 배포에서 빼세요)",
+    "스토리 #3은 배포에 직접 넣지 않습니다. 이번 배포에 나가는 카드를 하나씩 넣으세요. 카드를 넣으면 스토리도 그 배포에 함께 보입니다",
+    '열린 배포 "acme 12-08"이 이미 있습니다. 다른 이름을 쓰거나, 합치려면 항목을 그 배포에 다시 묶으세요',
+    "순서 사유는 1000자 이내로 적으세요",
+    "배포 순서가 제자리로 돌아옵니다: payment-api → auth-api → payment-api. 화살표를 적은 곳: payment-api → auth-api Checkout #3; auth-api → payment-api L2. 업무별 사유: Checkout token first; Login 사유 없음. 아무것도 바꾸지 않았습니다. 화살표마다 어기면 깨지는 것을 견줘, 어느 화살표를 뺄지 논의해 정하세요",
+    "배포 순서가 제자리로 돌아옵니다: payment-api → auth-api → payment-api. 화살표를 적은 곳: payment-api → auth-api L1. 업무별 사유: 없음. 아무것도 바꾸지 않았습니다. 화살표마다 어기면 깨지는 것을 견줘, 어느 화살표를 뺄지 논의해 정하세요",
+    '이번에 안 나가는 항목(머지 안 됨 등)은 배포에 남기지 말고 jipsa deploy remove "배포 이름" N --why "이유"로 빼세요. 서비스 하나만 밀리면 서비스 이름에 delayed를 쓰세요',
+    "acme 12-08에 #3 항목이 없습니다",
+    "acme 12-08에 web 서비스가 없습니다. 이 배포의 서비스: payment-api, auth-api",
+    '서비스가 다 나가지 않은 항목 2개가 있습니다. 나간 서비스는 jipsa deploy mark "acme 12-08" 서비스 deployed로 표시하고, 이번에 안 나가는 항목이 있으면 사람에게 확인받은 답을 --confirmed에 적어 닫으세요',
+    '채택하거나 채택된 판을 바꾸려면 대화에서 사람에게 묻고, 받은 답을 넣어 다시 기록하세요: status doc-1 2 adopted --reason "…" --revision 4 --confirmed "who answered, when and what". 고칠 내용이 있으면 새 판으로 저장하세요',
+    "대응은 4,000자 이내의 글로 적으세요",
+    "메모는 4,000자, 인용은 2,000자 이내의 일반 텍스트를 사용하세요",
+    "지시문이 16,000자를 넘습니다. 메모를 나누어 선택하세요",
+    "지시문은 1~16000자여야 하며 터미널 제어문자를 포함할 수 없습니다",
+    "spec 문서에 v3 판이 없습니다. 최신 판은 v2입니다",
+    "#4은 #3과 같은 칸(스토리·상태)에 있지 않습니다",
+    "#3은 스토리가 아닙니다",
+    "#3 Task는 아직 열려 있습니다. 남은 일은 그 Task에서 하세요",
+    "#3은 Task가 아닙니다",
+    "--met 뒤에는 완료 조건 번호(1부터)와 그 답을 적으세요: x",
+    "완료 조건 2번: 확인한 방식과 결과를 적으세요",
+    "스토리 #3에는 머지 커밋(--merged)과 배포 노트(--deploy-note)를 적지 않습니다. 배포에는 카드만 들어가니 그 변경을 머지한 카드에 적으세요. 카드를 배포에 넣으면 스토리도 그 배포에 함께 보입니다",
+    "카드에 없는 PR입니다: https://example.com/acme/pull/1",
+    "카드에 없는 참고자료입니다: https://example.com/spec",
+    "관련 Task에 없는 번호입니다: 7",
+    '★ 카드의 완료 조건은 대화에서 사람에게 바꿔도 되는지 묻고, 받은 답을 넣어 다시 고치세요: task note 3 --criteria "…" --confirmed "who answered, when and what"',
+    "체크리스트 4번이 없습니다. task 3로 목록을 확인하세요",
+    "완료 조건은 2개입니다. 3번 조건은 없습니다",
+    "완료 조건 2번의 답이 겹칩니다. 상태 하나와 설명 하나만 적으세요",
+    "질문 2번이 없습니다",
+    "답이 없는 질문이 2개입니다. --question K로 답할 질문을 고르세요(K는 질문 순서, 1부터)",
+    "답할 질문이 없습니다. task 3의 replies를 확인하세요",
+    '--story에는 받는 업무(Checkout)의 스토리 번호를 적으세요. 그 업무에 #5이 없습니다. jipsa board --work "Checkout"로 확인하세요',
+    '★ Task는 대화에서 사람에게 넘겨도 되는지 묻고, 받은 답을 넣어 다시 넘기세요: jipsa task send 3 "Checkout" --confirmed "who answered, when and what"',
+    "업무를 찾을 수 없습니다: Billing. 진행 중인 업무: Checkout, Login",
+    "실행 중으로 보이는 서브에이전트에 reviewer이(가) 없습니다. jipsa agent list로 확인하세요",
+    "작업본 자리에 파일을 쓸 수 없어 아무것도 바꾸지 않았습니다(EACCES): /tmp/acme/spec.md. 이 경로에 쓸 수 있게 한 뒤 같은 명령을 다시 실행하세요",
+    "대화가 변경되었습니다. 최신 상태를 조회하세요",
+    "payment-api보다 먼저 나갈 서비스 이름을 +로 이어 적으세요. 자기 자신은 적지 않습니다",
+    "payment-api를 한 항목에 두 번 적었습니다",
+    "메모 색은 yellow, pink, sky, green, purple 중 하나입니다",
+    "메모 투명도는 0.2에서 1 사이로 보내세요",
+    "메모는 20,000자 이내로 작성하세요",
+    "이 데이터는 더 새 버전의 Jipsa가 DB v42로 올렸습니다. 이 앱은 v41까지 엽니다. 새 버전을 다시 설치하세요",
+    "이 데이터는 더 새 버전의 Jipsa가 DB v42로 올렸습니다. 이 앱은 v41까지 엽니다. 새 버전을 다시 설치하세요. 올리기 전 데이터는 /tmp/acme/work.db.before-v42-1에 있습니다",
+    "다른 대화가 이 문서를 v3로 저장했습니다. 이 대화가 읽은 판은 v2입니다. jipsa read doc-1로 최신 판을 읽고 바뀐 부분을 합친 뒤 다시 저장하세요",
+    "이 대화는 이 문서의 최신 판(v3)을 읽지 않았습니다. jipsa read doc-1로 읽고 바뀐 부분을 합친 뒤 저장하세요",
+    "claude CLI가 이 컴퓨터에 없습니다. 터미널에서 아래 줄로 설치하고 Jipsa를 다시 여세요.\nnpm install -g example\n이미 설치했다면 터미널에서 'which claude'로 나온 폴더가 PATH에 있는지 확인하세요. 찾아본 곳: /usr/local/bin, /opt/homebrew/bin, PATH의 폴더 3곳",
+    "다른 AI가 답하지 못했습니다 (종료 1): boom",
+    '닫힌 Task는 사람만 다시 엽니다. 남은 일이 있으면 이 Task에 이어 새로 올리세요: task add "요약" --from 3',
+    'review는 ★ Task만 받습니다. 묻지 말고 닫으세요: task move 3 done --evidence "…". 사람의 확인이 필요하다고 판단하면 task note 3 --important yes로 표시한 뒤 올리세요',
+    'review와 done에는 실제로 확인한 근거가 필요합니다: task move 3 done --evidence "…"',
+    '★ 카드는 대화에서 사람에게 닫아도 되는지 묻고, 받은 답을 넣어 다시 옮기세요: task move 3 done --evidence "…" --confirmed "who answered, when and what". 답을 기다리는 동안은 review로 올리세요: task move 3 review --evidence "…"',
+    '리뷰 카드는 사람이 닫으라고 할 때만 닫습니다. approve를 줬으면 task note 3 --pr-state "…" approved만 적어 두고, 닫으라는 말을 들었으면 그 말을 넣어 다시 옮기세요: task move 3 done --evidence "…" --confirmed "who answered, when and what"',
+    '취소에는 하지 않기로 한 이유가 필요합니다: task move 3 cancelled --evidence "…"',
+    '★ 카드는 대화에서 사람에게 취소해도 되는지 묻고, 받은 답을 넣어 다시 옮기세요: task move 3 cancelled --evidence "…" --confirmed "who answered, when and what"',
+    '한 일을 적으세요: task note 3 --did "…"',
+    '완료 조건 2번의 답이 없습니다. task note 3 --met·--unchecked·--differs·--decide 2 "…" 중 하나로 적으세요',
+    '어딜 보면 알 수 있는지 적으세요: task note 3 --see "…"',
+    '완료 조건 1, 2번의 답이 --met이 아니라 완료할 수 없습니다. 확인했으면 task note 3 --met 1 "확인한 방식과 결과"로 고치고, 조건이 바뀌었으면 task note 3 --criteria "…"로 고친 뒤 다시 답하세요. 사람 판단이 필요하면 --important yes로 표시하고 review로 올리세요',
+    "카드에 없는 PR입니다. --pr로 먼저 붙이세요: https://example.com/acme/pull/1",
+    "PR 상태는 open, approved, closed, merged, reverted 가운데 하나로 적으세요",
+  ])
+    assert.doesNotMatch(contractsShared.english(message), /[가-힣]/, message);
+});
+
+test("every Korean text, title, aria-label and placeholder in the window pages has an English translation", () => {
+  const { translations } = contractsShared;
+  const root = join(__dirname, "../../apps/desktop/renderer");
+  for (const file of ["index.html", "step-board.html"]) {
+    const body = readFileSync(join(root, file), "utf8").replace(
+      /<(script|style|textarea|title)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/g,
+      "",
+    );
+    for (const [, text] of [
+      ...body.matchAll(/>([^<]*)</g),
+      ...body.matchAll(/\s(?:title|aria-label|placeholder)="([^"]*)"/g),
+    ]) {
+      const key = text.trim().replace(/\s+/g, " ");
+      if (/[가-힣]/.test(key) && key !== "한국어")
+        assert.ok(
+          translations[key],
+          `${file}: ${key} has no English translation`,
+        );
+    }
+  }
+});
+
+test("every limit a translated text states is the limit its check enforces", () => {
+  const { t } = loadRendererModule(
+    "i18n.js",
+    {
+      "./common.js": { error() {}, exposeToScripts() {} },
+      "./packages/contracts/shared.js": contractsShared,
+    },
+    {
+      window: { jipsa: { language: "en" } },
+      document: { documentElement: {}, addEventListener() {} },
+    },
+  );
+  const count = (n: number) => n.toLocaleString("en-US"),
+    mb = imageMaxBytes / 1024 / 1024,
+    attach = `PNG, JPEG, WebP 이미지를 각각 ${mb}MB 이내로 첨부하세요.`;
+  assert.ok(
+    readFileSync(
+      join(__dirname, "../../apps/desktop/renderer/terminal/index.js"),
+      "utf8",
+    ).includes(`t("${attach}")`),
+    `terminal/index.js does not say ${attach}`,
+  );
+  for (const [korean, english] of [
+    [
+      `요약은 ${taskTitleMaxLength}자 이내 한 줄로 입력하세요`,
+      `up to ${taskTitleMaxLength} characters`,
+    ],
+    [
+      `작업 내용: 제어문자 없이 ${count(taskTextMaxLength)}자까지 입력하세요`,
+      `up to ${count(taskTextMaxLength)} characters`,
+    ],
+    [
+      `메모는 ${count(memoMaxLength)}자 이내로 작성하세요`,
+      `up to ${count(memoMaxLength)} characters`,
+    ],
+    [
+      `배포 이름은 ${deployNameMaxLength}자 이내로 적으세요`,
+      `up to ${deployNameMaxLength} characters`,
+    ],
+    [
+      `서비스 이름은 ${serviceNameMaxLength}자 이내로 적으세요`,
+      `up to ${serviceNameMaxLength} characters`,
+    ],
+    [
+      `체크리스트 항목은 ${taskTitleMaxLength}자 이내 한 줄로 입력하세요`,
+      `up to ${taskTitleMaxLength} characters`,
+    ],
+    [
+      `메모는 ${count(documentNoteMaxLength)}자, 인용은 ${count(documentQuoteMaxLength)}자 이내의 일반 텍스트를 사용하세요`,
+      `notes up to ${count(documentNoteMaxLength)} characters, quotes up to ${count(documentQuoteMaxLength)}`,
+    ],
+    [
+      `근거는 제어문자 없이 ${count(documentEvidenceMaxLength)}자까지 입력하세요`,
+      `up to ${count(documentEvidenceMaxLength)} characters`,
+    ],
+    [`이미지는 ${mb}MB 이내로 첨부하세요`, `up to ${mb} MB`],
+    [
+      `지시문은 1~${promptMaxLength}자여야 하며 터미널 제어문자를 포함할 수 없습니다`,
+      `1 to ${count(promptMaxLength)} characters`,
+    ],
+    [
+      `지시문이 ${count(promptMaxLength)}자를 넘습니다. 메모를 나누어 선택하세요`,
+      `over ${count(promptMaxLength)} characters`,
+    ],
+    [attach, `up to ${mb}MB each`],
+    [
+      `리스트의 칸은 1~${reportListMaxColumns}개로 정하세요`,
+      `1 to ${reportListMaxColumns} columns`,
+    ],
+    [
+      `보드의 칸은 1~${reportBoardMaxColumns}개로 정하세요`,
+      `1 to ${reportBoardMaxColumns} columns`,
+    ],
+    [`최근 ${saidLimit}개`, `Latest ${saidLimit}`],
+  ])
+    assert.ok(
+      t(korean).includes(english),
+      `${korean} translates to ${t(korean)}, not ${english}`,
+    );
+});
+
+test("every memo colour, Work status, deploy state and document state has its own style", () => {
+  const css = readFileSync(
+    join(__dirname, "../../apps/desktop/renderer/style.css"),
+    "utf8",
+  );
+  const base = css.match(/\[data-color\] \{\s*--paper: var\(--memo-(\w+)\)/);
+  for (const color of noteColors)
+    assert.ok(
+      color === base?.[1] || css.includes(`[data-color="${color}"]`),
+      `memo colour ${color} has no style`,
+    );
+  const styled = (block: string, member: string) =>
+    new RegExp(
+      `\\.${block}(?:\\.${member}\\b|:is\\([^)]*\\.${member}\\b)`,
+    ).test(css);
+  for (const width of dailyWidths)
+    assert.ok(
+      css.includes(`.daily-note[data-width="${width}"]`),
+      `daily report width ${width} has no style`,
+    );
+  for (const status of workStatuses)
+    assert.ok(styled("state-badge", status), `Work ${status} has no style`);
+  for (const state of Object.keys(deployStateNames))
+    assert.ok(styled("deploy-badge", state), `deploy ${state} has no style`);
+  for (const state of Object.keys(documentStates))
+    for (const block of ["state-badge", "document-status-button"])
+      assert.equal(
+        styled(block, state),
+        state !== "draft",
+        `${block} for document ${state} is styled wrongly`,
+      );
+});
+
+test("every step kind and subagent state has its step board and session list wording", () => {
+  const { stepBoardAgentWords, stepBoardKinds } = loadRendererModule(
+    "step-board/model.js",
+    {
+      "../common.js": { exposeToScripts() {} },
+      "../i18n.js": {},
+    },
+  );
+  assert.deepEqual(
+    Object.keys(stepBoardKinds).sort(),
+    [...activityKinds].sort(),
+  );
+  assert.deepEqual(
+    Object.keys(stepBoardAgentWords).sort(),
+    [...activityAgentStates].sort(),
+  );
+  const verbs = readFileSync(
+    join(__dirname, "../../apps/desktop/renderer/workspace.js"),
+    "utf8",
+  ).match(/const activityVerbs = \{([^}]*)\}/)?.[1];
+  assert.deepEqual(
+    [...(verbs ?? "").matchAll(/(\w+):/g)]
+      .map((m) => m[1])
+      .concat("agent")
+      .sort(),
+    [...activityKinds].sort(),
+  );
+});
+
+test("the preload and the main process name the same IPC channels, and documents and the screen name the same message keys", () => {
+  const app = join(__dirname, "../../apps/desktop");
+  const preload = readFileSync(join(app, "preload/index.js"), "utf8");
+  const main = readdirSync(join(app, "main"))
+    .map((file) => readFileSync(join(app, "main", file), "utf8"))
+    .join("\n");
+  const channels = (text: string, call: RegExp) =>
+    [...new Set([...text.matchAll(call)].map((m) => m[1]))].sort();
+  assert.deepEqual(
+    channels(preload, /ipcRenderer\.(?:invoke|send|sendSync)\(\s*"([^"]+)"/g),
+    channels(main, /ipcMain\.(?:handle|on)\(\s*"([^"]+)"/g),
+  );
+  assert.deepEqual(
+    channels(main, /webContents\.send\(\s*"([^"]+)"/g),
+    channels(preload, /ipcRenderer\.on\(\s*"([^"]+)"/g),
+  );
+  const source = join(__dirname, "../../../apps/desktop/renderer");
+  const renderer = (readdirSync(source, { recursive: true }) as string[])
+    .filter((file) => /\.m?js$/.test(file))
+    .map((file) => readFileSync(join(source, file), "utf8"))
+    .join("\n");
+  const sent = /postMessage\(\s*\{\s*(jipsa[A-Z]\w+)/g,
+    read = /data\?\.(jipsa[A-Z]\w+)/g;
+  assert.deepEqual(channels(main, sent), channels(renderer, read));
+  assert.deepEqual(channels(renderer, sent), channels(main, read));
+  assert.ok(channels(main, sent).length && channels(main, read).length);
+});
+
+test("the renderer sends only requests the request table defines", () => {
+  const root = join(__dirname, "../../apps/desktop/renderer");
+  for (const file of readdirSync(root, { recursive: true }) as string[])
+    if (/\.m?js$/.test(file))
+      for (const [, action] of readFileSync(join(root, file), "utf8").matchAll(
+        /\brpc\(\s*"([a-z_]+)"/g,
+      ))
+        assert.ok(
+          Object.hasOwn(requests, action),
+          `${file} sends unknown request ${action}`,
+        );
+});

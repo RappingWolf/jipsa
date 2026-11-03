@@ -1,0 +1,256 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import {
+  ChildProcess,
+  execFileSync,
+  spawn,
+  spawnSync,
+} from "node:child_process";
+import { SqliteRepository } from "../../packages/persistence";
+
+const script = join(__dirname, "../../../install.sh"),
+  wait = async (done: () => boolean, what: string) => {
+    for (let i = 0; i < 300; i++) {
+      if (done()) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.fail(what);
+  };
+function world() {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "jipsa-update-"))),
+    apps = join(dir, "apps"),
+    release = join(dir, "release"),
+    bundle = (root: string, build: string) => {
+      const app = join(root, "Jipsa.app/Contents");
+      mkdirSync(join(app, "MacOS"), { recursive: true });
+      writeFileSync(join(app, "build"), build);
+      writeFileSync(join(app, "MacOS/Jipsa"), "#!/bin/sh\nsleep 60\n");
+      chmodSync(join(app, "MacOS/Jipsa"), 0o755);
+    },
+    publish = (build: string) => {
+      rmSync(release, { recursive: true, force: true });
+      mkdirSync(release, { recursive: true });
+      bundle(join(dir, "built"), build);
+      execFileSync("/usr/bin/ditto", [
+        "-c",
+        "-k",
+        "--keepParent",
+        join(dir, "built/Jipsa.app"),
+        join(release, "Jipsa-mac.zip"),
+      ]);
+      writeFileSync(
+        join(release, "SHA256SUMS"),
+        execFileSync("/usr/bin/shasum", ["-a", "256", "Jipsa-mac.zip"], {
+          cwd: release,
+        }),
+      );
+      writeFileSync(join(release, "Jipsa-build.txt"), build + "\n");
+    },
+    env = { ...process.env, JIPSA_APPS: apps, JIPSA_RELEASE: release },
+    build = (name: string) =>
+      existsSync(join(apps, name, "Contents/build"))
+        ? readFileSync(join(apps, name, "Contents/build"), "utf8")
+        : null;
+  bundle(apps, "old");
+  publish("new");
+  return {
+    dir,
+    apps,
+    release,
+    env,
+    publish,
+    installed: () => build("Jipsa.app"),
+    kept: () => build(".Jipsa.previous.app"),
+    staged: () => build(".Jipsa.installing.app"),
+    sh: (...args: string[]) =>
+      spawnSync("/bin/sh", [script, ...args], { env, encoding: "utf8" }),
+  };
+}
+
+test(
+  "an update is downloaded and checked while Jipsa runs, and replaces the app only after it quits, keeping the version before",
+  { skip: process.platform !== "darwin" },
+  async () => {
+    const w = world(),
+      app = spawn(join(w.apps, "Jipsa.app/Contents/MacOS/Jipsa"), {
+        detached: true,
+        stdio: "ignore",
+      });
+    let waiter: ChildProcess | undefined;
+    try {
+      const refused = w.sh();
+      assert.equal(refused.status, 1);
+      assert.match(refused.stderr, /^Quit Jipsa completely/);
+      assert.deepEqual([w.installed(), w.staged()], ["old", null]);
+
+      assert.equal(w.sh("prepare", "new").stdout, "latest\n");
+      assert.equal(w.staged(), null);
+
+      assert.equal(w.sh("prepare", "old").stdout, "ready new\n");
+      assert.deepEqual([w.installed(), w.staged()], ["old", "new"]);
+
+      waiter = spawn("/bin/sh", [script, "finish"], {
+        env: w.env,
+        stdio: "ignore",
+      });
+      const exited = waiter,
+        finished = new Promise((resolve) => exited.once("exit", resolve));
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      assert.deepEqual(
+        [w.installed(), w.staged(), waiter.exitCode],
+        ["old", "new", null],
+      );
+
+      process.kill(-app.pid!);
+      await wait(() => w.installed() === "new", "the app was not replaced");
+      assert.equal(await finished, 0);
+      assert.deepEqual([w.kept(), w.staged()], ["old", null]);
+    } finally {
+      for (const child of [app, waiter])
+        try {
+          if (child?.pid) process.kill(child === app ? -child.pid : child.pid);
+        } catch {}
+      rmSync(w.dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "an install leaves the app alone when Jipsa started during the download, and puts the old app back when the last move fails",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const w = world(),
+      shims = join(w.dir, "shims"),
+      started = join(w.dir, "app.pid"),
+      run = () =>
+        spawnSync("/bin/sh", [script], {
+          env: { ...w.env, PATH: shims + ":" + process.env.PATH },
+          encoding: "utf8",
+        });
+    mkdirSync(shims);
+    try {
+      writeFileSync(
+        join(shims, "cp"),
+        `#!/bin/sh\n[ -f "${started}" ] || { "${w.apps}/Jipsa.app/Contents/MacOS/Jipsa" >/dev/null 2>&1 & echo $! > "${started}"; }\nexec /bin/cp "$@"\n`,
+      );
+      chmodSync(join(shims, "cp"), 0o755);
+      const late = run();
+      process.kill(Number(readFileSync(started, "utf8")));
+      assert.equal(late.status, 1);
+      assert.match(late.stderr, /^Quit Jipsa completely/);
+      assert.equal(w.installed(), "old");
+
+      rmSync(join(shims, "cp"));
+      writeFileSync(
+        join(shims, "mv"),
+        `#!/bin/sh\ncase "$1" in *installing*) [ "$2" = "${w.apps}/Jipsa.app" ] && exit 1;; esac\nexec /bin/mv "$@"\n`,
+      );
+      chmodSync(join(shims, "mv"), 0o755);
+      assert.equal(run().status, 1);
+      assert.deepEqual([w.installed(), w.kept()], ["old", null]);
+    } finally {
+      rmSync(w.dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "a download that does not match its checksum installs nothing",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const w = world();
+    try {
+      writeFileSync(
+        join(w.release, "SHA256SUMS"),
+        "0".repeat(64) + "  Jipsa-mac.zip\n",
+      );
+      const broken = w.sh("prepare", "old");
+      assert.equal(broken.status, 1);
+      assert.match(broken.stderr, /does not match its SHA256SUMS checksum/);
+      assert.deepEqual([w.installed(), w.staged()], ["old", null]);
+      rmSync(w.release, { recursive: true });
+      const missing = w.sh("prepare", "old");
+      assert.equal(missing.status, 1);
+      assert.match(missing.stderr, /^Could not download Jipsa-mac\.zip/);
+    } finally {
+      rmSync(w.dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "jipsa update prepares the newest version and tells the AI to leave quitting to the person",
+  { skip: process.platform !== "darwin" },
+  async () => {
+    const w = world(),
+      db = join(w.dir, "work.db");
+    new SqliteRepository(db).close();
+    try {
+      const out = spawnSync(
+        process.execPath,
+        [join(__dirname, "../../apps/cli/index.js"), db, "", "update"],
+        { env: w.env, encoding: "utf8" },
+      );
+      const result = JSON.parse(out.stdout);
+      assert.deepEqual([result.update, result.build], ["ready", "new"]);
+      assert.match(result.next, /quit Jipsa and open it again/);
+      assert.match(
+        result.next,
+        /Do not quit Jipsa or end the Jipsa process yourself/,
+      );
+      await wait(
+        () => w.installed() === "new" && w.kept() === "old",
+        "with no Jipsa running the prepared version was not installed",
+      );
+    } finally {
+      rmSync(w.dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "jipsa update that installs nothing leaves nothing in the temp folder, and says in English when the new version cannot be fetched",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const w = world(),
+      db = join(w.dir, "work.db"),
+      temp = join(w.dir, "temp"),
+      update = () =>
+        JSON.parse(
+          spawnSync(
+            process.execPath,
+            [join(__dirname, "../../apps/cli/index.js"), db, "", "update"],
+            { env: { ...w.env, TMPDIR: temp }, encoding: "utf8" },
+          ).stdout,
+        );
+    new SqliteRepository(db).close();
+    mkdirSync(temp);
+    try {
+      writeFileSync(join(w.release, "Jipsa-build.txt"), "\n");
+      assert.equal(update().update, "latest");
+      assert.deepEqual(readdirSync(temp), []);
+      rmSync(w.release, { recursive: true });
+      assert.deepEqual(update().error, {
+        code: "UPDATE_FAILED",
+        message:
+          "Could not get the new build. Check your connection and try again in a moment.",
+      });
+      assert.deepEqual(readdirSync(temp), []);
+    } finally {
+      rmSync(w.dir, { recursive: true, force: true });
+    }
+  },
+);

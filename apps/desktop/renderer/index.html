@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src jipsa-doc:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Jipsa</title>
+    <link rel="stylesheet" href="vendor/xterm.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="alert" role="alert" hidden></div>
+    <div id="notice-slips" data-place="top"></div>
+    <div id="said" popover="auto"></div>
+    <div id="notices" popover="auto">
+      <div id="notices-top">
+        <header><strong>알림</strong><button id="notices-read-all" type="button" hidden>모두 읽기</button></header>
+        <details id="notices-more">
+          <summary>알림 설정</summary>
+          <div id="notices-settings"></div>
+        </details>
+        <div id="notices-tabs" role="group" aria-label="알림 거르기"></div>
+      </div>
+      <div id="notices-list"></div>
+    </div>
+    <main>
+      <aside id="navigation">
+        <section id="quick">
+          <div class="quick-head">
+            <span>바로 보기</span>
+            <button id="quick-choose" type="button" aria-expanded="false" aria-controls="quick-options">메뉴 선택</button>
+          </div>
+          <div id="quick-options" hidden></div>
+        <button id="open-glance" type="button"></button>
+        <button id="open-daily" type="button"></button>
+        <details id="my-decisions" hidden>
+          <summary><span class="decisions-label">결재판</span><span id="my-decisions-count"></span><span id="my-decisions-asks"></span></summary>
+          <div id="my-decisions-list"></div>
+        </details>
+        <details id="due-soon" hidden>
+          <summary><span class="due-label">리마인더(카드)</span><span id="due-soon-count"></span></summary>
+          <div id="due-soon-list"></div>
+        </details>
+        <details id="reminders" hidden>
+          <summary><span class="reminders-label">리마인더(메모)</span><span id="reminders-count"></span></summary>
+          <div id="reminders-list"></div>
+        </details>
+        <details id="open-prs" hidden>
+          <summary><span class="prs-label">PR 현황</span><span id="open-prs-count"></span></summary>
+          <div id="open-prs-list"></div>
+        </details>
+        <details id="deploys" hidden>
+          <summary><span class="deploys-label">배포</span><span id="deploys-count"></span><span id="deploys-extra"></span></summary>
+          <div id="deploys-list"></div>
+        </details>
+        </section>
+        <div class="section-title navigation-heading">
+          <span>업무</span>
+          <div>
+            <button
+              id="refresh"
+              title="목록 새로고침"
+              aria-label="목록 새로고침"
+            >
+              ↻</button
+            ><button id="new-work">＋ 새 업무</button>
+          </div>
+        </div>
+        <input id="work-search" type="search" autocomplete="off" />
+        <div id="work-list"></div>
+        <div class="section-title unlinked-heading">
+          <span>업무 없는 대화</span
+          ><button
+            id="new"
+            title="업무 없이 새 대화"
+            aria-label="업무 없이 새 대화"
+          >
+            ＋
+          </button>
+        </div>
+        <div id="sessions"></div>
+        <div class="navigation-foot">
+          <span id="navigation-counts"></span>
+          <select id="ui-language" aria-label="Language">
+            <option value="ko">한국어</option>
+            <option value="en">English</option>
+          </select>
+          <button id="open-macros">AI 매크로</button>
+          <button id="open-said" class="icon icon-said" popovertarget="said"></button>
+          <button id="open-memos" class="icon icon-note" title="메모">메모</button>
+        </div>
+      </aside>
+      <div
+        id="navigation-resizer"
+        role="separator"
+        tabindex="0"
+        aria-orientation="vertical"
+        aria-controls="navigation"
+      ></div>
+      <section id="workspace">
+        <button id="conversation-strip" type="button" hidden>
+          <span id="strip-title"></span><span id="strip-notices"></span
+          ><span id="strip-activity"></span>
+        </button>
+        <div class="conversation-bar">
+          <button id="toggle-nav" class="icon icon-sidebar" type="button"></button>
+          <span class="conversation-title"
+            ><span id="conversation-work"></span
+            ><strong id="agent-label">연결된 대화 없음</strong
+            ><button
+              id="rename-session"
+              class="icon icon-pencil"
+              type="button"
+              disabled
+            ></button
+            ><span id="conversation-activity"></span
+          ></span>
+          <span class="conversation-actions">
+            <button id="conversation-make-work" type="button" hidden>
+              업무로 만들기
+            </button>
+            <span class="macro-switch">
+              <button
+                id="macro-pad-toggle"
+                class="icon icon-spark"
+                type="button"
+              ></button
+              ><button id="macro-fold" class="icon" type="button"></button>
+            </span>
+            <button
+              id="conversation-task-board"
+              class="icon icon-board"
+              type="button"
+              disabled
+              title="이 대화가 속한 업무의 Task 보드를 엽니다"
+            >
+              업무 보드
+            </button>
+            <button
+              id="conversation-dock"
+              class="icon icon-panel"
+              type="button"
+              title="터미널·문서·기보를 사이드 패널에 열고 닫습니다"
+            >
+              사이드 패널
+            </button>
+            <button
+              id="conversation-memo"
+              class="icon icon-plus"
+              type="button"
+              hidden
+            ></button>
+            <button
+              id="conversation-terminal"
+              class="icon icon-plus"
+              type="button"
+              title="지금 업무의 새 터미널을 사이드 패널에 엽니다"
+            >
+              새 터미널
+            </button>
+            <button
+              id="conversation-new"
+              class="icon icon-plus"
+              type="button"
+              title="현재 업무로 새 대화를 시작합니다"
+            >
+              새 대화
+            </button>
+            <button id="notices-open" class="icon icon-bell" type="button" aria-haspopup="true"><span id="notices-count"></span></button>
+            <button id="conversation-fold" class="icon icon-fold" type="button"></button>
+          </span>
+          <div class="conversation-metadata">
+            <div id="location"></div>
+            <button id="conversation-attach" type="button" disabled>기존 대화 연결</button>
+            <button
+              id="conversation-continue"
+              type="button"
+              disabled
+              title="결정·한 일·남은 일·문서를 정리해 새 대화에 넘깁니다. 지금 대화는 그대로 남습니다"
+            >
+              새 대화로 인계
+            </button>
+            <hr />
+            <button id="resume" disabled>기존 세션 재개</button>
+            <button id="stop" disabled>종료</button>
+            <button id="force-stop" disabled>강제 종료</button>
+          </div>
+        </div>
+        <div id="macro-keyboard" aria-label="AI macro keyboard"></div>
+        <div id="document-split" data-view="conversation">
+          <section id="glance" hidden></section>
+          <div id="terminal-area">
+            <div id="welcome">
+              <h2>대화에서 시작하세요.</h2>
+              <p>Claude 또는 Codex와 작업할 폴더를 선택하세요.</p>
+              <button id="welcome-new" class="primary">새 대화 시작</button>
+            </div>
+            <div id="center-tabs" class="dock-tabs" hidden></div>
+            <div id="terminal" hidden></div>
+            <div id="terminal-closed" hidden>
+              <p id="terminal-closed-text"></p>
+              <button id="terminal-open" class="primary">대화 열기</button>
+              <label id="terminal-permission-field" hidden
+                >Permission<select id="terminal-permission"></select
+              ></label>
+            </div>
+            <button id="terminal-bottom" hidden>↓ 맨 아래로</button>
+            <section id="task-board" aria-label="Task 보드">
+              <div class="task-board-head">
+                <h2 id="task-board-title" tabindex="-1"></h2>
+                <span id="task-view" role="group">
+                  <button type="button" data-view="board">보드</button>
+                  <button type="button" data-view="map">지도</button>
+                  <button type="button" data-view="list">목록</button>
+                </span>
+                <button id="story-new" type="button">＋ 스토리</button>
+                <button id="task-new" type="button" class="primary">＋ Task</button>
+              </div>
+              <div class="task-board-meta">
+                <span id="task-work-status" class="state-badge"></span>
+                <span id="task-work-tickets"></span>
+                <span id="task-board-count" class="muted"></span>
+              </div>
+              <div class="task-goal-band">
+                <p id="task-goal-line" class="task-goal-line"></p>
+                <div id="task-goal"></div>
+              </div>
+              <div class="task-board-context">
+                <details class="work-reference-fold">
+                  <summary id="work-reference-summary"></summary>
+                  <div class="work-references">
+                    <span id="work-references"></span>
+                    <input id="work-reference-link" type="url" maxlength="2000" />
+                    <button id="work-reference-files" type="button">＋ 파일</button>
+                  </div>
+                </details>
+                <details class="work-background">
+                  <summary>요청과 배경</summary>
+                  <p id="work-brief"></p>
+                </details>
+                <button id="work-memos" type="button" class="work-memo-fold"></button>
+              </div>
+              <div class="task-filterbar">
+                <div id="task-filters" role="group"></div>
+                <button id="task-find" type="button"></button>
+                <div id="task-mark-key"></div>
+              </div>
+              <p id="task-board-empty" class="muted" hidden>아직 Task가 없습니다. ＋ Task로 만들거나 대화에서 AI에게 Task로 나눠 달라고 하세요.</p>
+              <div id="task-columns" class="task-columns"></div>
+            </section>
+          </div>
+          <div
+            id="document-resizer"
+            role="separator"
+            tabindex="0"
+            aria-label="문서 너비 조절"
+            aria-orientation="vertical"
+          ></div>
+          <section id="documents-pane">
+            <div class="side-head">
+              <span class="side-switch" role="group" aria-label="사이드 패널">
+                <button type="button" data-side="terminal" aria-pressed="false">대화·터미널</button>
+                <button type="button" data-side="documents" aria-pressed="true">문서</button>
+                <button type="button" data-side="step-board" aria-pressed="false">기보</button>
+                <button type="button" data-side="daily" aria-pressed="false">당일 보고</button>
+              </span>
+              <span class="side-tools">
+                <button
+                  id="document-window"
+                  type="button"
+                  aria-label="문서 새 창으로 열기"
+                  title="문서 새 창으로 열기"
+                  disabled
+                >
+                  ⧉
+                </button>
+                <button
+                  id="document-expand"
+                  class="icon icon-expand"
+                  type="button"
+                  aria-label="문서 확대"
+                  title="문서 확대"
+                ></button>
+                <button
+                  id="document-close"
+                  class="icon icon-collapse"
+                  type="button"
+                  aria-label="사이드 패널 접기"
+                  title="사이드 패널 접기"
+                ></button>
+              </span>
+            </div>
+            <div class="document-heading">
+              <button id="document-back" class="icon icon-back" type="button">목록으로</button>
+              <strong id="documents-title"></strong>
+              <div class="document-actions">
+                <div id="document-note-tools"></div>
+                <button id="document-favorite" class="document-favorite" type="button" aria-pressed="false">☆</button>
+                <button
+                  id="document-link"
+                  class="icon icon-link"
+                  type="button"
+                  aria-label="링크 복사"
+                  title="링크 복사"
+                ></button>
+                <button
+                  id="document-open"
+                  class="icon icon-open"
+                  type="button"
+                  aria-label="브라우저에서 열기"
+                  title="브라우저에서 열기"
+                  hidden
+                ></button>
+                <div class="document-menu">
+                  <button
+                    id="document-compare"
+                    type="button"
+                    disabled
+                    aria-pressed="false"
+                  >
+                    변경 내용
+                  </button>
+                  <button id="document-send" type="button">다른 업무로 보내기</button>
+                  <button id="document-reveal" type="button">위치 열기</button>
+                  <p id="document-bases"></p>
+                </div>
+              </div>
+              <div class="document-version">
+                <span id="document-kind-label"></span>
+                <select id="document-versions" aria-label="문서 버전"></select>
+                <section id="document-status" hidden></section>
+                <span id="document-meta"></span>
+                <div id="document-tags"></div>
+              </div>
+              <div id="document-refs"></div>
+            </div>
+            <div id="document-empty">
+              <div id="document-list-head">
+                <h2>업무 문서<span id="document-count"></span></h2>
+                <p id="document-work-name"></p>
+                <div class="document-filters">
+                  <input
+                    id="document-search"
+                    type="search"
+                    placeholder="문서·Task·스토리 검색"
+                    aria-label="문서·Task·스토리 검색"
+                    aria-describedby="document-search-help"
+                  />
+                  <select id="document-filter-kind" aria-label="문서 종류"></select>
+                  <select id="document-filter-status" aria-label="문서 상태"></select>
+                </div>
+                <p id="document-search-help">이름 · 목적 · 본문 · 연결된 Task와 스토리</p>
+              </div>
+              <div id="document-picks"></div>
+            </div>
+            <p id="document-error" role="alert" hidden></p>
+            <section id="document-notes" hidden></section>
+            <section
+              id="document-diff"
+              hidden
+              aria-label="문서 버전 변경 내용"
+            ></section>
+            <article id="document-content"></article>
+          </section>
+          <section id="step-board-pane" aria-label="기보">
+            <div class="side-head">
+              <span class="side-switch" role="group" aria-label="사이드 패널">
+                <button type="button" data-side="terminal" aria-pressed="false">대화·터미널</button>
+                <button type="button" data-side="documents" aria-pressed="false">문서</button>
+                <button type="button" data-side="step-board" aria-pressed="true">기보</button>
+                <button type="button" data-side="daily" aria-pressed="false">당일 보고</button>
+              </span>
+              <span class="side-tools">
+                <button
+                  id="step-board-window"
+                  type="button"
+                  aria-label="기보 새 창으로 열기"
+                  title="기보 새 창으로 열기"
+                >
+                  ⧉
+                </button>
+                <button
+                  id="step-board-expand"
+                  class="icon icon-expand"
+                  type="button"
+                  aria-label="기보 확대"
+                  title="기보 확대"
+                ></button>
+                <button
+                  id="step-board-close"
+                  class="icon icon-collapse"
+                  type="button"
+                  aria-label="사이드 패널 접기"
+                  title="사이드 패널 접기"
+                ></button>
+              </span>
+            </div>
+            <div class="document-heading">
+              <strong id="step-board-title">기보</strong>
+            </div>
+            <div id="step-board-chips" class="step-board-chips"></div>
+            <div id="step-board-finds" class="step-board-finds" hidden></div>
+            <div id="step-board-found" class="step-board-found" hidden></div>
+            <div class="step-board-scene">
+              <div class="step-board-scene-in">
+                <div id="step-board-shelf" class="step-board-shelf" hidden></div>
+                <svg id="step-board-svg" role="img" aria-label="기보"></svg>
+                <div id="step-board-pop" class="step-board-pop" hidden></div>
+              </div>
+            </div>
+            <section id="step-board-talk" class="step-board-talk"></section>
+            <div class="step-board-timeline">
+              <div class="step-board-timeline-top">
+                <button id="step-board-play" type="button">▶ 다시 보기</button>
+                <span id="step-board-clock"></span>
+                <button id="step-board-live" type="button"></button>
+              </div>
+              <div id="step-board-strip" class="step-board-strip">
+                <div id="step-board-segments"></div>
+                <div id="step-board-head" class="step-board-head"></div>
+              </div>
+              <div class="step-board-axis">
+                <span id="step-board-axis-start"></span>
+                <span id="step-board-axis-span"></span>
+                <span id="step-board-axis-end"></span>
+              </div>
+            </div>
+            <div id="step-board-detail" class="step-board-detail"></div>
+            <section id="step-board-ask" class="step-board-ask" hidden>
+            <label for="step-board-ask-text" id="step-board-ask-label"></label>
+            <textarea id="step-board-ask-text" rows="2" maxlength="2000"></textarea>
+            <div class="step-board-ask-actions">
+              <button id="step-board-ask-send" type="button">다른 AI에게 묻기</button>
+              <small class="muted">원래 대화는 그대로 두고, 대화를 복제한 AI가 답합니다. 같은 단계에 다시 물으면 앞의 질답을 함께 넘깁니다. 물을 때마다 AI 사용량(구독 한도나 API 요금)이 듭니다.</small>
+            </div>
+            <div id="step-board-ask-answer"></div>
+          </section>
+            <ol id="step-board-steps" class="step-board-steps"></ol>
+            <dialog id="step-board-viewer" class="step-board-viewer">
+              <div class="step-board-viewer-head">
+                <div>
+                  <strong id="step-board-viewer-title"></strong>
+                  <div id="step-board-viewer-sub" class="muted"></div>
+                </div>
+                <button id="step-board-viewer-close" type="button" aria-label="닫기">×</button>
+              </div>
+              <div id="step-board-viewer-body" class="step-board-viewer-body"></div>
+              <p id="step-board-viewer-foot" class="muted"></p>
+            </dialog>
+          </section>
+          <section id="daily-pane" aria-label="당일 보고">
+            <div class="side-head">
+              <span class="side-switch" role="group" aria-label="사이드 패널">
+                <button type="button" data-side="terminal" aria-pressed="false">대화·터미널</button>
+                <button type="button" data-side="documents" aria-pressed="false">문서</button>
+                <button type="button" data-side="step-board" aria-pressed="false">기보</button>
+                <button type="button" data-side="daily" aria-pressed="true">당일 보고</button>
+              </span>
+              <span class="side-tools">
+                <button id="daily-close" class="icon icon-collapse" type="button" aria-label="사이드 패널 접기" title="사이드 패널 접기"></button>
+              </span>
+            </div>
+            <div id="daily-side"></div>
+          </section>
+          <section id="dock-pane" aria-label="AI 없는 터미널">
+            <div class="side-head">
+              <span class="side-switch" role="group" aria-label="사이드 패널">
+                <button type="button" data-side="terminal" aria-pressed="true">대화·터미널</button>
+                <button type="button" data-side="documents" aria-pressed="false">문서</button>
+                <button type="button" data-side="step-board" aria-pressed="false">기보</button>
+                <button type="button" data-side="daily" aria-pressed="false">당일 보고</button>
+              </span>
+              <span class="side-tools">
+                <button id="dock-window" type="button" title="대화·터미널은 새 창으로 열 수 없습니다" aria-label="대화·터미널은 새 창으로 열 수 없습니다" disabled>⧉</button>
+                <button id="dock-close" class="icon icon-collapse" type="button" title="사이드 패널 접기 · 안의 대화와 터미널은 그대로" aria-label="사이드 패널 접기"></button>
+              </span>
+            </div>
+            <div class="document-heading">
+              <span id="dock-tabs" class="dock-tabs"></span>
+              <div class="document-actions">
+                <button id="dock-new" class="icon icon-plus" type="button" title="새 터미널" aria-label="새 터미널"></button>
+              </div>
+            </div>
+            <div id="dock-terminal"></div>
+            <div id="dock-closed" hidden>
+              <p id="dock-closed-text"></p>
+              <button id="dock-open" class="primary">대화 열기</button>
+            </div>
+            <div id="dock-empty" hidden>
+              <h2>사이드 패널에서 시작하세요</h2>
+              <p>터미널이나 대화를 열어 나란히 작업하세요.</p>
+              <div>
+                <button id="dock-empty-terminal" class="icon icon-terminal" type="button">새 터미널</button>
+                <button id="dock-empty-conversation" class="icon icon-plus" type="button">새 대화</button>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div id="terminal-foot">
+          <div id="terminal-status">
+            CLI의 기존 / 명령·모델·승인 기능을 그대로 사용합니다.
+          </div>
+          <div id="attachment-status" role="status"></div>
+        </div>
+      </section>
+    </main>
+    <dialog id="new-dialog">
+      <form id="new-form">
+        <h2 id="dialog-title">새 대화</h2>
+        <label
+          >대화 이름 · Optional<input id="new-session-title" maxlength="120"
+        /></label>
+        <details id="session-settings" open>
+          <summary>시작 설정</summary>
+          <label
+            >함께 작업할 AI<select id="agent">
+              <option value="claude">Claude</option>
+              <option value="codex">Codex</option>
+            </select></label
+          >
+          <div class="session-options">
+            <label>모델<select id="model"></select></label>
+            <label>Effort<select id="effort"></select></label>
+          </div>
+          <label id="permission-field"
+            >Permission<select id="permission"></select
+          ></label>
+          <p class="muted">
+            시작 설정입니다. 재개 시에는 CLI의 대화 설정을 따릅니다. Permission은
+            대화를 열 때마다 바꿀 수 있습니다.
+          </p>
+          <label>작업 폴더<input id="cwd" value="" required /></label>
+          <button id="choose-directory" type="button">폴더 선택</button>
+          <label>연결할 업무<select id="session-work"></select></label>
+        </details>
+        <label id="prompt-label" hidden
+          >AI에게 전달할 첫 메시지<textarea
+            id="work-prompt"
+            rows="9"
+          ></textarea>
+          <small class="muted"
+            >수정한 내용 그대로 전달합니다. 이번 대화에만 적용됩니다.</small
+          >
+        </label>
+        <details id="work-guide-box" hidden>
+          <summary>jipsa 사용법 · 대화를 시작할 때 AI에게 함께 보냅니다</summary>
+          <pre id="work-guide"></pre>
+        </details>
+        <button id="copy-prompt" type="button" hidden>첫 메시지 복사</button>
+        <div class="new-place" role="radiogroup" aria-label="열 자리">
+          <span>열 자리</span>
+          <label><input type="radio" name="new-place" value="center" checked />가운데</label>
+          <label><input type="radio" name="new-place" value="side" />사이드 패널</label>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" id="cancel">취소</button
+          ><button type="submit" id="start" class="primary">대화 시작</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="attach-dialog" aria-labelledby="attach-title">
+      <form id="attach-form">
+        <h2 id="attach-title">기존 대화 연결</h2>
+        <p id="attach-work"></p>
+        <label>함께 작업할 AI<select id="attach-agent"><option value="claude">Claude</option><option value="codex">Codex</option></select></label>
+        <label>CLI 세션 ID<input id="attach-provider-id" required spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></label>
+        <div id="attach-recent" class="attach-recent"></div>
+        <label>작업 폴더<input id="attach-cwd" required /></label>
+        <button id="attach-directory" type="button">폴더 선택</button>
+        <p class="muted">이 컴퓨터의 해당 CLI 계정에서 접근 가능한 대화를 연결합니다. 연결 후 기존 세션 재개를 누르세요.</p>
+        <p class="muted">이미 등록된 대화는 기존 작업 폴더와 설정을 유지합니다.</p>
+        <p id="attach-error" role="alert" hidden></p>
+        <div class="dialog-actions"><button id="attach-cancel" type="button">취소</button><button id="attach-save" type="submit" class="primary">대화 연결</button></div>
+      </form>
+    </dialog>
+    <dialog id="work-dialog">
+      <form id="work-form">
+        <h2>새 업무</h2>
+        <label
+          >업무 이름<input id="work-title" required maxlength="120"
+        /></label>
+        <label
+          >요청과 배경<textarea
+            id="work-request"
+            required
+            maxlength="20000"
+            rows="5"
+          ></textarea>
+        </label>
+        <label
+          >참고 링크 · 한 줄에 하나<textarea
+            id="work-links"
+            rows="3"
+            placeholder="Notion / Slack / Jira"
+          ></textarea>
+        </label>
+        <button id="work-files" type="button">참고 파일 선택</button>
+        <p class="muted">
+          파일은 원래 경로로 참조합니다. 이동하거나 삭제하면 AI가 읽을 수
+          없습니다.
+        </p>
+        <ul id="work-file-list"></ul>
+        <p class="muted">
+          저장은 AI를 실행하지 않습니다. 새 대화에서 AI가 참고자료를 읽고
+          접근하지 못한 자료를 알립니다.
+        </p>
+        <div class="dialog-actions">
+          <button id="work-cancel" type="button">취소</button
+          ><button id="work-save" class="primary">업무 저장</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="rename-dialog">
+      <form id="rename-form">
+        <h2>대화 이름</h2>
+        <label>이름<input id="session-title" maxlength="120" required /></label>
+        <div class="dialog-actions">
+          <button type="button" id="rename-cancel">취소</button
+          ><button type="submit" class="primary">저장</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="work-rename-dialog">
+      <form id="work-rename-form">
+        <h2>업무 이름 바꾸기</h2>
+        <label>업무 이름<input id="work-rename-name" maxlength="120" required /></label>
+        <div class="dialog-actions">
+          <button type="button" id="work-rename-cancel">취소</button
+          ><button type="submit" class="primary">저장</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="link-work-dialog">
+      <form id="link-work-form">
+        <h2 id="link-work-heading">업무에 연결</h2>
+        <label>업무<select id="link-work-select"></select></label>
+        <div id="link-work-new">
+          <label>업무 이름<input id="link-work-title" maxlength="120" /></label>
+          <label
+            >요청과 배경<textarea
+              id="link-work-brief"
+              maxlength="20000"
+              rows="3"
+            ></textarea>
+          </label>
+        </div>
+        <p class="muted" id="link-work-note">
+          연결하면 jipsa와 AI 매크로를 바로 쓸 수 있습니다. 실행 중인 대화에는 안내를 다시 읽으라는 글을 입력칸에 넣습니다.
+        </p>
+        <div class="dialog-actions">
+          <button type="button" id="link-work-cancel">취소</button
+          ><button type="submit" class="primary" id="link-work-submit">연결</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="folder-dialog">
+      <form id="folder-form">
+        <h2 id="folder-title">새 폴더</h2>
+        <label>이름<input id="folder-name" maxlength="40" required /></label>
+        <div class="dialog-actions">
+          <button type="button" id="folder-cancel">취소</button
+          ><button type="submit" class="primary">저장</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="send-dialog">
+      <form id="send-form">
+        <h2>다른 업무로 보내기</h2>
+        <p id="send-name"></p>
+        <label>받을 업무<select id="send-work" required></select></label>
+        <fieldset>
+          <label><input type="radio" name="send-mode" value="copy" checked />사본 · 최신 판만 보냅니다</label>
+          <label><input type="radio" name="send-mode" value="move" />옮기기 · 모든 판·상태·메모를 옮깁니다</label>
+        </fieldset>
+        <div class="dialog-actions">
+          <button type="button" id="send-cancel">취소</button
+          ><button type="submit" class="primary">보내기</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="continue-work-dialog">
+      <form id="continue-work-form">
+        <h2>다른 업무로 이어 가기</h2>
+        <label>받을 업무<select id="continue-work-select" required></select></label>
+        <fieldset id="continue-work-documents"><legend>사본으로 넘길 문서</legend></fieldset>
+        <fieldset id="continue-work-tasks"><legend>넘길 Task</legend></fieldset>
+        <p class="muted">AI가 결정 요약을 써서 받을 업무에 같은 AI·같은 폴더의 새 대화를 엽니다. 이 대화는 그대로 남습니다.</p>
+        <div class="dialog-actions">
+          <button type="button" id="continue-work-cancel">취소</button
+          ><button type="submit" class="primary">지시 넣기</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="task-dialog" aria-labelledby="task-dialog-title" closedby="any"></dialog>
+    <dialog id="deploy-dialog" aria-labelledby="deploy-dialog-title"></dialog>
+    <dialog id="notice-dialog">
+      <h2>세션 안내</h2>
+      <p id="notice-text"></p>
+      <div class="dialog-actions">
+        <button id="confirm-notice" class="primary" hidden>확인</button
+        ><button id="close-notice">닫기</button>
+      </div>
+    </dialog>
+    <dialog id="card-find"></dialog>
+    <dialog
+      id="memos-dialog"
+      aria-labelledby="memos-title"
+    ></dialog>
+    <dialog
+      id="document-note-dialog"
+      aria-labelledby="document-note-title"
+    ></dialog>
+    <div id="macro-tooltip" role="tooltip" popover="manual"></div>
+    <dialog id="macros-dialog" aria-labelledby="macros-title"></dialog>
+    <dialog
+      id="macro-editor-dialog"
+      aria-labelledby="macro-editor-title"
+    ></dialog>
+    <script src="vendor/xterm.js"></script>
+    <script src="vendor/addon-fit.js"></script>
+    <script src="vendor/addon-unicode-graphemes.js"></script>
+    <script src="vendor/addon-search.js"></script>
+    <script src="build.js"></script>
+    <script type="module" src="common.js"></script>
+    <script type="module" src="settings/choices.js"></script>
+    <script type="module" src="i18n.js"></script>
+    <script type="module" src="navigation.js"></script>
+    <script type="module" src="workspace.js"></script>
+    <script type="module" src="documents/markdown.js"></script>
+    <script type="module" src="works/index.js"></script>
+    <script type="module" src="memos/index.js"></script>
+    <script type="module" src="terminal/input.js"></script>
+    <script type="module" src="terminal/scroll.js"></script>
+    <script type="module" src="terminal/links.js"></script>
+    <script type="module" src="terminal/appearance.js"></script>
+    <script type="module" src="terminal/search.js"></script>
+    <script type="module" src="terminal/teammates.js"></script>
+    <script type="module" src="terminal/index.js"></script>
+    <script type="module" src="documents/index.js"></script>
+    <script type="module" src="documents/resizer.js"></script>
+    <script type="module" src="macros/index.js"></script>
+    <script type="module" src="handoff.js"></script>
+    <script type="module" src="step-board/model.js"></script>
+    <script type="module" src="step-board/view.js"></script>
+    <script type="module" src="step-board/panel.js"></script>
+    <script type="module" src="step-board/ask.js"></script>
+    <script type="module" src="step-board/index.js"></script>
+    <script type="module" src="step-board/pane.js"></script>
+    <script type="module" src="dock.js"></script>
+    <script type="module" src="side.js"></script>
+    <script type="module" src="tasks/index.js"></script>
+    <script type="module" src="tasks/goal.js"></script>
+    <script type="module" src="tasks/card.js"></script>
+    <script type="module" src="tasks/reply.js"></script>
+    <script type="module" src="tasks/decisions.js"></script>
+    <script type="module" src="tasks/find.js"></script>
+    <script type="module" src="full-text.js"></script>
+    <script type="module" src="settings/menu.js"></script>
+    <script type="module" src="startup.js"></script>
+  </body>
+</html>

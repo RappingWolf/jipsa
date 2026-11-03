@@ -1,0 +1,246 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir, userInfo } from "node:os";
+import { delimiter, dirname, join } from "node:path";
+import { fail, launcherArgumentsVariable } from "../contracts";
+
+export const windows = process.platform === "win32",
+  mac = process.platform === "darwin";
+let login: Record<string, string> | null = null;
+
+export function loginEnvironment(): Record<string, string> {
+  if (login) return login;
+  login = {};
+  if (windows) return login;
+  try {
+    const printed = execFileSync(
+      userInfo().shell || "/bin/zsh",
+      ["-ilc", 'printf "__JIPSA__"; /usr/bin/env -0'],
+      { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] },
+    );
+    for (const entry of printed
+      .slice(printed.indexOf("__JIPSA__") + 9)
+      .split("\0")) {
+      const split = entry.indexOf("=");
+      if (split > 0) login[entry.slice(0, split)] = entry.slice(split + 1);
+    }
+  } catch {}
+  return login;
+}
+
+const powershell = () =>
+  join(
+    process.env.SystemRoot ?? "C:\\Windows",
+    "System32",
+    "WindowsPowerShell",
+    "v1.0",
+    "powershell.exe",
+  );
+let registered: string | null = null;
+function registeredPath(): string {
+  if (registered !== null) return registered;
+  registered = "";
+  try {
+    registered = execFileSync(
+      powershell(),
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "[Environment]::GetEnvironmentVariable('Path','User') + ';' + [Environment]::GetEnvironmentVariable('Path','Machine')",
+      ],
+      {
+        encoding: "utf8",
+        timeout: 5000,
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    ).trim();
+  } catch {}
+  return registered;
+}
+
+function loginPath(): string[] {
+  return (windows ? registeredPath() : (loginEnvironment().PATH ?? ""))
+    .split(delimiter)
+    .filter(Boolean);
+}
+
+function fixedPath() {
+  if (!windows)
+    return [
+      join(homedir(), ".local", "bin"),
+      "/opt/homebrew/bin",
+      "/usr/local/bin",
+    ];
+  const local = process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"),
+    winget = join(local, "Microsoft", "WinGet");
+  return [
+    join(homedir(), ".local", "bin"),
+    join(process.env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "npm"),
+    join(local, "Programs", "OpenAI", "Codex", "bin"),
+    join(winget, "Links"),
+    ...["Anthropic.ClaudeCode", "OpenAI.Codex"].map((id) =>
+      join(winget, "Packages", id + "_Microsoft.Winget.Source_8wekyb3d8bbwe"),
+    ),
+  ];
+}
+
+export function toolPath(path = process.env.PATH ?? "") {
+  return [
+    ...fixedPath(),
+    ...path.split(delimiter),
+    ...((windows ? registered : login?.PATH) ?? "").split(delimiter),
+  ].filter(Boolean);
+}
+
+export function findCommand(name: string): string | null {
+  const names = windows
+    ? [
+        name + ".exe",
+        name + ".cmd",
+        name + "-x86_64-pc-windows-msvc.exe",
+        name + "-aarch64-pc-windows-msvc.exe",
+      ]
+    : [name];
+  const look = (dirs: string[]) => {
+    for (const dir of dirs)
+      for (const file of names)
+        if (existsSync(join(dir, file))) return join(dir, file);
+    return null;
+  };
+  return look(toolPath()) ?? look(loginPath());
+}
+
+export function loginShell(): [string, string[]] {
+  if (!windows)
+    return [userInfo().shell ?? fail("로그인 셸을 찾을 수 없습니다"), ["-l"]];
+  return [findCommand("pwsh") ?? powershell(), ["-NoLogo"]];
+}
+
+export function launchCommand(
+  file: string,
+  args: string[],
+): [string, string[]] {
+  if (!windows || !/\.cmd$/i.test(file)) return [file, args];
+  const script = [
+    ...readFileSync(file, "utf8").matchAll(/"%~?dp0%?\\([^"]+)"/gi),
+  ]
+    .map((match) => match[1])
+    .filter((path) => !/node\.exe$/i.test(path))
+    .at(-1);
+  if (!script) fail(file + "에서 실행할 스크립트를 찾을 수 없습니다");
+  const target = join(dirname(file), script!);
+  if (/\.exe$/i.test(target)) return [target, args];
+  return [
+    findCommand("node") ?? fail("node를 찾을 수 없습니다"),
+    [target, ...args],
+  ];
+}
+
+export function stopGroup(
+  pid: number,
+  signal: NodeJS.Signals,
+  alone: () => void,
+) {
+  if (windows) return alone();
+  try {
+    process.kill(-pid, signal);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ESRCH") throw e;
+  }
+}
+
+export function groupAlive(pid: number, exited: boolean) {
+  if (windows) return !exited;
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ESRCH") return false;
+    throw e;
+  }
+}
+
+export function missingCommand(name: string, install: string): never {
+  const fixed = fixedPath(),
+    rest = new Set(
+      [...toolPath(), ...loginPath()]
+        .map((dir) => dir.replace(/[\\/]+\.?$/, ""))
+        .filter((dir) => !fixed.includes(dir)),
+    );
+  return fail(
+    `${name} CLI가 이 컴퓨터에 없습니다. 터미널에서 아래 줄로 설치하고 Jipsa를 다시 여세요.\n${install}\n` +
+      `이미 설치했다면 터미널에서 '${windows ? "where" : "which"} ${name}'로 나온 폴더가 PATH에 있는지 확인하세요. ` +
+      `찾아본 곳: ${fixed.join(", ")}, PATH의 폴더 ${rest.size}곳`,
+  );
+}
+
+const moved =
+  "This terminal switched to a conversation of another Work. End this conversation normally and resume it in Jipsa to use jipsa commands again.";
+export function jipsaCommands(
+  run: string[],
+  session: string,
+  contextChanged: boolean,
+): [string, string][] {
+  const quote = (value: string) => "'" + value.replaceAll("'", "'\"'\"'") + "'";
+  const shell = contextChanged
+    ? `#!/bin/sh\nprintf '%s\\n' '${moved}' >&2\nexit 2\n`
+    : "#!/bin/sh\nexec env ELECTRON_RUN_AS_NODE=1 " +
+      (windows ? "MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' " : "") +
+      (session ? "JIPSA_SESSION=" + quote(session) + " " : "") +
+      run.map(quote).join(" ") +
+      ' "$@"\n';
+  if (!windows) return [["jipsa", shell]];
+  const utf8 =
+      '@echo off\r\nsetlocal\r\nfor /f "tokens=2 delims=:." %%p in (\'chcp\') do set "JIPSA_CODEPAGE=%%p"\r\nchcp 65001 >nul\r\n',
+    restored =
+      "set JIPSA_EXIT=%errorlevel%\r\nchcp %JIPSA_CODEPAGE% >nul\r\nexit /b %JIPSA_EXIT%\r\n";
+  const batch = contextChanged
+    ? `${utf8}echo ${moved} 1>&2\r\nchcp %JIPSA_CODEPAGE% >nul\r\nexit /b 2\r\n`
+    : utf8 +
+      "set ELECTRON_RUN_AS_NODE=1\r\n" +
+      (session ? 'set "JIPSA_SESSION=' + session + '"\r\n' : "") +
+      run.map((value) => '"' + value + '"').join(" ") +
+      " %*\r\n" +
+      restored;
+  const literal = (value: string) =>
+    value ? "'" + value.replaceAll("'", "''") + "'" : "$empty";
+  const powershell = contextChanged
+    ? `\uFEFF[Console]::Error.WriteLine(${literal(moved)})\r\nexit 2\r\n`
+    : "\uFEFF$empty = if ($PSVersionTable.PSVersion -ge [version]'7.3') { '' } else { '\"\"' }\r\n" +
+      "$node = $env:ELECTRON_RUN_AS_NODE\r\n$session = $env:JIPSA_SESSION\r\n$sent = $env:" +
+      launcherArgumentsVariable +
+      "\r\n$encoding = [Console]::OutputEncoding\r\n$code = 1\r\n" +
+      "$env:ELECTRON_RUN_AS_NODE = '1'\r\n" +
+      (session ? "$env:JIPSA_SESSION = " + literal(session) + "\r\n" : "") +
+      "$env:" +
+      launcherArgumentsVariable +
+      " = ConvertTo-Json -Compress -InputObject @($args | ForEach-Object { [string]$_ })\r\n" +
+      "[Console]::OutputEncoding = [Text.Encoding]::UTF8\r\n" +
+      "try { & " +
+      run.map(literal).join(" ") +
+      " | ForEach-Object { $_ }; $code = $LASTEXITCODE } finally {\r\n  [Console]::OutputEncoding = $encoding\r\n  $env:ELECTRON_RUN_AS_NODE = $node\r\n  $env:JIPSA_SESSION = $session\r\n  $env:" +
+      launcherArgumentsVariable +
+      " = $sent\r\n}\r\nexit $code\r\n";
+  return [
+    ["jipsa", shell],
+    ["jipsa.cmd", batch],
+    ["jipsa.ps1", powershell],
+  ];
+}
+export const installer = windows
+  ? {
+      name: "install.ps1",
+      run: (script: string) => [
+        "powershell.exe",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-WindowStyle",
+        "Hidden",
+        "-File",
+        script,
+      ],
+    }
+  : { name: "install.sh", run: (script: string) => ["/bin/sh", script] };

@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "ES2022",
+    "rootDir": "packages",
+    "outDir": "dist/apps/desktop/renderer/packages"
+  },
+  "include": ["packages/*/shared.ts"]
+}
