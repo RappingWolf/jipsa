@@ -94,15 +94,17 @@ export function toolPath(path = process.env.PATH ?? "") {
   ].filter(Boolean);
 }
 
-export function findCommand(name: string): string | null {
-  const names = windows
-    ? [
-        name + ".exe",
-        name + ".cmd",
-        name + "-x86_64-pc-windows-msvc.exe",
-        name + "-aarch64-pc-windows-msvc.exe",
-      ]
-    : [name];
+export function findCommand(name: string, exe = false): string | null {
+  const names = !windows
+    ? [name]
+    : exe
+      ? [name + ".exe"]
+      : [
+          name + ".exe",
+          name + ".cmd",
+          name + "-x86_64-pc-windows-msvc.exe",
+          name + "-aarch64-pc-windows-msvc.exe",
+        ];
   const look = (dirs: string[]) => {
     for (const dir of dirs)
       for (const file of names)
@@ -133,7 +135,7 @@ export function launchCommand(
   const target = join(dirname(file), script!);
   if (/\.exe$/i.test(target)) return [target, args];
   return [
-    findCommand("node") ?? fail("node를 찾을 수 없습니다"),
+    findCommand("node", true) ?? fail("node를 찾을 수 없습니다"),
     [target, ...args],
   ];
 }

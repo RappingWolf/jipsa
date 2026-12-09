@@ -6,7 +6,7 @@ import { TerminalSession } from "../../packages/terminal";
 import { within } from "./deadline";
 const node =
   process.platform === "win32"
-    ? (findCommand("node") ?? "node")
+    ? (findCommand("node", true) ?? "node")
     : join(process.cwd(), "node_modules/node/bin/node");
 const env = Object.fromEntries(
   Object.entries(process.env).filter(

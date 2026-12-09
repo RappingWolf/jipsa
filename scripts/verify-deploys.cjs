@@ -545,7 +545,8 @@ const timer = setTimeout(() => {
         );
         await js(`(async()=>{${wait}
           await refreshDeploys();
-          await wait(()=>document.querySelectorAll('#deploys-list > .deploy').length===1&&document.querySelector('.task-card[data-task="${card}"] .deploy-chip'));
+          let still=0,last=null,place='';
+          await wait(()=>{const chip=document.querySelector('.task-card[data-task="${card}"] .deploy-chip'),at=chip&&JSON.stringify(chip.getBoundingClientRect());still=chip&&chip===last&&at===place?still+1:0;last=chip;place=at;return document.querySelectorAll('#deploys-list > .deploy').length===1&&still>=8;});
         })()`);
         await click(`.task-card[data-task="${card}"] .deploy-chip`);
         await js(`(async()=>{${wait}

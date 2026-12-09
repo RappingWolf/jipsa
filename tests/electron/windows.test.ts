@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { within } from "./deadline";
 import { removeTemp } from "./temp";
 
@@ -33,9 +33,12 @@ test("on Windows Jipsa finds CLIs installed by npm or the Codex installer, runs 
     Object.defineProperty(process, "platform", { value: "win32" });
     fresh();
     const npm = join(dir, "npm"),
+      shims = join(dir, "shims"),
       bin = join(dir, "bin");
     mkdirSync(npm);
+    mkdirSync(shims);
     mkdirSync(bin);
+    writeFileSync(join(shims, "node.cmd"), "");
     writeFileSync(
       join(npm, "codex.cmd"),
       '@ECHO off\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n)\r\n"%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n',
@@ -46,17 +49,21 @@ test("on Windows Jipsa finds CLIs installed by npm or the Codex installer, runs 
     process.env.LOCALAPPDATA = dir;
     process.env.HOME = dir;
     process.env.USERPROFILE = dir;
-    process.env.PATH = bin;
+    process.env.PATH = shims + delimiter + bin;
     const agents = require("../../packages/agents");
     const codex = agents.executable("codex");
     assert.equal(codex, join(npm, "codex.cmd"));
-    assert.deepEqual(agents.launchCommand(codex, ["--no-alt-screen"]), [
-      join(bin, "node.exe"),
+    assert.deepEqual(
+      agents.launchCommand(codex, ["--no-alt-screen"]),
       [
-        join(npm, "node_modules\\@openai\\codex\\bin\\codex.js"),
-        "--no-alt-screen",
+        join(bin, "node.exe"),
+        [
+          join(npm, "node_modules\\@openai\\codex\\bin\\codex.js"),
+          "--no-alt-screen",
+        ],
       ],
-    ]);
+      "node is run as node.exe even when a node.cmd comes first in PATH",
+    );
     assert.deepEqual(agents.launchCommand("C:\\claude.exe", ["-c"]), [
       "C:\\claude.exe",
       ["-c"],

@@ -71,7 +71,7 @@ hook({ hook_event_name: "SessionStart", session_id: id, source: "resume" }).then
 let queue = Promise.resolve();
 process.stdin.on("data", (data) => {
   const text = data.toString();
-  for (const key of text.startsWith("\\x1b") ? [text] : [...text])
+  for (const key of text.match(/\\x1b\\[[\\d;]*[A-Za-z~]|[\\s\\S]/gu))
     queue = queue.then(() => press(key));
 });
 const press = async (key) => {

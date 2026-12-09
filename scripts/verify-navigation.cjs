@@ -347,6 +347,9 @@ const timer = setTimeout(() => {
           );
         }
         win.setSize(1200, 500);
+        await js(
+          `(async()=>{${wait}await wait(()=>innerHeight<500);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})()`,
+        );
         const lowRow = `[...document.querySelectorAll('#navigation .document-row.navigation-row')].filter(row=>row.checkVisibility()).at(-1)`;
         const rowPoint = await js(
           `(()=>{const row=${lowRow};row.scrollIntoView({block:'center'});const r=row.getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}})()`,
@@ -369,16 +372,16 @@ const timer = setTimeout(() => {
           await new Promise((resolve) => setTimeout(resolve, 300));
         };
         await pressMore();
-        await js(`(async()=>{
+        await js(`(async()=>{${wait}
+          await wait(()=>document.querySelector('.navigation-menu:popover-open')).catch(()=>{throw Error('the ⋯ of the lowest document row did not open its menu')});
           const menu=document.querySelector('.navigation-menu:popover-open'),more=${lowRow}.querySelector(':scope > .navigation-more');
-          if(!menu)throw Error('the ⋯ of the lowest document row did not open its menu');
           const m=menu.getBoundingClientRect(),t=more.getBoundingClientRect();
           if(m.left<t.right&&m.right>t.left&&m.top<t.bottom&&m.bottom>t.top)throw Error('the menu of a row low in the list covers its own ⋯: menu '+Math.round(m.top)+'–'+Math.round(m.bottom)+', ⋯ '+Math.round(t.top)+'–'+Math.round(t.bottom));
           if(m.top<0||m.bottom>innerHeight)throw Error('the menu of a row low in the list leaves the window');
         })()`);
         await pressMore();
         await js(
-          `(async()=>{if(document.querySelector('.navigation-menu:popover-open')||document.querySelector('dialog[open]'))throw Error('pressing the ⋯ of a low row again did not just close its menu')})()`,
+          `(async()=>{${wait}await wait(()=>!document.querySelector('.navigation-menu:popover-open')).catch(()=>{});if(document.querySelector('.navigation-menu:popover-open')||document.querySelector('dialog[open]'))throw Error('pressing the ⋯ of a low row again did not just close its menu')})()`,
         );
         win.setSize(1200, 850);
         await js(`(async()=>{${wait}
