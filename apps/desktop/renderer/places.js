@@ -9,6 +9,9 @@ import {
 } from "./common.js";
 import { readWorkDocument, selectedDocument } from "./documents/index.js";
 import { glanceShown, showGlance } from "./glance.js";
+import { stepBoardRefresh, stepBoardShowAgent } from "./step-board/index.js";
+import { stepBoardState, stepBoardVisible } from "./step-board/model.js";
+import { stepBoardClose, stepBoardOpen } from "./step-board/pane.js";
 import { openWorkTask } from "./tasks/decisions.js";
 import { openWorkBoard, taskView } from "./tasks/index.js";
 import { selectSession } from "./terminal/index.js";
@@ -40,6 +43,11 @@ function here() {
         ]
       : null,
     card: ($("task-dialog").open && $("task-dialog").dataset.card) || null,
+    board: !stepBoardVisible()
+      ? null
+      : stepBoardState.agent
+        ? [stepBoardState.agent.id, stepBoardState.agent.name]
+        : "main",
   };
 }
 function arrive(now) {
@@ -84,6 +92,13 @@ async function show(place) {
         .find((choice) => choice.dataset.view === place.view)
         ?.click();
     } else await selectSession(place.session);
+    if (place.board) {
+      if (!stepBoardVisible()) stepBoardOpen();
+      await stepBoardRefresh();
+      const [id, name] = place.board === "main" ? [] : place.board;
+      if (stepBoardState.agent?.id !== id)
+        stepBoardShowAgent(id ? { id, name } : null);
+    } else if (here().board) stepBoardClose();
     if (place.doc) await readWorkDocument(...place.doc).catch(() => {});
     else if (here().doc) $("document-back").click();
   }

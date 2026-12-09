@@ -1,10 +1,11 @@
 require("./hidden-windows.cjs");
 const { app } = require("electron");
-const { mkdtempSync, writeFileSync } = require("node:fs");
+const { mkdirSync, mkdtempSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { tmpdir } = require("node:os");
 const dataDir = mkdtempSync(join(tmpdir(), "jipsa-back-buttons-"));
 process.env.JIPSA_DATA_DIR = dataDir;
+process.env.CLAUDE_CONFIG_DIR = join(dataDir, "claude");
 writeFileSync(join(dataDir, "language.json"), '"ko"');
 const timeout = setTimeout(() => app.exit(1), 170000);
 (async () => {
@@ -51,7 +52,59 @@ const timeout = setTimeout(() => app.exit(1), 170000);
         .document_id;
     },
   );
+  const provider = require("node:crypto").randomUUID();
+  repo.update("sessions", { id: first }, { provider_session_id: provider });
   repo.close();
+  const project = join(dataDir, "claude", "projects", "-back-buttons"),
+    agents = join(project, provider, "subagents");
+  mkdirSync(agents, { recursive: true });
+  const t0 = Date.UTC(2026, 9, 15, 3, 0, 0),
+    lines = (entries) =>
+      entries
+        .map(([s, entry]) =>
+          JSON.stringify({ ...entry, timestamp: new Date(t0 + s * 1000) }),
+        )
+        .join("\n") + "\n",
+    said = (role, content, side = false) => ({
+      ...(side && { isSidechain: true }),
+      type: role,
+      message: { role, content },
+    });
+  writeFileSync(
+    join(agents, "agent-a1.meta.json"),
+    JSON.stringify({ toolUseId: "u1" }),
+  );
+  writeFileSync(
+    join(agents, "agent-a1.jsonl"),
+    lines([[1, said("user", "맡긴 조사", true)]]),
+  );
+  writeFileSync(
+    join(project, provider + ".jsonl"),
+    lines([
+      [0, said("user", "나눠서 해 주세요")],
+      [
+        1,
+        said("assistant", [
+          {
+            type: "tool_use",
+            id: "u1",
+            name: "Agent",
+            input: { description: "맡긴 조사", prompt: "맡긴 조사" },
+          },
+        ]),
+      ],
+      [
+        2,
+        {
+          ...said("user", [
+            { type: "tool_result", tool_use_id: "u1", content: "ok" },
+          ]),
+          toolUseResult: { agentId: "a1" },
+        },
+      ],
+      [3, said("assistant", [{ type: "text", text: "맡겼습니다" }])],
+    ]),
+  );
   app.once("browser-window-created", (_event, win) => {
     win.webContents.once("did-finish-load", async () => {
       try {
@@ -183,6 +236,26 @@ const timeout = setTimeout(() => app.exit(1), 170000);
         await js(
           `await wait(()=>selectedDocument?.document_id===${JSON.stringify(keptDocument)},'going back skips a card that is gone with its Work, so each press moves somewhere');`,
         );
+        const board = (agent, what) =>
+          js(
+            `await wait(()=>$('document-split').dataset.pane==='step-board'&&$('document-split').dataset.view!=='conversation'&&stepBoardState.agent?.id===${JSON.stringify(agent)}&&$('step-board-title').textContent.includes('🤖')===${!!agent},${JSON.stringify(what)});`,
+          );
+        await js(
+          `await selectSession(${JSON.stringify(first)});${pause}
+           document.querySelector('#dock-pane .side-switch [data-side="step-board"]').click();
+           await wait(()=>stepBoardState.boards.length===1,'the board shows the main record');${pause}
+           [...$('step-board-steps').querySelectorAll('button')].find((b)=>b.textContent.includes('맡긴 조사')).click();
+           await wait(()=>$('step-board-detail').querySelector('.step-board-more'),'the agent step shows its record button');
+           $('step-board-detail').querySelector('.step-board-more').click();${pause}`,
+        );
+        await board("a1", "the agent record opens in the board");
+        await side("back");
+        await board(
+          undefined,
+          "going back from an agent record shows the main record in the board",
+        );
+        await side("forward");
+        await board("a1", "going forward shows the agent record again");
         console.log(
           JSON.stringify({
             result: "pass",
@@ -193,6 +266,7 @@ const timeout = setTimeout(() => app.exit(1), 170000);
               "going back skips a place that is gone, such as a hidden conversation, a document moved to another Work or a card deleted with its Work",
               "back and forward pass through a report page to the places before and after it",
               "over a card window, back and forward move between the cards seen and close the window past the first",
+              "in the board, back and forward move between the main record and an agent record opened from it",
             ],
           }),
         );
