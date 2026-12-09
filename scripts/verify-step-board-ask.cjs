@@ -450,6 +450,18 @@ if (!process.argv.includes("--print")) {
           await wait(()=>!field()&&papers()[0].textContent.includes('색 바꾼 메모')&&papers()[0].dataset.color==='green');
         })()`);
         await press("#step-board-shelf .step-board-note");
+        await js(`(async()=>{${wait}${finds}${editing}
+          await wait(()=>document.activeElement===field());
+          const area=field();
+          area.value='돌아와서 고친 메모';
+          area.blur();
+          area.focus();
+          await wait(async()=>(await rpc('memo_list')).notes.some(n=>n.content==='돌아와서 고친 메모'));
+          await new Promise(r=>setTimeout(r,300));
+          if(area.isConnected){area.value='또 고친 메모';area.blur();await new Promise(r=>setTimeout(r,300));}
+          assert($('alert').hidden&&!field()&&papers()[0].textContent.includes('돌아와서 고친 메모'),'a note whose field gets the focus back after its save ends its edit, so the next blur raises no conflict: '+$('alert').textContent);
+        })()`);
+        await press("#step-board-shelf .step-board-note");
         await js(
           `(async()=>{${wait}${editing} await wait(()=>document.activeElement===field()); window.confirm=()=>true;})()`,
         );
@@ -620,6 +632,7 @@ if (!process.argv.includes("--print")) {
               "an agent's record starts with who handed it over and the instruction it received",
               "the board draws at full size",
               "while a note is edited its colours and 지우기 show under the text, a new note shows 취소, and real clicks on them work",
+              "a note whose field gets the focus back after its save ends its edit, so the next blur raises no conflict",
             ],
           }),
         );

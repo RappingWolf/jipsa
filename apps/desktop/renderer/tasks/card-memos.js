@@ -255,7 +255,8 @@ export function cardMemos(card, layout) {
           event.preventDefault();
           drop();
         };
-        area.onblur = async () => {
+        area.onblur = async function stick() {
+          area.onblur = null;
           let note;
           try {
             note = await saveMemo(
@@ -263,6 +264,7 @@ export function cardMemos(card, layout) {
               { work_id: work, task: task.number, color: draft.dataset.color },
             );
           } catch (e) {
+            area.onblur = stick;
             error(e);
             return;
           }

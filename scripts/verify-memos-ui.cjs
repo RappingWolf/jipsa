@@ -651,6 +651,20 @@ app.once("browser-window-created", (_event, win) => {
       await step(`
         document.activeElement.blur();
         await wait(async()=>(await saved('하늘색 카드 메모'))?.color==='sky','a new card note is saved in the colour picked while writing it');
+        $('task-dialog').querySelector('.paper-memo-add').click();
+        const back=$('task-dialog').querySelector('.memo-card-note textarea');
+        back.value='돌아온 카드 메모';back.blur();back.focus();
+        await wait(async()=>!back.isConnected&&(await saved('돌아온 카드 메모')),'a new card note whose field gets the focus back is saved');
+        await new Promise(r=>setTimeout(r,500));
+        assert((await all()).filter(n=>n.content==='돌아온 카드 메모').length===1&&document.querySelector('#alert').hidden,'and saved once: '+(await all()).filter(n=>n.content==='돌아온 카드 메모').length);
+        const edited=[...$('task-dialog').querySelectorAll('.memo-card-note')].find(n=>n.textContent.includes('돌아온 카드 메모'));
+        edited.querySelector('.memo-text').click();
+        const again=edited.querySelector('textarea');
+        again.value='돌아와서 고친 카드 메모';again.blur();again.focus();
+        await wait(async()=>!!(await saved('돌아와서 고친 카드 메모')),'an edited card note whose field gets the focus back is saved');
+        await new Promise(r=>setTimeout(r,500));
+        if(again.isConnected){again.value='또 고친 카드 메모';again.blur();await new Promise(r=>setTimeout(r,500));}
+        assert(document.querySelector('#alert').hidden,'and the next blur raises no conflict: '+document.querySelector('#alert').textContent);
         await new Promise(resolve=>{$('task-dialog').addEventListener('close',resolve,{once:true});$('task-dialog').close();});
       `);
       writeFileSync(
@@ -690,6 +704,7 @@ app.once("browser-window-created", (_event, win) => {
             "the open notepad follows memos the AI adds, edits, finishes or deletes, but not under a memo being typed in or held by its grip, and a refused save keeps the typed text",
             "pressing 붙이기 again before the new memo form closes makes one memo and no error",
             "while a card note is edited its colours and 지우기 show under the text, a new card note shows 취소, and real clicks on them work",
+            "a card note whose field gets the focus back after its save is saved once and raises no conflict",
           ],
         }),
       );

@@ -106,7 +106,10 @@ function field(paper, value, save) {
     )
       area.blur();
   };
-  area.onblur = () => save(area.value.trim()).catch(error);
+  area.onblur = () => {
+    area.onblur = null;
+    save(area.value.trim()).catch(error);
+  };
   return area;
 }
 function paper(n, whole, run) {
@@ -403,7 +406,10 @@ function shelf(b, k) {
   host.querySelector(".step-board-note-field")?.focus();
 }
 export function stepBoardNotes() {
-  if (document.activeElement?.classList.contains("step-board-note-field"))
+  if (
+    (view.editing || view.draft) &&
+    document.activeElement?.classList.contains("step-board-note-field")
+  )
     return;
   const b = stepBoardCurrent(),
     k = stepBoardIndex(),
