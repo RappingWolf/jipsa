@@ -581,6 +581,78 @@ app.once("browser-window-created", (_event, win) => {
         assert(document.activeElement.matches('#memos-dialog [data-note="${idle}"] .memo-field'),'and the cursor stays in the memo it was in');
         document.activeElement.blur();
       `);
+      await step(`
+        const work=(await rpc('list')).works.find(w=>w.title==='메모 업무');
+        window.cardNote=(await rpc('memo_save',{content:'카드에서 지울 메모',work_id:work.id,task:2})).note.id;
+        activateTerminalLink({metaKey:true},'jipsa://memo/'+cardNote);
+        await wait(()=>document.querySelector('#memos-dialog [data-note="'+cardNote+'"]'),'the memo on the card in the notepad');
+        document.querySelector('#memos-dialog [data-note="'+cardNote+'"]').closest('.memo-item').querySelector('.memo-path').click();
+        await wait(()=>$('task-dialog').open&&$('task-dialog').querySelector('[data-memo="'+cardNote+'"]'),'the card window with the memo');
+      `);
+      const onCard = `$('task-dialog').querySelector('[data-memo="'+cardNote+'"]')`,
+        cardRow = `[...$('task-dialog').querySelectorAll('.memo-card-tools button')].map(b=>b.dataset.color||b.textContent).join('|')`,
+        cardField = `$('task-dialog').querySelector('.memo-card-note textarea')`;
+      await press(`${onCard}.querySelector('.memo-text')`, 1);
+      await step(`
+        await wait(()=>document.activeElement===${cardField}&&['yellow|pink|sky|green|purple|지우기','yellow|pink|sky|green|purple|Delete'].includes(${cardRow}),'while a card note is edited its colours and 지우기 show under the text: '+${cardRow});
+        ${cardField}.value='색 바꾼 카드 메모';
+      `);
+      writeFileSync(
+        join(dataDir, "card-note-tools.png"),
+        Buffer.from(
+          (await cdp.sendCommand("Page.captureScreenshot")).data,
+          "base64",
+        ),
+      );
+      await press(`${onCard}.querySelector('[data-color="green"]')`, 1);
+      await step(`
+        await wait(async()=>(await all()).some(n=>n.id===cardNote&&n.color==='green'),'a colour picked while a card note is edited is saved');
+        assert(document.activeElement===${cardField}&&${cardField}.value==='색 바꾼 카드 메모'&&${onCard}.dataset.color==='green','picking a colour keeps the card note open with what was typed');
+        window.confirm=()=>true;
+      `);
+      await press(
+        `[...${onCard}.querySelectorAll('.memo-card-tools button')].at(-1)`,
+        1,
+      );
+      await step(`
+        await wait(async()=>!${onCard}&&!(await all()).some(n=>n.id===cardNote),'지우기 under a card note being edited deletes it');
+      `);
+      await press(`$('task-dialog').querySelector('.paper-memo-add')`, 1);
+      await step(`
+        await wait(()=>document.activeElement===${cardField}&&['yellow|pink|sky|green|purple|취소','yellow|pink|sky|green|purple|Cancel'].includes(${cardRow}),'a new card note shows 취소 instead of 지우기: '+${cardRow});
+      `);
+      await write("버릴 카드 메모");
+      await press(
+        `$('task-dialog').querySelector('.memo-card-tools [data-color="pink"]')`,
+        1,
+      );
+      await step(`
+        assert(document.activeElement===${cardField}&&${cardField}.closest('.memo-card-note').dataset.color==='pink','a new card note takes the picked colour while it is written');
+        window.asked=[];window.confirm=(message)=>{asked.push(message);return true};
+      `);
+      await press(
+        `[...$('task-dialog').querySelectorAll('.memo-card-tools button')].at(-1)`,
+        1,
+      );
+      await step(`
+        await wait(()=>!${cardField},'취소 drops the new card note');
+        await new Promise(r=>setTimeout(r,300));
+        assert(asked.length===1&&!(await all()).some(n=>n.content==='버릴 카드 메모'),'취소 asks like Escape before dropping typed text, and saves nothing');
+      `);
+      await press(`$('task-dialog').querySelector('.paper-memo-add')`, 1);
+      await step(
+        `await wait(()=>document.activeElement===${cardField},'another new card note');`,
+      );
+      await write("하늘색 카드 메모");
+      await press(
+        `$('task-dialog').querySelector('.memo-card-tools [data-color="sky"]')`,
+        1,
+      );
+      await step(`
+        document.activeElement.blur();
+        await wait(async()=>(await saved('하늘색 카드 메모'))?.color==='sky','a new card note is saved in the colour picked while writing it');
+        await new Promise(resolve=>{$('task-dialog').addEventListener('close',resolve,{once:true});$('task-dialog').close();});
+      `);
       writeFileSync(
         join(dataDir, "memos.png"),
         (await win.webContents.capturePage()).toPNG(),
@@ -617,6 +689,7 @@ app.once("browser-window-created", (_event, win) => {
             "a date typed with the keyboard is saved whole on Enter, and a real double click on the rotate handle or a corner puts the angle or size back",
             "the open notepad follows memos the AI adds, edits, finishes or deletes, but not under a memo being typed in or held by its grip, and a refused save keeps the typed text",
             "pressing 붙이기 again before the new memo form closes makes one memo and no error",
+            "while a card note is edited its colours and 지우기 show under the text, a new card note shows 취소, and real clicks on them work",
           ],
         }),
       );

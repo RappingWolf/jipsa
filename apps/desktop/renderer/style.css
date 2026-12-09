@@ -2836,6 +2836,21 @@ dialog p {
   box-shadow: none;
   padding: 0;
 }
+.memo-card-tools {
+  margin-top: 0;
+}
+.task-paper .memo-card-tools .memo-dot {
+  border-radius: 50%;
+}
+.task-paper .memo-card-tools > button:last-child {
+  margin-left: auto;
+  border: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-size: 12px;
+}
 .memo-card-hint {
   color: color-mix(in srgb, var(--ink) 70%, var(--paper));
   font-size: 12.5px;

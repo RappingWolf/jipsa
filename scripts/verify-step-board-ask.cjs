@@ -408,6 +408,74 @@ if (!process.argv.includes("--print")) {
           papers()[1].querySelector('.step-board-note-tools button:last-child').click();
           await wait(()=>papers().length===1&&tab('notes').textContent==='메모1'&&!$('step-board-svg').querySelector('.step-board-tile-note'),'a note can be removed from its right-click row');
         })()`);
+        const press = async (selector) => {
+          const at = await js(
+            `(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`,
+          );
+          for (const type of ["mouseMoved", "mousePressed", "mouseReleased"])
+            await win.webContents.debugger.sendCommand(
+              "Input.dispatchMouseEvent",
+              {
+                type,
+                ...at,
+                button: type === "mouseMoved" ? "none" : "left",
+                clickCount: type === "mouseMoved" ? 0 : 1,
+              },
+            );
+        };
+        const editing = `const field=()=>document.querySelector('#step-board-shelf .step-board-note-field'),row=()=>[...document.querySelectorAll('#step-board-shelf .step-board-note-tools button')].map(b=>b.dataset.color||b.textContent).join('|');`;
+        await press("#step-board-shelf .step-board-note");
+        await js(`(async()=>{${wait}${finds}${editing}
+          await wait(()=>document.activeElement===field()&&row()==='yellow|pink|sky|green|purple|지우기');
+          field().value='색 바꾼 메모';
+        })()`);
+        fs.writeFileSync(
+          path.join(dir, "note-tools.png"),
+          Buffer.from(
+            (
+              await win.webContents.debugger.sendCommand(
+                "Page.captureScreenshot",
+              )
+            ).data,
+            "base64",
+          ),
+        );
+        await press(
+          '#step-board-shelf .step-board-note-tools [data-color="green"]',
+        );
+        await js(`(async()=>{${wait}${finds}${editing}
+          await wait(async()=>(await rpc('memo_list')).notes.some(n=>n.board!==null&&n.color==='green'));
+          assert(document.activeElement===field()&&field().value==='색 바꾼 메모'&&papers()[0].dataset.color==='green','picking a colour while editing keeps the note open with what was typed');
+          field().blur();
+          await wait(()=>!field()&&papers()[0].textContent.includes('색 바꾼 메모')&&papers()[0].dataset.color==='green');
+        })()`);
+        await press("#step-board-shelf .step-board-note");
+        await js(
+          `(async()=>{${wait}${editing} await wait(()=>document.activeElement===field()); window.confirm=()=>true;})()`,
+        );
+        await press(
+          "#step-board-shelf .step-board-note-tools button:last-child",
+        );
+        await js(`(async()=>{${wait}${finds}${editing}
+          await wait(async()=>!papers().length&&!(await rpc('memo_list')).notes.some(n=>n.board!==null));
+          document.querySelector('#step-board-finds .step-board-add').click();
+          await wait(()=>document.activeElement===field()&&row()==='yellow|pink|sky|green|purple|취소');
+          field().value='버릴 메모';
+        })()`);
+        await press(
+          '#step-board-shelf .step-board-note-tools [data-color="pink"]',
+        );
+        await js(`(async()=>{${wait}${finds}${editing}
+          assert(document.activeElement===field()&&papers()[0].dataset.color==='pink','a new note takes the picked colour while it is written');
+        })()`);
+        await press(
+          "#step-board-shelf .step-board-note-tools button:last-child",
+        );
+        await js(`(async()=>{${wait}${finds}${editing}
+          await wait(()=>!field()&&!papers().length);
+          await new Promise(r=>setTimeout(r,300));
+          assert(!(await rpc('memo_list')).notes.some(n=>n.board!==null),'취소 drops the new note without saving it');
+        })()`);
         const agents = path.join(
           project,
           session.provider_session_id,
@@ -551,6 +619,7 @@ if (!process.argv.includes("--print")) {
               "a command step shows its description, the command and its result, and the thinking time between the shown clock times",
               "an agent's record starts with who handed it over and the instruction it received",
               "the board draws at full size",
+              "while a note is edited its colours and 지우기 show under the text, a new note shows 취소, and real clicks on them work",
             ],
           }),
         );

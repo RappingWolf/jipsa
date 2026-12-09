@@ -2,6 +2,7 @@ import { button, element, error } from "../common.js";
 import { fillMarkdown } from "../documents/markdown.js";
 import { t } from "../i18n.js";
 import {
+  deleteMemo,
   memoPlace,
   memoWork,
   memosFor,
@@ -12,6 +13,7 @@ import {
   saveMemo,
   takePictures,
 } from "../memos/index.js";
+import { memoTools } from "../memos/save.js";
 import { noteColors } from "../packages/contracts/shared.js";
 import { taskTextArea, withTyping } from "./card-parts.js";
 export function cardMemos(card, layout) {
@@ -132,11 +134,26 @@ export function cardMemos(card, layout) {
         return;
       const area = taskTextArea(note.content),
         place = memoTargets(note),
-        where = element("label", undefined, "memo-target");
+        where = element("label", undefined, "memo-target"),
+        tools = memoTools(
+          element("div", undefined, "memo-colors memo-card-tools"),
+          paper,
+          note.color,
+          async (color) => {
+            note = (await saveMemo(note, { color })) || note;
+          },
+          button(t("지우기"), async () => {
+            if (!(await deleteMemo(note))) return;
+            area.onblur = place.onblur = null;
+            paper.remove();
+            settle();
+          }),
+          "memo-dot",
+        );
       where.append(element("span", t("붙일 곳")), place);
       paper.classList.add("expanded");
       text.replaceWith(area);
-      area.after(where);
+      area.after(tools, where);
       area.focus();
       area.onkeydown = place.onkeydown = (event) => {
         if (event.key !== "Escape") return;
@@ -168,6 +185,7 @@ export function cardMemos(card, layout) {
             }
           }
         paper.classList.remove("expanded");
+        tools.remove();
         where.remove();
         fillMarkdown(text, note.content, memoWork(note));
         area.replaceWith(text);
@@ -181,6 +199,7 @@ export function cardMemos(card, layout) {
           );
         } catch (e) {
           paper.classList.remove("expanded");
+          tools.remove();
           where.remove();
           fillMarkdown(text, note.content, memoWork(note));
           area.replaceWith(text);
@@ -202,33 +221,46 @@ export function cardMemos(card, layout) {
       t("메모"),
       () => {
         const draft = element("div", undefined, "memo-paper memo-card-note"),
-          area = taskTextArea("");
+          area = taskTextArea(""),
+          drop = () => {
+            const leave = area.onblur;
+            area.onblur = null;
+            if (
+              area.value.trim() &&
+              !confirm(t("저장하지 않은 변경을 버릴까요?"))
+            ) {
+              area.onblur = leave;
+              return;
+            }
+            draft.remove();
+            settle();
+          };
         draft.dataset.color = noteColors[0];
-        draft.append(area);
+        draft.append(
+          area,
+          memoTools(
+            element("div", undefined, "memo-colors memo-card-tools"),
+            draft,
+            noteColors[0],
+            () => {},
+            button(t("취소"), drop),
+            "memo-dot",
+          ),
+        );
         if (!stack.isConnected) layout.append(stack);
         stack.prepend(draft);
         area.focus();
         area.onkeydown = (event) => {
           if (event.key !== "Escape") return;
           event.preventDefault();
-          const leave = area.onblur;
-          area.onblur = null;
-          if (
-            area.value.trim() &&
-            !confirm(t("저장하지 않은 변경을 버릴까요?"))
-          ) {
-            area.onblur = leave;
-            return;
-          }
-          draft.remove();
-          settle();
+          drop();
         };
         area.onblur = async () => {
           let note;
           try {
             note = await saveMemo(
               { content: area.value.trim() },
-              { work_id: work, task: task.number },
+              { work_id: work, task: task.number, color: draft.dataset.color },
             );
           } catch (e) {
             error(e);

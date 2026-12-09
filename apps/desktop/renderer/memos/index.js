@@ -572,11 +572,12 @@ function menu(note) {
   return pop;
 }
 export function deleteMemo(note) {
-  if (!memoDeleteAsked()) return;
+  if (!memoDeleteAsked()) return false;
   if (selected === note.id) selected = null;
-  queued(async () => {
+  return queued(async () => {
     await rpc("memo_delete", { id: note.id });
     status(t("메모를 지웠습니다."));
+    return true;
   }).catch(error);
 }
 function paper(note) {

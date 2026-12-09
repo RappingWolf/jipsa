@@ -1,9 +1,9 @@
 import { $, button, element, error, rpc } from "../common.js";
 import { fillMarkdown } from "../documents/markdown.js";
 import { languageText, t } from "../i18n.js";
-import { memoDeleteAsked, memoSave } from "../memos/save.js";
+import { memoDeleteAsked, memoSave, memoTools } from "../memos/save.js";
 import { memoMaxLength } from "../packages/memos/shared.js";
-import { noteColorNames, noteColors } from "../packages/contracts/shared.js";
+import { noteColors } from "../packages/contracts/shared.js";
 import { stepBoardDraw } from "./index.js";
 import {
   stepBoardAgentColor,
@@ -107,6 +107,7 @@ function field(paper, value, save) {
       area.blur();
   };
   area.onblur = () => save(area.value.trim()).catch(error);
+  return area;
 }
 function paper(n, whole, run) {
   const { k, i } = spot(n),
@@ -146,39 +147,38 @@ function stuck(n, whole) {
     event.preventDefault();
     redraw({ tools: view.tools === n.id ? null : n.id });
   };
-  if (view.editing === n.id)
+  const area =
+    view.editing === n.id &&
     field(card, n.content, (text) =>
       saved(async () => {
         view.editing = null;
         if (text && text !== n.content) await memoSave(n, { content: text });
       }),
     );
-  if (view.tools === n.id) {
-    const row = element("div", undefined, "step-board-note-tools");
-    row.onclick = (event) => event.stopPropagation();
-    row.append(
-      ...noteColors.map((color) => {
-        const dot = button("", () =>
+  if (view.tools === n.id || area)
+    card.append(
+      memoTools(
+        element("div", undefined, "step-board-note-tools"),
+        card,
+        n.color,
+        (color) =>
           saved(async () => {
             view.tools = null;
-            await memoSave(n, { color });
+            Object.assign(n, await memoSave(n, { color }));
           }),
-        );
-        dot.dataset.color = color;
-        dot.setAttribute("aria-label", t(noteColorNames[color]));
-        dot.setAttribute("aria-pressed", String(color === n.color));
-        return dot;
-      }),
-      button(t("지우기"), () => {
-        if (memoDeleteAsked())
+        button(t("지우기"), () => {
+          if (!memoDeleteAsked()) return;
+          if (area) {
+            area.onblur = null;
+            area.blur();
+          }
           return saved(async () => {
-            view.tools = null;
+            view.tools = view.editing = null;
             await rpc("memo_delete", { id: n.id });
           });
-      }),
+        }),
+      ),
     );
-    card.append(row);
-  }
   return card;
 }
 function compose(b, step) {
@@ -190,6 +190,7 @@ function compose(b, step) {
     draft: {
       board: b.asked,
       step: step?.id ?? null,
+      color: noteColors[0],
       place:
         `${boardName(k)} · ${question(b).slice(0, 60)}` +
         (step ? ` · ${i + 1}. ${stepBoardSentence(step, false)}` : ""),
@@ -356,7 +357,6 @@ function shelf(b, k) {
     const card = paper(
       {
         ...view.draft,
-        color: noteColors[0],
         content: "",
         author: "user",
         created: Date.now() / 1000,
@@ -364,9 +364,9 @@ function shelf(b, k) {
       whole,
       null,
     );
-    field(card, "", (text) =>
+    const area = field(card, "", (text) =>
       saved(async () => {
-        const { board, step, place } = view.draft;
+        const { board, step, place, color } = view.draft;
         view.draft = null;
         if (text)
           await rpc("memo_save", {
@@ -375,8 +375,21 @@ function shelf(b, k) {
             board,
             step,
             place,
+            color,
           });
       }),
+    );
+    card.append(
+      memoTools(
+        element("div", undefined, "step-board-note-tools"),
+        card,
+        view.draft.color,
+        (color) => (view.draft.color = color),
+        button(t("취소"), () => {
+          area.value = "";
+          area.blur();
+        }),
+      ),
     );
     host.append(card);
   }
