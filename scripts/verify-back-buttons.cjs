@@ -245,8 +245,8 @@ const timeout = setTimeout(() => app.exit(1), 170000);
            document.querySelector('#dock-pane .side-switch [data-side="step-board"]').click();
            await wait(()=>stepBoardState.boards.length===1,'the board shows the main record');${pause}
            [...$('step-board-steps').querySelectorAll('button')].find((b)=>b.textContent.includes('맡긴 조사')).click();
-           await wait(()=>$('step-board-detail').querySelector('.step-board-more'),'the agent step shows its record button');
-           $('step-board-detail').querySelector('.step-board-more').click();${pause}`,
+           await wait(()=>$('step-board-detail').querySelector('.step-board-open'),'the agent step shows its record button');
+           $('step-board-detail').querySelector('.step-board-open').click();${pause}`,
         );
         await board("a1", "the agent record opens in the board");
         await side("back");
