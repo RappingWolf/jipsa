@@ -27,10 +27,41 @@ import {
 } from "../../packages/agents/claude";
 import { downgradeSql } from "./database";
 import { fakeCli } from "./fake-cli";
+import { removeTemp } from "./temp";
+import { within } from "./deadline";
 
 const first = "11111111-1111-4111-8111-111111111111",
   second = "22222222-2222-4222-8222-222222222222",
   third = "33333333-3333-4333-8333-333333333333";
+
+const opened = (socket: WebSocket) =>
+  within(
+    new Promise<void>((resolve, reject) => {
+      socket.once("open", resolve);
+      socket.once("error", reject);
+    }),
+    10000,
+    "the Codex bridge socket to open",
+  );
+
+let call = 0;
+const answer = (socket: WebSocket, method: string, params: object) =>
+  within(
+    new Promise<any>((resolve) => {
+      const id = ++call;
+      const listener = (bytes: Buffer) => {
+        const reply = JSON.parse(bytes.toString());
+        if (!reply.method && reply.id === id) {
+          socket.off("message", listener);
+          resolve(reply);
+        }
+      };
+      socket.on("message", listener);
+      socket.send(JSON.stringify({ id, method, params }));
+    }),
+    30000,
+    "the Codex reply to " + method,
+  );
 
 test("provider changes preserve each conversation, work, hiding, and exact resume ID across reopen", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-identity-test-")),
@@ -150,7 +181,7 @@ test("provider changes preserve each conversation, work, hiding, and exact resum
   }
 });
 
-test("Codex observes only successful TUI start/resume/fork replies, never previews or background notifications", async () => {
+test("Codex observes only successful TUI start/resume/fork replies, never previews or background notifications", async (context) => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-codex-wire-")),
     binary = fakeCli(
       dir,
@@ -166,43 +197,29 @@ test("Codex observes only successful TUI start/resume/fork replies, never previe
     (i) => identities.push(i),
     (e) => failures.push(e),
   );
+  context.after(async () => {
+    await bridge.close();
+    removeTemp(dir);
+  });
   assert.match(bridge.args[1], /^ws:\/\/127\.0\.0\.1:\d+$/);
   assert.equal(bridge.args[3], "JIPSA_CODEX_TOKEN");
   const stranger = new WebSocket(bridge.args[1]);
-  await new Promise<void>((resolve) => stranger.once("error", () => resolve()));
+  await within(
+    new Promise<void>((resolve) => stranger.once("error", () => resolve())),
+    10000,
+    "the bridge to refuse a socket without its token",
+  );
   const socket = new WebSocket(bridge.args[1], {
     headers: { authorization: "Bearer " + bridge.env!.JIPSA_CODEX_TOKEN },
   });
   try {
-    await new Promise<void>((resolve, reject) => {
-      socket.once("open", resolve);
-      socket.once("error", reject);
-    });
-    let id = 0;
+    await opened(socket);
     const request = (
       method: string,
       identity: string,
       fail = false,
       options: { ephemeral?: boolean; responseEphemeral?: boolean } = {},
-    ) =>
-      new Promise<void>((resolve) => {
-        const call = ++id;
-        const listener = (bytes: Buffer) => {
-          const reply = JSON.parse(bytes.toString());
-          if (!reply.method && reply.id === call) {
-            socket.off("message", listener);
-            resolve();
-          }
-        };
-        socket.on("message", listener);
-        socket.send(
-          JSON.stringify({
-            id: call,
-            method,
-            params: { id: identity, fail, ...options },
-          }),
-        );
-      });
+    ) => answer(socket, method, { id: identity, fail, ...options });
     await request("thread/start", first);
     await request("thread/start", third, false, { ephemeral: true });
     await request("thread/start", third, false, { responseEphemeral: true });
@@ -223,8 +240,6 @@ test("Codex observes only successful TUI start/resume/fork replies, never previe
     assert.deepEqual(failures, []);
   } finally {
     socket.terminate();
-    await bridge.close();
-    rmSync(dir, { recursive: true, force: true });
   }
 });
 
@@ -250,24 +265,9 @@ test("Codex gets the Work text as developer instructions on new threads only, af
     headers: { authorization: "Bearer " + bridge.env!.JIPSA_CODEX_TOKEN },
   });
   try {
-    await new Promise<void>((resolve, reject) => {
-      socket.once("open", resolve);
-      socket.once("error", reject);
-    });
-    let id = 0;
-    const request = (method: string, params: object) =>
-      new Promise<unknown>((resolve) => {
-        const call = ++id;
-        const listener = (bytes: Buffer) => {
-          const reply = JSON.parse(bytes.toString());
-          if (reply.id === call) {
-            socket.off("message", listener);
-            resolve(reply.result.seen);
-          }
-        };
-        socket.on("message", listener);
-        socket.send(JSON.stringify({ id: call, method, params }));
-      });
+    await opened(socket);
+    const request = async (method: string, params: object) =>
+      (await answer(socket, method, params)).result.seen;
     assert.equal(
       await request("thread/start", {
         id: first,
@@ -284,7 +284,7 @@ test("Codex gets the Work text as developer instructions on new threads only, af
   } finally {
     socket.terminate();
     await bridge.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -305,21 +305,29 @@ test("Claude hooks track clear/branch/resume while preserving foreground ownersh
   const { type, command, args } = config.hooks.SessionStart[0].hooks[0];
   assert.equal(type, "command");
   const hook = (event: string, id: string, source?: string) =>
-    new Promise<string>((resolve, reject) => {
-      const child = spawn(args ? command : "/bin/sh", args ?? ["-c", command], {
-        env: process.env,
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-      let printed = "";
-      child.stdout.on("data", (text) => (printed += text));
-      child.stdin.end(
-        JSON.stringify({ hook_event_name: event, session_id: id, source }),
-      );
-      child.on("close", (code) =>
-        code === 0 ? resolve(printed) : reject(Error("hook failed")),
-      );
-      child.on("error", reject);
-    });
+    within(
+      new Promise<string>((resolve, reject) => {
+        const child = spawn(
+          args ? command : "/bin/sh",
+          args ?? ["-c", command],
+          {
+            env: process.env,
+            stdio: ["pipe", "pipe", "pipe"],
+          },
+        );
+        let printed = "";
+        child.stdout.on("data", (text) => (printed += text));
+        child.stdin.end(
+          JSON.stringify({ hook_event_name: event, session_id: id, source }),
+        );
+        child.on("close", (code) =>
+          code === 0 ? resolve(printed) : reject(Error("hook failed")),
+        );
+        child.on("error", reject);
+      }),
+      30000,
+      "the " + event + " hook",
+    );
   try {
     assert.equal(await hook("SessionStart", first, "startup"), "");
     await hook("SessionEnd", first);
@@ -391,7 +399,7 @@ test("after /clear or compaction, or on an empty first start, a Claude conversat
     await runtime.shutdown();
     repo.close();
     [agents.executable, claude.claudeBridge] = originals;
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -399,14 +407,23 @@ test("with idle compaction turned off in Jipsa, Claude is launched with idleComp
   const fail = (e: Error) => {
     throw e;
   };
-  const on = await claudeBridge(first, () => undefined, fail),
-    off = await claudeBridge(first, () => undefined, fail, undefined, false);
+  const on = await claudeBridge(first, () => undefined, fail);
   try {
-    assert.equal(JSON.parse(on.args[1]).idleCompaction, undefined);
-    assert.equal(JSON.parse(off.args[1]).idleCompaction, false);
+    const off = await claudeBridge(
+      first,
+      () => undefined,
+      fail,
+      undefined,
+      false,
+    );
+    try {
+      assert.equal(JSON.parse(on.args[1]).idleCompaction, undefined);
+      assert.equal(JSON.parse(off.args[1]).idleCompaction, false);
+    } finally {
+      await off.close();
+    }
   } finally {
     await on.close();
-    await off.close();
   }
   const dir = mkdtempSync(join(tmpdir(), "jipsa-idle-compaction-")),
     repo = new SqliteRepository(join(dir, "db"));
@@ -444,7 +461,7 @@ test("with idle compaction turned off in Jipsa, Claude is launched with idleComp
     await runtime.shutdown();
     repo.close();
     [agents.executable, claude.claudeBridge] = originals;
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -588,7 +605,11 @@ test("a launched Claude sends its steps to Jipsa through a secret address on thi
       assert.equal(hooks[name][0].hooks[0].url, hook.url);
     assert.equal(hooks.SessionStart[0].hooks[0].type, "command");
     const post = (url: string, body: unknown) =>
-      fetch(url, { method: "POST", body: JSON.stringify(body) });
+      fetch(url, {
+        method: "POST",
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(10000),
+      });
     assert.equal(
       (await post(hook.url, { hook_event_name: "Stop" })).status,
       200,
@@ -597,14 +618,18 @@ test("a launched Claude sends its steps to Jipsa through a secret address on thi
       hook_event_name: "PreToolUse",
     });
     assert.deepEqual(events, [{ hook_event_name: "Stop" }]);
-    await assert.rejects(
-      fetch(hook.url, {
-        method: "POST",
-        body: JSON.stringify({
-          hook_event_name: "Stop",
-          last_assistant_message: "가".repeat(hookBodyLimit),
+    await within(
+      assert.rejects(
+        fetch(hook.url, {
+          method: "POST",
+          body: JSON.stringify({
+            hook_event_name: "Stop",
+            last_assistant_message: "가".repeat(hookBodyLimit),
+          }),
         }),
-      }),
+      ),
+      10000,
+      "the oversized hook post to be cut off",
     );
     assert.deepEqual(events, [{ hook_event_name: "Stop" }]);
   } finally {
@@ -664,29 +689,9 @@ rl.on('line',line=>{const x=JSON.parse(line); const result=x.method==='config/re
     headers: { authorization: "Bearer " + bridge.env!.JIPSA_CODEX_TOKEN },
   });
   try {
-    await new Promise<void>((resolve, reject) => {
-      socket.once("open", resolve);
-      socket.once("error", reject);
-    });
-    let id = 0;
-    const request = (method: string, params: object) =>
-      new Promise<any>((resolve, reject) => {
-        const call = ++id;
-        const timer = setTimeout(
-          () => reject(Error("request timed out")),
-          3000,
-        );
-        const listener = (bytes: Buffer) => {
-          const reply = JSON.parse(bytes.toString());
-          if (reply.id === call) {
-            clearTimeout(timer);
-            socket.off("message", listener);
-            resolve(reply.result.seen.params);
-          }
-        };
-        socket.on("message", listener);
-        socket.send(JSON.stringify({ id: call, method, params }));
-      });
+    await opened(socket);
+    const request = async (method: string, params: object) =>
+      (await answer(socket, method, params)).result.seen.params;
     for (const method of ["thread/start", "thread/resume", "thread/fork"]) {
       const seen = await request(method, {
         id: first,
@@ -760,6 +765,6 @@ rl.on('line',line=>{const x=JSON.parse(line); const result=x.method==='config/re
   } finally {
     socket.terminate();
     await bridge.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });

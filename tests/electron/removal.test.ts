@@ -28,16 +28,19 @@ test("every column that names a Work or a conversation is one that deleting forg
   try {
     new SqliteRepository(join(dir, "work.db")).close();
     const db = new DatabaseSync(join(dir, "work.db"), { readOnly: true });
-    assert.deepEqual([...new Set(named(db).map(({ col }) => col))].sort(), [
-      "from_work_id",
-      "other_work_id",
-      "provider_session_id",
-      "session",
-      "session_id",
-      "to_work_id",
-      "work_id",
-    ]);
-    db.close();
+    try {
+      assert.deepEqual([...new Set(named(db).map(({ col }) => col))].sort(), [
+        "from_work_id",
+        "other_work_id",
+        "provider_session_id",
+        "session",
+        "session_id",
+        "to_work_id",
+        "work_id",
+      ]);
+    } finally {
+      db.close();
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -207,24 +210,35 @@ test("deleting a conversation or a Work is refused while it runs, shows what goe
       "pending",
       "a deploy shared with the deleted Work keeps none of its service states",
     );
-    repo.close();
     const db = new DatabaseSync(join(dir, "work.db"), { readOnly: true });
-    for (const { tbl, col } of named(db))
-      for (const id of [gone, first, second, alone, "p-first"])
-        assert.equal(
-          db.prepare(`SELECT COUNT(*) AS n FROM ${tbl} WHERE ${col}=?`).get(id)!
-            .n,
-          0,
-          `${tbl}.${col} still names it`,
-        );
-    assert.deepEqual(
-      ["works", "sessions", "work_tasks", "memos", "notices", "task_links"].map(
-        (table) => db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()!.n,
-      ),
-      [1, 1, 2, 1, 1, 0],
-    );
-    db.close();
+    try {
+      for (const { tbl, col } of named(db))
+        for (const id of [gone, first, second, alone, "p-first"])
+          assert.equal(
+            db
+              .prepare(`SELECT COUNT(*) AS n FROM ${tbl} WHERE ${col}=?`)
+              .get(id)!.n,
+            0,
+            `${tbl}.${col} still names it`,
+          );
+      assert.deepEqual(
+        [
+          "works",
+          "sessions",
+          "work_tasks",
+          "memos",
+          "notices",
+          "task_links",
+        ].map(
+          (table) => db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()!.n,
+        ),
+        [1, 1, 2, 1, 1, 0],
+      );
+    } finally {
+      db.close();
+    }
   } finally {
+    repo.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -41,13 +41,14 @@ test("command results carry a next hint only when its condition holds, and finis
   const repo = new SqliteRepository(db);
   try {
     const work = (
-      await new Workspace(repo).dispatch("create_work", {
-        title: "W",
-        brief: "b",
-        references: [],
-      })
+      await new Workspace(repo)
+        .dispatch("create_work", {
+          title: "W",
+          brief: "b",
+          references: [],
+        })
+        .finally(() => repo.close())
     ).work.id;
-    repo.close();
     const cli = join(__dirname, "../../apps/cli/index.js");
     const run = (...args: string[]) => {
       const r = spawnSync(process.execPath, [cli, db, work, ...args], {
@@ -243,13 +244,14 @@ test("a blank value is refused with a message naming what is missing", async () 
   const repo = new SqliteRepository(db);
   try {
     const work = (
-      await new Workspace(repo).dispatch("create_work", {
-        title: "W",
-        brief: "b",
-        references: [],
-      })
+      await new Workspace(repo)
+        .dispatch("create_work", {
+          title: "W",
+          brief: "b",
+          references: [],
+        })
+        .finally(() => repo.close())
     ).work.id;
-    repo.close();
     const cli = join(__dirname, "../../apps/cli/index.js");
     const run = (...args: string[]) =>
       JSON.parse(

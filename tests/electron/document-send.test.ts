@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
+import { removeTemp } from "./temp";
 import { SqliteRepository } from "../../packages/persistence";
 import {
   DocumentStatus,
@@ -162,6 +163,6 @@ test("a document sent to another Work arrives as a copy of its latest version or
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });

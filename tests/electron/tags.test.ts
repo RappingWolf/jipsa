@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
@@ -10,6 +10,7 @@ import {
   WorkDocuments,
   WorkTasks,
 } from "../../packages/application";
+import { removeTemp } from "./temp";
 
 test("tags on cards and documents are trimmed, unique and capped, shown on the board and the document list, go along with a sent card, and are changed by jipsa tag add and remove", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-tags-"));
@@ -95,6 +96,6 @@ test("tags on cards and documents are trimmed, unique and capped, shown on the b
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });

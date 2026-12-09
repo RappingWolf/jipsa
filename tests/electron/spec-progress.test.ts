@@ -64,19 +64,23 @@ test("a Spec keeps only its document status, hides old implementation records an
       new DocumentStatus(repo).list(work.id, spec.document_id),
       [],
     );
-    repo.close();
     const after = new DatabaseSync(path);
-    assert.deepEqual(after.prepare("SELECT * FROM work_documents").all(), rows);
-    assert.equal(
-      after.prepare("PRAGMA user_version").get()?.user_version,
-      schemaVersion,
-    );
-    assert.deepEqual(after.prepare("PRAGMA foreign_key_check").all(), []);
-    after.close();
+    try {
+      assert.deepEqual(
+        after.prepare("SELECT * FROM work_documents").all(),
+        rows,
+      );
+      assert.equal(
+        after.prepare("PRAGMA user_version").get()?.user_version,
+        schemaVersion,
+      );
+      assert.deepEqual(after.prepare("PRAGMA foreign_key_check").all(), []);
+    } finally {
+      after.close();
+    }
     assert.ok(
       readdirSync(dir).some((n) => n.includes(`before-v${schemaVersion}`)),
     );
-    repo = new SqliteRepository(path);
   } finally {
     repo.close();
     rmSync(dir, { recursive: true, force: true });

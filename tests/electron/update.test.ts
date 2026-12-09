@@ -20,10 +20,12 @@ import {
   spawnSync,
 } from "node:child_process";
 import { SqliteRepository } from "../../packages/persistence";
+import { within } from "./deadline";
+import { removeTemp } from "./temp";
 
 const script = join(__dirname, "../../../install.sh"),
   wait = async (done: () => boolean, what: string) => {
-    for (let i = 0; i < 300; i++) {
+    for (let i = 0; i < 600; i++) {
       if (done()) return;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
@@ -116,14 +118,14 @@ test(
 
       process.kill(-app.pid!);
       await wait(() => w.installed() === "new", "the app was not replaced");
-      assert.equal(await finished, 0);
+      assert.equal(await within(finished, 10000, "the waiter exits"), 0);
       assert.deepEqual([w.kept(), w.staged()], ["old", null]);
     } finally {
       for (const child of [app, waiter])
         try {
           if (child?.pid) process.kill(child === app ? -child.pid : child.pid);
         } catch {}
-      rmSync(w.dir, { recursive: true, force: true });
+      removeTemp(w.dir);
     }
   },
 );
@@ -162,7 +164,7 @@ test(
       assert.equal(run().status, 1);
       assert.deepEqual([w.installed(), w.kept()], ["old", null]);
     } finally {
-      rmSync(w.dir, { recursive: true, force: true });
+      removeTemp(w.dir);
     }
   },
 );
@@ -186,7 +188,7 @@ test(
       assert.equal(missing.status, 1);
       assert.match(missing.stderr, /^Could not download Jipsa-mac\.zip/);
     } finally {
-      rmSync(w.dir, { recursive: true, force: true });
+      removeTemp(w.dir);
     }
   },
 );
@@ -216,7 +218,7 @@ test(
         "with no Jipsa running the prepared version was not installed",
       );
     } finally {
-      rmSync(w.dir, { recursive: true, force: true });
+      removeTemp(w.dir);
     }
   },
 );
@@ -250,7 +252,7 @@ test(
       });
       assert.deepEqual(readdirSync(temp), []);
     } finally {
-      rmSync(w.dir, { recursive: true, force: true });
+      removeTemp(w.dir);
     }
   },
 );

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, realpathSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, delimiter, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -20,6 +20,7 @@ import { documentKinds, documentStates } from "../../packages/documents";
 import { ActivityRecords, TranscriptActivity } from "../../packages/activity";
 import { defaultTerminalSize } from "../../packages/terminal/shared";
 import { shell } from "./fake-cli";
+import { removeTemp } from "./temp";
 
 test("stable jipsa executable isolates terminals, tells the CLI which conversation runs it, and blocks changed Work contexts without redirecting background tasks", () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-command-' "));
@@ -77,7 +78,7 @@ test("stable jipsa executable isolates terminals, tells the CLI which conversati
     make("one", null);
     assert.deepEqual(run(first), [database, "", "list"]);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -287,7 +288,7 @@ test("the command examples in the guide and macros work on the first try", async
     run(`jipsa save ${footer?.[1]} plan.md ${footer?.[2]}`);
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -503,7 +504,7 @@ test("jipsa agent list shows the subagents the app shows as running in this conv
     ]);
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -606,7 +607,7 @@ test("jipsa continue opens a conversation in another Work with the summary and l
     assert.equal(repo.rows("sessions", { work_id: to.id }).length, 1);
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 

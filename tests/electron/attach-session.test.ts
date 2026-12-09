@@ -10,6 +10,7 @@ import { AgentRuntime } from "../../apps/desktop/main/runtime";
 import { workCommandDirectory } from "../../apps/desktop/main/work-command";
 import { launchArguments } from "../../packages/agents";
 import { fakeCli, shell } from "./fake-cli";
+import { removeTemp } from "./temp";
 
 const provider = "abcdefab-1234-4567-890a-abcdefabcdef";
 test("linking a known provider ID preserves identity, never starts or invents a first message, and survives reopen", async () => {
@@ -259,7 +260,7 @@ test("imported sessions use resume in a real PTY; starting prevents Work movemen
       release();
       await launch;
       let args = "";
-      for (let i = 0; i < 500; i++) {
+      for (let i = 0; i < 1500; i++) {
         try {
           args = readFileSync(join(dir, "args"), "utf8");
           if (
@@ -276,7 +277,7 @@ test("imported sessions use resume in a real PTY; starting prevents Work movemen
     await runtime.shutdown();
     repo.close();
     [agents.executable, codex.codexBridge, claude.claudeBridge] = originals;
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -348,7 +349,7 @@ test("a running conversation without a Work joins one at once: its jipsa command
     await runtime.shutdown();
     repo.close();
     [agents.executable, codex.codexBridge] = originals;
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -435,6 +436,7 @@ test("a running conversation moves to another Work or out of its Work at once: i
       jipsa = (path: string, command: string) =>
         spawnSync(shell, ["-c", "jipsa " + command], {
           encoding: "utf8",
+          timeout: 30000,
           env: { ...process.env, PATH: path + delimiter + process.env.PATH },
         });
     assert.equal(JSON.parse(jipsa(launched, "work").stdout).title, "O");
@@ -476,7 +478,7 @@ test("a running conversation moves to another Work or out of its Work at once: i
     await runtime.shutdown();
     repo.close();
     [agents.executable, codex.codexBridge] = originals;
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 

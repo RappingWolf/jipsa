@@ -3,12 +3,19 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import {
+  ChildProcess,
+  execFileSync,
+  spawn,
+  spawnSync,
+} from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { SqliteRepository } from "../../packages/persistence";
 import { Workspace, WorkTasks } from "../../packages/application";
 import { launchArguments } from "../../packages/agents";
 import { workReferences } from "../../packages/works";
+import { removeTemp } from "./temp";
+import { within } from "./deadline";
 
 test("a Work with Tasks on its board starts a new conversation by continuing them", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-work-next-"));
@@ -335,7 +342,7 @@ test("a Work's references can be added and removed after it is created, and the 
     assert.equal(remove("/tmp/design.pdf").error.code, "NOT_FOUND");
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -343,6 +350,7 @@ test("a ticket linked while another writer is saving the Work waits for it and k
   const dir = mkdtempSync(join(tmpdir(), "jipsa-ticket-race-"));
   const database = join(dir, "work.db");
   const repo = new SqliteRepository(database);
+  let cli: ChildProcess | undefined;
   try {
     const app = new Workspace(repo);
     const { work } = await app.dispatch("create_work", {
@@ -352,7 +360,7 @@ test("a ticket linked while another writer is saving the Work waits for it and k
     });
     const writer = new DatabaseSync(database);
     writer.exec("BEGIN IMMEDIATE");
-    const cli = spawn(
+    cli = spawn(
       process.execPath,
       [
         resolve("dist/apps/cli/index.js"),
@@ -363,22 +371,23 @@ test("a ticket linked while another writer is saving the Work waits for it and k
       ],
       { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } },
     );
-    const exit = new Promise((done) => cli.on("exit", done));
+    const exit = new Promise((done) => cli!.on("exit", done));
     await new Promise((done) => setTimeout(done, 1500));
     writer
       .prepare("UPDATE works SET references_json = ? WHERE id = ?")
       .run(JSON.stringify([{ kind: "ticket", value: "PROJ-2" }]), work.id);
     writer.exec("COMMIT");
     writer.close();
-    assert.equal(await exit, 0);
+    assert.equal(await within(exit, 30000, "jipsa ticket exit"), 0);
     const { works } = await app.dispatch("list", {});
     assert.deepEqual(
       works.find((w: { id: string }) => w.id === work.id).tickets.sort(),
       ["PROJ-1", "PROJ-2"],
     );
   } finally {
+    cli?.kill();
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 test("the AI creates a Work with jipsa new, a conversation without a Work joins it, and the AI sets the Work's status", async () => {
@@ -456,7 +465,7 @@ test("the AI creates a Work with jipsa new, a conversation without a Work joins 
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -494,7 +503,7 @@ test("the AI renames its own Work with jipsa work rename, and an empty name is r
     assert.ok(rename("  ").error);
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -553,6 +562,6 @@ test("jipsa work list shows active Works by title, ID and status, adds paused an
     assert.equal(run(active, "work").brief, "새 요청\n둘째 줄");
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });

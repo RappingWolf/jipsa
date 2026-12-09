@@ -162,7 +162,7 @@ export async function claudeBridge(
     close: async () => {
       closing = true;
       server.close();
-      if (dir) rmSync(dir, { recursive: true, force: true });
+      if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10 });
     },
   };
 }

@@ -67,26 +67,29 @@ test("version 3 migration preserves work, links and prompts, creates a backup an
     db.close();
     for (let i = 0; i < 2; i++) {
       const repo = new SqliteRepository(path);
-      assert.deepEqual(repo.rows("sessions"), [
-        {
-          ...original,
-          model: null,
-          effort: null,
-          hidden: 0,
-          mark: "normal",
-          last_used_at: null,
-        },
-      ]);
-      assert.deepEqual(repo.rows("works"), [
-        {
-          ...work,
-          status: "active",
-          version: 1,
-          kind: "dev",
-          show_deploy_tag: 1,
-        },
-      ]);
-      repo.close();
+      try {
+        assert.deepEqual(repo.rows("sessions"), [
+          {
+            ...original,
+            model: null,
+            effort: null,
+            hidden: 0,
+            mark: "normal",
+            last_used_at: null,
+          },
+        ]);
+        assert.deepEqual(repo.rows("works"), [
+          {
+            ...work,
+            status: "active",
+            version: 1,
+            kind: "dev",
+            show_deploy_tag: 1,
+          },
+        ]);
+      } finally {
+        repo.close();
+      }
     }
     assert.equal(
       readdirSync(dir).filter((name) => name.endsWith(".bak")).length,

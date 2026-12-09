@@ -1,12 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import * as agents from "../../packages/agents";
 import { stepBoardAskPrompt } from "../../packages/application";
 import { askFork } from "../../apps/desktop/main/ask";
 import { fakeCli } from "./fake-cli";
+import { within } from "./deadline";
+import { removeTemp } from "./temp";
 
 test("a step board question forks the conversation read-only without saving the copy", () => {
   assert.deepEqual(
@@ -110,30 +112,42 @@ process.stdin.on("data", (d) => (input += d)).on("end", () => {
     );
     (agents as any).executable = () => fixture;
     assert.equal(
-      await askFork(
-        { agent: "claude", provider_session_id: "c-1", cwd: dir },
-        "무엇을 했나요",
+      await within(
+        askFork(
+          { agent: "claude", provider_session_id: "c-1", cwd: dir },
+          "무엇을 했나요",
+        ),
+        30000,
+        "Claude fork answer",
       ),
       "답: 무엇을 했나요 | --resume c-1 --fork-session",
     );
     assert.equal(
-      await askFork(
-        { agent: "codex", provider_session_id: "x-1", cwd: dir },
-        "무엇을 했나요",
+      await within(
+        askFork(
+          { agent: "codex", provider_session_id: "x-1", cwd: dir },
+          "무엇을 했나요",
+        ),
+        30000,
+        "Codex fork answer",
       ),
       "답: 무엇을 했나요 | exec fork x-1",
     );
     await assert.rejects(
-      askFork(
-        { agent: "claude", provider_session_id: "c-1", cwd: dir },
-        "FAIL",
+      within(
+        askFork(
+          { agent: "claude", provider_session_id: "c-1", cwd: dir },
+          "FAIL",
+        ),
+        30000,
+        "failed fork answer",
       ),
       (e: any) =>
         e.code === "ASK_FAILED" && /session not found/.test(e.message),
     );
   } finally {
     (agents as any).executable = original;
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -147,9 +161,13 @@ test("a step board question looks for programs in the same folders as a conversa
       "cli",
     );
     (agents as any).executable = () => fixture;
-    const path = await askFork(
-      { agent: "claude", provider_session_id: "c-1", cwd: dir },
-      "PATH",
+    const path = await within(
+      askFork(
+        { agent: "claude", provider_session_id: "c-1", cwd: dir },
+        "PATH",
+      ),
+      30000,
+      "fork PATH answer",
     );
     assert.deepEqual(
       path.split(delimiter).slice(0, 3),
@@ -157,6 +175,6 @@ test("a step board question looks for programs in the same folders as a conversa
     );
   } finally {
     (agents as any).executable = original;
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { SqliteRepository } from "../../packages/persistence";
 import { DailyReport, WorkTasks, Workspace } from "../../packages/application";
+import { removeTemp } from "./temp";
 
 test("the daily report holds post-its of three kinds in the order written, the AI changes rows and places by ID, the person orders the page and the side panel separately, and a new report keeps the places of reused IDs", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-daily-")),

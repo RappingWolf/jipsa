@@ -53,5 +53,7 @@ export function askFork(session: Data, prompt: string): Promise<string> {
         );
     });
     child.stdin.end(prompt);
-  }).finally(() => rmSync(dir, { recursive: true, force: true }));
+  }).finally(() =>
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 }),
+  );
 }

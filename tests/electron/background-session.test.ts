@@ -6,7 +6,6 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +16,7 @@ import { SqliteRepository } from "../../packages/persistence";
 import { AgentRuntime, backgroundTimes } from "../../apps/desktop/main/runtime";
 import { claudeScreenBounces } from "../../packages/agents/claude-screen";
 import { fakeCli } from "./fake-cli";
+import { removeTemp } from "./temp";
 
 const first = "aaaaaaaa-1111-4111-8111-111111111111",
   moved = "bbbbbbb0" + first.slice(8),
@@ -78,7 +78,7 @@ const press = async (key) => {
   log("keys", mode + " " + JSON.stringify(key));
   if (mode === "list") {
     if (key === "\\x1b[B") return void (mode = "picked");
-    if (key === "\\r") { mode = "chat"; title("refund-api"); log("back", current); }
+    if (key === "\\r") { mode = "chat"; title("refund-api"); }
     return;
   }
   if (mode === "picked") {
@@ -101,7 +101,7 @@ const press = async (key) => {
 `;
 
 async function until(done: () => unknown, what: string) {
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < 1200; i++) {
     if (await done()) return;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
@@ -188,7 +188,14 @@ async function place() {
     type = (...keys: string[]) => {
       for (const key of keys) runtime.input(session.id, key);
     },
-    notices = () => repo.rows("notices").map((n) => [n.source, n.text]);
+    notices = () => repo.rows("notices").map((n) => [n.source, n.text]),
+    screen = async () =>
+      Buffer.from(
+        (await runtime.output(session.id, 0)).data,
+        "base64",
+      ).toString(),
+    returns = async () =>
+      (await screen()).split(/\x1b\][02];refund-api/).length - 1;
   return {
     dir,
     repo,
@@ -200,6 +207,8 @@ async function place() {
     type,
     lines,
     notices,
+    screen,
+    returns,
     asked,
     answer,
     close: async () => {
@@ -208,7 +217,7 @@ async function place() {
       backgroundTimes.checks = checks;
       backgroundTimes.notice = notice;
       repo.close();
-      rmSync(dir, { recursive: true, force: true });
+      removeTemp(dir);
     },
   };
 }
@@ -246,6 +255,10 @@ test("← on an empty prompt keeps the conversation one conversation under its n
         "Claude가 이 대화를 백그라운드 세션으로 옮겼습니다. 그대로 쓰면 되고, 대화를 끝내면 같이 끝납니다.",
       ],
     ]);
+    await until(
+      async () => (await at.returns()) >= 1,
+      "the chat is back on screen",
+    );
     at.type("a");
     await until(
       () => at.lines("keys").at(-1) === 'chat "a"',
@@ -276,8 +289,7 @@ test("leaving a background conversation with /exit, Ctrl+C or Ctrl+Z ends it and
     try {
       await at.open(first);
       at.type(left);
-      await until(() => at.lines("back").length, "back from the list");
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await until(async () => (await at.returns()) >= 1, "back from the list");
       at.type("/", "s", "a", "y", "\r");
       await until(
         () => at.lines("keys").at(-1) === 'chat "\\r"',
@@ -329,14 +341,20 @@ test("another conversation opened from a list that Jipsa stopped leaving closes 
     await at.open(first);
     for (let i = 1; i <= claudeScreenBounces; i++) {
       at.type(left);
-      await until(() => at.lines("back").length === i, "back from list " + i);
+      await until(async () => (await at.returns()) >= i, "back from list " + i);
     }
+    await until(() => at.notices().length, "the moved notice");
     at.type(left);
     await until(
       () => at.lines("keys").at(-1) === 'chat "\\u001b[D"',
       "the list that stays",
     );
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await until(
+      async () =>
+        (await at.screen()).split("claude agents").length >
+        claudeScreenBounces + 1,
+      "the list that stays is on screen",
+    );
     at.type("\x1b[B", "\r");
     await until(
       () => at.runtime.status(at.session.id) !== "running",

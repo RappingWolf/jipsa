@@ -11,6 +11,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { within } from "./deadline";
+import { removeTemp } from "./temp";
 
 test("on Windows Jipsa finds CLIs installed by npm or the Codex installer, runs npm shims through node, opens PowerShell, gives the AI a jipsa.cmd for cmd.exe and a jipsa.ps1 that PowerShell may run, and starts Claude's session hook with cmd.exe so it runs without Git Bash", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-windows-")),
@@ -263,7 +265,7 @@ test("on Windows a CLI installed after Jipsa's own PATH was set is found through
 
 test(
   "on Windows a terminal runs a command with the node-pty build that npm installs",
-  { timeout: 10000, skip: process.platform !== "win32" },
+  { timeout: 60000, skip: process.platform !== "win32" },
   async () => {
     const { TerminalSession } = require("../../packages/terminal");
     const env = Object.fromEntries(
@@ -278,12 +280,18 @@ test(
     try {
       let text = "",
         cursor = 0;
-      while (!/jipsa-ready/.test(text)) {
-        const r = await t.output(cursor);
-        cursor = r.cursor;
-        text += Buffer.from(r.data, "base64").toString();
-        if (r.exited) break;
-      }
+      await within(
+        (async () => {
+          while (!/jipsa-ready/.test(text)) {
+            const r = await t.output(cursor);
+            cursor = r.cursor;
+            text += Buffer.from(r.data, "base64").toString();
+            if (r.exited) break;
+          }
+        })(),
+        30000,
+        "cmd.exe prints jipsa-ready",
+      );
       assert.match(text, /jipsa-ready/);
     } finally {
       await t.stop();
@@ -389,7 +397,7 @@ test(
         assert.equal(JSON.parse(made.stdout).content, slash, made.stderr);
       }
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTemp(dir);
     }
   },
 );

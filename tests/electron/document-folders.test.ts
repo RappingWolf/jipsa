@@ -12,6 +12,7 @@ import {
   sendDocument,
 } from "../../packages/application";
 import { downgradeSql } from "./database";
+import { removeTemp } from "./temp";
 
 test("document folders are kept per document across versions, validated, and moved by the Work CLI", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-folders-"));
@@ -99,14 +100,17 @@ test("document folders are kept per document across versions, validated, and mov
       ),
     );
     const check = new DatabaseSync(db, { readOnly: true });
-    assert.equal(
-      check.prepare("PRAGMA user_version").get()?.user_version,
-      schemaVersion,
-    );
-    check.close();
+    try {
+      assert.equal(
+        check.prepare("PRAGMA user_version").get()?.user_version,
+        schemaVersion,
+      );
+    } finally {
+      check.close();
+    }
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 

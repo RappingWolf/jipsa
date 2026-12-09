@@ -19,6 +19,7 @@ import {
 import { Workspace } from "../../packages/application";
 import { launchArguments } from "../../packages/agents";
 import { sessionMarks } from "../../packages/conversations/shared";
+import { removeTemp } from "./temp";
 
 test("legacy migration preserves conversation identity and makes a restorable backup before removing work data", () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-migrate-"));
@@ -329,6 +330,7 @@ test("the AI renames and marks its own conversation through the Work CLI", async
           [cli, db, work.id, "conversation", ...args],
           {
             encoding: "utf8",
+            timeout: 30000,
             env: { ...process.env, JIPSA_SESSION: conversation },
           },
         ).stdout,
@@ -353,6 +355,6 @@ test("the AI renames and marks its own conversation through the Work CLI", async
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });

@@ -16,8 +16,12 @@ const files = [
   ...tests("dist/packages", ".test.js"),
   ...tests("apps/desktop/renderer", ".test.mjs"),
 ];
-const result = spawnSync(require("electron"), ["--test", ...files], {
-  stdio: "inherit",
-  env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-});
+const result = spawnSync(
+  require("electron"),
+  ["--test", "--test-timeout=120000", ...files],
+  {
+    stdio: "inherit",
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+  },
+);
 process.exit(result.status ?? 1);

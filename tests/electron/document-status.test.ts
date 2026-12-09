@@ -12,6 +12,7 @@ import {
   DocumentStatus,
 } from "../../packages/application";
 import { downgradeSql } from "./database";
+import { removeTemp } from "./temp";
 
 test("document status CLI preserves explicit version, history, ownership and optimistic concurrency", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-status-")),
@@ -154,7 +155,7 @@ test("document status CLI preserves explicit version, history, ownership and opt
     assert.equal(run("status", plan.document_id, "1").state.status, "ready");
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -224,12 +225,15 @@ test("DB14 status evidence migrates losslessly once, old implementation records 
       1,
     );
     const check = new DatabaseSync(file, { readOnly: true });
-    assert.deepEqual(check.prepare("PRAGMA foreign_key_check").all(), []);
-    assert.equal(
-      check.prepare("PRAGMA user_version").get()?.user_version,
-      schemaVersion,
-    );
-    check.close();
+    try {
+      assert.deepEqual(check.prepare("PRAGMA foreign_key_check").all(), []);
+      assert.equal(
+        check.prepare("PRAGMA user_version").get()?.user_version,
+        schemaVersion,
+      );
+    } finally {
+      check.close();
+    }
   } finally {
     repo.close();
     rmSync(dir, { recursive: true, force: true });

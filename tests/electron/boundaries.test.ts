@@ -6,11 +6,13 @@ import {
   mkdirSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
+import { removeTemp } from "./temp";
 
 test("architecture checks reject feature bypasses and Markdown documents and permit public feature entries", () => {
   const root = mkdtempSync(join(tmpdir(), "jipsa-boundary-"));
@@ -134,6 +136,7 @@ test("architecture checks reject feature bypasses and Markdown documents and per
       rmSync(path);
     }
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    unlinkSync(join(root, "node_modules"));
+    removeTemp(root);
   }
 });

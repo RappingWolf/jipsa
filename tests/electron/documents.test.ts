@@ -488,12 +488,18 @@ test("v6 migration preserves existing records, backs up, and CLI does not migrat
     db.close();
     assert.throws(() => new SqliteRepository(path, false), /버전/);
     db = new DatabaseSync(path);
-    assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 6);
-    db.close();
+    try {
+      assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 6);
+    } finally {
+      db.close();
+    }
     for (let i = 0; i < 2; i++) {
       const repo = new SqliteRepository(path);
-      assert.equal(repo.rows("works")[0].title, "keep");
-      repo.close();
+      try {
+        assert.equal(repo.rows("works")[0].title, "keep");
+      } finally {
+        repo.close();
+      }
     }
     assert.equal(
       readdirSync(dir).filter((f) => f.includes(`before-v${schemaVersion}`))
@@ -501,11 +507,14 @@ test("v6 migration preserves existing records, backs up, and CLI does not migrat
       1,
     );
     db = new DatabaseSync(path);
-    assert.equal(
-      db.prepare("PRAGMA integrity_check").get()?.integrity_check,
-      "ok",
-    );
-    db.close();
+    try {
+      assert.equal(
+        db.prepare("PRAGMA integrity_check").get()?.integrity_check,
+        "ok",
+      );
+    } finally {
+      db.close();
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -642,34 +651,40 @@ test("v7 migration preserves document bytes and old references while dropping Wo
     for (let i = 0; i < 2; i++) {
       const repo = new SqliteRepository(path),
         docs = new WorkDocuments(repo);
-      const list = docs.list("w");
-      assert.equal(list.length, 4);
-      const b = list.find((d) => d.name === "b.md")!;
-      const a = list.find((d) => d.name === "a.md")!;
-      assert.equal(docs.read("w", b.document_id, 2).content, "B1");
-      assert.equal(docs.read("w", a.document_id, 1).content, "A1");
-      assert.equal(docs.read("w", a.document_id).content, "A2");
-      assert.equal(
-        docs.read("w", "report").bases[0].document_id,
-        b.document_id,
-      );
-      const ids = list.map((d) => d.document_id);
-      if (i) assert.deepEqual(ids, firstIds);
-      else firstIds = ids;
-      repo.close();
+      try {
+        const list = docs.list("w");
+        assert.equal(list.length, 4);
+        const b = list.find((d) => d.name === "b.md")!;
+        const a = list.find((d) => d.name === "a.md")!;
+        assert.equal(docs.read("w", b.document_id, 2).content, "B1");
+        assert.equal(docs.read("w", a.document_id, 1).content, "A1");
+        assert.equal(docs.read("w", a.document_id).content, "A2");
+        assert.equal(
+          docs.read("w", "report").bases[0].document_id,
+          b.document_id,
+        );
+        const ids = list.map((d) => d.document_id);
+        if (i) assert.deepEqual(ids, firstIds);
+        else firstIds = ids;
+      } finally {
+        repo.close();
+      }
     }
     const current = new DatabaseSync(path, { readOnly: true });
-    assert.equal(
-      current
-        .prepare("SELECT name FROM sqlite_master WHERE name='workflow_runs'")
-        .get(),
-      undefined,
-    );
-    assert.equal(
-      current.prepare("PRAGMA integrity_check").get()?.integrity_check,
-      "ok",
-    );
-    current.close();
+    try {
+      assert.equal(
+        current
+          .prepare("SELECT name FROM sqlite_master WHERE name='workflow_runs'")
+          .get(),
+        undefined,
+      );
+      assert.equal(
+        current.prepare("PRAGMA integrity_check").get()?.integrity_check,
+        "ok",
+      );
+    } finally {
+      current.close();
+    }
     const backups = readdirSync(dir).filter((n) =>
       n.includes(`before-v${schemaVersion}`),
     );
@@ -677,11 +692,14 @@ test("v7 migration preserves document bytes and old references while dropping Wo
     const original = new DatabaseSync(join(dir, backups.sort().at(-1)!), {
       readOnly: true,
     });
-    assert.equal(
-      original.prepare("PRAGMA user_version").get()?.user_version,
-      7,
-    );
-    original.close();
+    try {
+      assert.equal(
+        original.prepare("PRAGMA user_version").get()?.user_version,
+        7,
+      );
+    } finally {
+      original.close();
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -13,6 +13,7 @@ import { spawnSync } from "node:child_process";
 import { SqliteRepository } from "../../packages/persistence";
 import { Workspace, WorkDeploys, WorkTasks } from "../../packages/application";
 import { deployItemsState } from "../../packages/deploys/shared";
+import { removeTemp } from "./temp";
 
 test("cards join the open deploy of the same name, a Story itself is refused, and a deploy closes once its items are marked or the person confirms", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-deploys-"));
@@ -579,7 +580,7 @@ test("the Work CLI reads each service as name, the services it comes after and m
     assert.equal(run("deploy", "tag", "off").out.show_deploy_tag, false);
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -709,7 +710,7 @@ test("a change without my card joins a deploy with a note and link under an L ke
     assert.equal(run(work, "deploy", "close", "11-04 배포").exit, 0);
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -818,7 +819,7 @@ test("an open deploy is renamed in place for every Work, a name another open dep
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -984,7 +985,7 @@ test("a deploy order that comes back to where it started is refused before anyth
     assert.deepEqual([quiet.waited, quiet.next], [undefined, undefined]);
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -1070,7 +1071,7 @@ test("step numbers order services only inside their own card, a refused loop nam
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -1181,7 +1182,7 @@ test("a merge written on a card shows as a deploy candidate across Works until a
     assert.deepEqual(deploys.candidates(), []);
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 

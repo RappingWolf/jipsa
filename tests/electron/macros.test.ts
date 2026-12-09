@@ -526,66 +526,78 @@ test("v12 macro migration backs up every existing row and reopens without losing
     let id = "";
     for (let i = 0; i < 2; i++) {
       const migrated = new SqliteRepository(path);
-      if (!i)
-        id = saveUserMacro(migrated, {
-          title: "사용자 지시",
-          description: "",
-          instruction: "유지하세요",
-          include_context: false,
-        }).id;
-      assert.equal(readUserMacro(migrated, id).instruction, "유지하세요");
-      migrated.close();
+      try {
+        if (!i)
+          id = saveUserMacro(migrated, {
+            title: "사용자 지시",
+            description: "",
+            instruction: "유지하세요",
+            include_context: false,
+          }).id;
+        assert.equal(readUserMacro(migrated, id).instruction, "유지하세요");
+      } finally {
+        migrated.close();
+      }
       const db = new DatabaseSync(path);
-      assert.deepEqual(
-        snapshot(db),
-        [
-          { name: "daily_notes", rows: [] },
-          { name: "daily_reports", rows: [] },
-          { name: "deploy_orders", rows: [] },
-          { name: "deploy_services", rows: [] },
-          { name: "document_drawings", rows: [] },
-          { name: "document_favorites", rows: [] },
-          { name: "document_refs", rows: [] },
-          { name: "notices", rows: [] },
-          { name: "task_links", rows: [] },
-          ...before.map((table) => ({
-            ...table,
-            name: table.name === "improvements" ? "memos" : table.name,
-            rows: table.rows.map((row) =>
-              table.name === "works"
-                ? {
-                    ...row,
-                    status: "active",
-                    version: 1,
-                    kind: "dev",
-                    show_deploy_tag: 1,
-                  }
-                : table.name === "improvements"
-                  ? { ...row, status: "open", archived: 0 }
-                  : row,
-            ),
-          })),
-        ].sort((a, b) => String(a.name).localeCompare(String(b.name))),
-      );
-      assert.equal(
-        db.prepare("PRAGMA user_version").get()?.user_version,
-        schemaVersion,
-      );
-      assert.equal(
-        db.prepare("PRAGMA integrity_check").get()?.integrity_check,
-        "ok",
-      );
-      assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
-      db.close();
+      try {
+        assert.deepEqual(
+          snapshot(db),
+          [
+            { name: "daily_notes", rows: [] },
+            { name: "daily_reports", rows: [] },
+            { name: "deploy_orders", rows: [] },
+            { name: "deploy_services", rows: [] },
+            { name: "document_drawings", rows: [] },
+            { name: "document_favorites", rows: [] },
+            { name: "document_refs", rows: [] },
+            { name: "notices", rows: [] },
+            { name: "task_links", rows: [] },
+            ...before.map((table) => ({
+              ...table,
+              name: table.name === "improvements" ? "memos" : table.name,
+              rows: table.rows.map((row) =>
+                table.name === "works"
+                  ? {
+                      ...row,
+                      status: "active",
+                      version: 1,
+                      kind: "dev",
+                      show_deploy_tag: 1,
+                    }
+                  : table.name === "improvements"
+                    ? { ...row, status: "open", archived: 0 }
+                    : row,
+              ),
+            })),
+          ].sort((a, b) => String(a.name).localeCompare(String(b.name))),
+        );
+        assert.equal(
+          db.prepare("PRAGMA user_version").get()?.user_version,
+          schemaVersion,
+        );
+        assert.equal(
+          db.prepare("PRAGMA integrity_check").get()?.integrity_check,
+          "ok",
+        );
+        assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+      } finally {
+        db.close();
+      }
     }
     const backups = readdirSync(dir).filter((n) =>
       n.includes(`before-v${schemaVersion}`),
     );
     assert.equal(backups.length, 1);
     const backup = new DatabaseSync(join(dir, backups[0]), { readOnly: true });
-    assert.equal(backup.prepare("PRAGMA user_version").get()?.user_version, 12);
-    assert.deepEqual(snapshot(backup), before);
-    backup.close();
+    try {
+      assert.equal(
+        backup.prepare("PRAGMA user_version").get()?.user_version,
+        12,
+      );
+      assert.deepEqual(snapshot(backup), before);
+    } finally {
+      backup.close();
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

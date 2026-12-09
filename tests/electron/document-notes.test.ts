@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { SqliteRepository, schemaVersion } from "../../packages/persistence";
 import { WorkDocuments, Workspace } from "../../packages/application";
 import { downgradeSql } from "./database";
+import { removeTemp } from "./temp";
 
 async function fixture() {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-notes-")),
@@ -169,45 +170,48 @@ test("v10 migration backs up and preserves every prior row with version-linked n
       const repo = new SqliteRepository(f.path);
       repo.close();
       const current = new DatabaseSync(f.path);
-      assert.equal(
-        current.prepare("PRAGMA user_version").get()?.user_version,
-        schemaVersion,
-      );
-      tables.forEach((table, i) =>
-        assert.deepEqual(
-          current
-            .prepare(
-              `SELECT * FROM ${table === "improvements" ? "memos" : table}`,
-            )
-            .all()
-            .map((r) => ({ ...r })),
-          snapshot[i].map((row) =>
-            table === "works"
-              ? {
-                  ...row,
-                  status: "active",
-                  version: 1,
-                  kind: "dev",
-                  show_deploy_tag: 1,
-                }
-              : table === "improvements"
-                ? { ...row, status: "open", archived: 0 }
-                : row,
+      try {
+        assert.equal(
+          current.prepare("PRAGMA user_version").get()?.user_version,
+          schemaVersion,
+        );
+        tables.forEach((table, i) =>
+          assert.deepEqual(
+            current
+              .prepare(
+                `SELECT * FROM ${table === "improvements" ? "memos" : table}`,
+              )
+              .all()
+              .map((r) => ({ ...r })),
+            snapshot[i].map((row) =>
+              table === "works"
+                ? {
+                    ...row,
+                    status: "active",
+                    version: 1,
+                    kind: "dev",
+                    show_deploy_tag: 1,
+                  }
+                : table === "improvements"
+                  ? { ...row, status: "open", archived: 0 }
+                  : row,
+            ),
           ),
-        ),
-      );
-      current.exec("PRAGMA foreign_keys=ON");
-      assert.throws(
-        () =>
-          current
-            .prepare(
-              "INSERT INTO document_notes (id,work_id,document_id,version,quote,text,created,updated) VALUES('bad',?,?,99,'','x',1,1)",
-            )
-            .run(f.work.id, f.first.document_id),
-        /FOREIGN KEY/,
-      );
-      assert.deepEqual(current.prepare("PRAGMA foreign_key_check").all(), []);
-      current.close();
+        );
+        current.exec("PRAGMA foreign_keys=ON");
+        assert.throws(
+          () =>
+            current
+              .prepare(
+                "INSERT INTO document_notes (id,work_id,document_id,version,quote,text,created,updated) VALUES('bad',?,?,99,'','x',1,1)",
+              )
+              .run(f.work.id, f.first.document_id),
+          /FOREIGN KEY/,
+        );
+        assert.deepEqual(current.prepare("PRAGMA foreign_key_check").all(), []);
+      } finally {
+        current.close();
+      }
     }
     const backups = readdirSync(f.dir).filter((n) =>
       n.includes(`before-v${schemaVersion}`),
@@ -216,17 +220,23 @@ test("v10 migration backs up and preserves every prior row with version-linked n
     const backup = new DatabaseSync(join(f.dir, backups[0]), {
       readOnly: true,
     });
-    assert.equal(backup.prepare("PRAGMA user_version").get()?.user_version, 10);
-    tables.forEach((table, i) =>
-      assert.deepEqual(
-        backup
-          .prepare(`SELECT * FROM ${table}`)
-          .all()
-          .map((r) => ({ ...r })),
-        snapshot[i],
-      ),
-    );
-    backup.close();
+    try {
+      assert.equal(
+        backup.prepare("PRAGMA user_version").get()?.user_version,
+        10,
+      );
+      tables.forEach((table, i) =>
+        assert.deepEqual(
+          backup
+            .prepare(`SELECT * FROM ${table}`)
+            .all()
+            .map((r) => ({ ...r })),
+          snapshot[i],
+        ),
+      );
+    } finally {
+      backup.close();
+    }
   } finally {
     rmSync(f.dir, { recursive: true, force: true });
   }
@@ -322,11 +332,14 @@ test("v11 notes migrate with unknown positions, retaining every note without gue
     for (let i = 0; i < 2; i++) {
       const repo = new SqliteRepository(f.path),
         docs = new WorkDocuments(repo);
-      assert.deepEqual(
-        docs.notes(f.work.id, f.first.document_id).map((n) => ({ ...n })),
-        [note],
-      );
-      repo.close();
+      try {
+        assert.deepEqual(
+          docs.notes(f.work.id, f.first.document_id).map((n) => ({ ...n })),
+          [note],
+        );
+      } finally {
+        repo.close();
+      }
     }
     assert.equal(
       readdirSync(f.dir).filter((n) => n.includes(`before-v${schemaVersion}`))
@@ -500,6 +513,6 @@ test("the AI reads the notes on a document, adds one to a source line or the who
     );
   } finally {
     f.repo.close();
-    rmSync(f.dir, { recursive: true, force: true });
+    removeTemp(f.dir);
   }
 });

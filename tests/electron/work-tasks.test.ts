@@ -16,6 +16,7 @@ import {
 import { WorkTask, taskCount } from "../../packages/tasks";
 import { commands } from "../../packages/contracts";
 import { downgradeSql } from "./database";
+import { removeTemp } from "./temp";
 
 const report = {
   did: "한 일",
@@ -334,8 +335,11 @@ test("Work Tasks are numbered per Work, moved with evidence, kept closed and rec
     const old = new DatabaseSync(db);
     old.exec(downgradeSql(17, "DROP TABLE work_tasks;"));
     old.close();
-    assert.equal(error("board").code, "VERSION_MISMATCH");
-    repo = new SqliteRepository(db);
+    try {
+      assert.equal(error("board").code, "VERSION_MISMATCH");
+    } finally {
+      repo = new SqliteRepository(db);
+    }
     assert.equal(new WorkDocuments(repo).list(work.id).length, 1);
     assert.deepEqual(new WorkTasks(repo).list(work.id), []);
     assert.ok(
@@ -344,14 +348,17 @@ test("Work Tasks are numbered per Work, moved with evidence, kept closed and rec
       ),
     );
     const check = new DatabaseSync(db, { readOnly: true });
-    assert.equal(
-      check.prepare("PRAGMA user_version").get()?.user_version,
-      schemaVersion,
-    );
-    check.close();
+    try {
+      assert.equal(
+        check.prepare("PRAGMA user_version").get()?.user_version,
+        schemaVersion,
+      );
+    } finally {
+      check.close();
+    }
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -1003,7 +1010,7 @@ test("the Work CLI makes Stories that the AI closes with evidence alone, puts Ta
     assert.equal(run("task", "1").evidence, "결제됨");
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -1092,7 +1099,7 @@ test("the Work CLI adds sub-tasks to a Task, ticks them and removes dropped ones
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -1263,7 +1270,7 @@ test("a Task has a type, and a QA Task checks one Task, a Story or the whole Wor
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -1375,7 +1382,7 @@ test("the Work CLI takes acceptance lines one by one and a result for each, and 
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -1526,7 +1533,7 @@ test("a wrong option, a wrong number of arguments or --help right after the comm
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -1601,7 +1608,7 @@ test("a refusal for want of evidence or the person's answer gives the exact comm
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -1663,7 +1670,7 @@ test("the Work CLI adds a Task that continues a closed one, and refuses an open 
     assert.equal(run("task", String(number)).record.from, 1);
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -1728,7 +1735,7 @@ test("the AI fixes the acceptance lines of an important Task freely until it ans
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -2138,7 +2145,7 @@ test("the Work CLI puts a Task before or after another in the same column, as dr
     assert.ok(run("1").error);
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -2226,7 +2233,7 @@ test("a Task or Story keeps an optional due date that the person sets from the c
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 test("recent Tasks across Works are the cards and Stories changed since a time, newest first, each card with its Story, without cancelled cards or paused Works; favourites are the starred documents of every Work at their latest version", async () => {
@@ -2398,10 +2405,10 @@ test("a CLI started while another process holds the database waits for it", asyn
     const { stdout } = await promisify(execFile)(
       process.execPath,
       [join(__dirname, "../../apps/cli/index.js"), db, work.id, "board"],
-      { encoding: "utf8" },
+      { encoding: "utf8", timeout: 30000 },
     );
     assert.equal(JSON.parse(stdout).work, "Work");
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });

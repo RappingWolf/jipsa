@@ -196,64 +196,73 @@ test("DB15 migration preserves every old field, backs up once and reopens with i
     old.close();
     for (let n = 0; n < 2; n++) {
       const repo = new SqliteRepository(path);
-      assert.deepEqual(
-        repo.rows("works"),
-        before.works.map((row) => ({
-          ...row,
-          status: "active",
-          version: 1,
-          kind: "dev",
-          show_deploy_tag: 1,
-        })),
-      );
-      assert.deepEqual(
-        repo.rows("memos"),
-        before.improvements.map((row) => ({
-          ...row,
-          status: "open",
-          archived: 0,
-          name: "",
-          color: "yellow",
-          work_id: null,
-          task: null,
-          width: null,
-          height: null,
-          rotation: 0,
-          position: null,
-          author: "user",
-          card_x: null,
-          card_y: null,
-          session_id: null,
-          opacity: null,
-          remind_on: null,
-          board: null,
-          step: null,
-          place: null,
-        })),
-      );
-      repo.close();
+      try {
+        assert.deepEqual(
+          repo.rows("works"),
+          before.works.map((row) => ({
+            ...row,
+            status: "active",
+            version: 1,
+            kind: "dev",
+            show_deploy_tag: 1,
+          })),
+        );
+        assert.deepEqual(
+          repo.rows("memos"),
+          before.improvements.map((row) => ({
+            ...row,
+            status: "open",
+            archived: 0,
+            name: "",
+            color: "yellow",
+            work_id: null,
+            task: null,
+            width: null,
+            height: null,
+            rotation: 0,
+            position: null,
+            author: "user",
+            card_x: null,
+            card_y: null,
+            session_id: null,
+            opacity: null,
+            remind_on: null,
+            board: null,
+            step: null,
+            place: null,
+          })),
+        );
+      } finally {
+        repo.close();
+      }
     }
     const backups = readdirSync(dir).filter((file) =>
       file.includes(`before-v${schemaVersion}`),
     );
     assert.equal(backups.length, 1);
     const backup = new DatabaseSync(join(dir, backups[0]), { readOnly: true });
-    for (const table of ["works", "improvements"])
-      assert.deepEqual(
-        backup
-          .prepare(`SELECT * FROM ${table}`)
-          .all()
-          .map((row) => ({ ...row })),
-        before[table],
-      );
-    backup.close();
+    try {
+      for (const table of ["works", "improvements"])
+        assert.deepEqual(
+          backup
+            .prepare(`SELECT * FROM ${table}`)
+            .all()
+            .map((row) => ({ ...row })),
+          before[table],
+        );
+    } finally {
+      backup.close();
+    }
     const check = new DatabaseSync(path, { readOnly: true });
-    assert.equal(
-      check.prepare("PRAGMA integrity_check").get()?.integrity_check,
-      "ok",
-    );
-    assert.deepEqual(check.prepare("PRAGMA foreign_key_check").all(), []);
-    check.close();
+    try {
+      assert.equal(
+        check.prepare("PRAGMA integrity_check").get()?.integrity_check,
+        "ok",
+      );
+      assert.deepEqual(check.prepare("PRAGMA foreign_key_check").all(), []);
+    } finally {
+      check.close();
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

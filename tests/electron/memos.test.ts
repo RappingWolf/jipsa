@@ -16,6 +16,7 @@ import { Workspace, WorkTasks, memoImages } from "../../packages/application";
 import { SqliteRepository, schemaVersion } from "../../packages/persistence";
 import { migrations } from "../../packages/persistence/migrations";
 import { downgradeSql } from "./database";
+import { removeTemp } from "./temp";
 
 test("memos persist independently and stale edits cannot overwrite saved content", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-memos-"));
@@ -365,7 +366,7 @@ test("the AI adds, lists, attaches and finishes memos through the Work CLI, also
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -429,79 +430,91 @@ test("v36 migration renames the notes table to memos, backs up once and keeps ev
       later[1] = run;
     }
     const untouched = new DatabaseSync(failed, { readOnly: true });
-    assert.equal(
-      untouched.prepare("PRAGMA user_version").get()?.user_version,
-      35,
-    );
-    assert.deepEqual(
-      untouched
-        .prepare("SELECT * FROM improvements ORDER BY id")
-        .all()
-        .map((row) => ({ ...row })),
-      before,
-    );
-    assert.deepEqual(
-      untouched
-        .prepare(
-          "SELECT name FROM sqlite_master WHERE name IN ('memos','notices','daily_notes')",
-        )
-        .all(),
-      [],
-    );
-    untouched.close();
+    try {
+      assert.equal(
+        untouched.prepare("PRAGMA user_version").get()?.user_version,
+        35,
+      );
+      assert.deepEqual(
+        untouched
+          .prepare("SELECT * FROM improvements ORDER BY id")
+          .all()
+          .map((row) => ({ ...row })),
+        before,
+      );
+      assert.deepEqual(
+        untouched
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE name IN ('memos','notices','daily_notes')",
+          )
+          .all(),
+        [],
+      );
+    } finally {
+      untouched.close();
+    }
     new SqliteRepository(failed).close();
     for (let n = 0; n < 2; n++) {
       const repo = new SqliteRepository(path);
       repo.close();
       const current = new DatabaseSync(path, { readOnly: true });
-      assert.equal(
-        current.prepare("PRAGMA user_version").get()?.user_version,
-        schemaVersion,
-      );
-      assert.deepEqual(
-        current
-          .prepare("SELECT * FROM memos ORDER BY id")
-          .all()
-          .map((row) => ({ ...row })),
-        before.map((row: Record<string, unknown>) => ({
-          ...row,
-          author: "user",
-          card_x: null,
-          card_y: null,
-          session_id: null,
-          opacity: null,
-          remind_on: null,
-          board: null,
-          step: null,
-          place: null,
-        })),
-      );
-      assert.equal(
-        current
-          .prepare("SELECT name FROM sqlite_master WHERE name='improvements'")
-          .get(),
-        undefined,
-      );
-      assert.equal(
-        current.prepare("PRAGMA integrity_check").get()?.integrity_check,
-        "ok",
-      );
-      current.close();
+      try {
+        assert.equal(
+          current.prepare("PRAGMA user_version").get()?.user_version,
+          schemaVersion,
+        );
+        assert.deepEqual(
+          current
+            .prepare("SELECT * FROM memos ORDER BY id")
+            .all()
+            .map((row) => ({ ...row })),
+          before.map((row: Record<string, unknown>) => ({
+            ...row,
+            author: "user",
+            card_x: null,
+            card_y: null,
+            session_id: null,
+            opacity: null,
+            remind_on: null,
+            board: null,
+            step: null,
+            place: null,
+          })),
+        );
+        assert.equal(
+          current
+            .prepare("SELECT name FROM sqlite_master WHERE name='improvements'")
+            .get(),
+          undefined,
+        );
+        assert.equal(
+          current.prepare("PRAGMA integrity_check").get()?.integrity_check,
+          "ok",
+        );
+      } finally {
+        current.close();
+      }
     }
     const backups = readdirSync(dir).filter((name) =>
       name.includes(`before-v${schemaVersion}`),
     );
     assert.equal(backups.length, 1);
     const backup = new DatabaseSync(join(dir, backups[0]), { readOnly: true });
-    assert.equal(backup.prepare("PRAGMA user_version").get()?.user_version, 35);
-    assert.deepEqual(
-      backup
-        .prepare("SELECT * FROM improvements ORDER BY id")
-        .all()
-        .map((row) => ({ ...row })),
-      before,
-    );
-    backup.close();
+    try {
+      assert.equal(
+        backup.prepare("PRAGMA user_version").get()?.user_version,
+        35,
+      );
+      assert.deepEqual(
+        backup
+          .prepare("SELECT * FROM improvements ORDER BY id")
+          .all()
+          .map((row) => ({ ...row })),
+        before,
+      );
+    } finally {
+      backup.close();
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -587,7 +600,7 @@ test("the AI edits and deletes only memos it wrote and cannot leave one without 
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
 
@@ -761,6 +774,6 @@ test("a memo stuck on a conversation stays with that conversation: it keeps its 
     );
   } finally {
     repo.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeTemp(dir);
   }
 });
