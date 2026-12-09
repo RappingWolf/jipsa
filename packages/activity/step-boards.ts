@@ -25,6 +25,7 @@ export class BoardLog {
   effort: string | null = null;
   agents = new Map<string, string>();
   returned = new Map<string, number>();
+  stopped = new Map<string, number>();
   subagent: string | null = null;
   continued: string | null = null;
   private steps = new Map<string, ActivityStep>();
@@ -78,6 +79,7 @@ export class BoardLog {
       busy,
       agents: [...this.agents],
       returned: [...this.returned],
+      stopped: [...this.stopped],
     };
   }
 
@@ -86,6 +88,7 @@ export class BoardLog {
       ...saved,
       agents: new Map(saved.agents),
       returned: new Map(saved.returned ?? []),
+      stopped: new Map(saved.stopped ?? []),
     });
     for (const board of this.boards) {
       settle(board);

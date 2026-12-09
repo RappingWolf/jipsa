@@ -1,7 +1,7 @@
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { Data, fail } from "../contracts";
 import { ActivityFound } from "../application/ports";
-import { queuedPrompt, texts } from "./claude";
+import { personSaid, queuedPrompt, texts } from "./claude";
 
 const chunkSize = 4 << 20,
   textLimit = 6000;
@@ -51,12 +51,7 @@ function claudeSaid(entry: Data): string[] {
   }
   if (entry.isMeta || entry.isCompactSummary) return [];
   return claudeTexts(entry).flatMap(([who, text]) =>
-    who === "user" &&
-    (entry.origin
-      ? entry.origin.kind === "human"
-      : !/^(<|\[Request interrupted)/.test(text))
-      ? [text]
-      : [],
+    who === "user" && personSaid(entry, text) ? [text] : [],
   );
 }
 const codexSaid = (entry: Data) =>

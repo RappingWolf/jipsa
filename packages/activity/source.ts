@@ -19,7 +19,7 @@ import {
   ActivitySummary,
 } from "../application/ports";
 import { BoardLog, Located } from "./step-boards";
-import { claudeDetail, claudeLine } from "./claude";
+import { claudeDetail, claudeLine, injectedTurn } from "./claude";
 import { codexDetail, codexLine } from "./codex";
 import { ActivityRecords } from "./records";
 import { findInTranscript, saidInTranscript } from "./find";
@@ -192,6 +192,8 @@ export class TranscriptActivity implements ActivitySource {
       };
     const returned = this.source(session)?.log.returned.get(subagent);
     if (returned) return { state: "done" as const, at: returned };
+    const stopped = this.source(session)?.log.stopped.get(subagent);
+    if (stopped) return { state: "stopped" as const, at: stopped };
     const at = this.ends?.(session)[subagent];
     return at ? { state: "stopped" as const, at } : null;
   }
@@ -264,9 +266,7 @@ export class TranscriptActivity implements ActivitySource {
         while (
           first > 0 &&
           !early(first) &&
-          (/^\s*<(task-notification|agent-message)/.test(
-            boards[first].question,
-          ) ||
+          (injectedTurn.test(boards[first].question) ||
             boards[first - 1].answered === null ||
             early(first - 1))
         )

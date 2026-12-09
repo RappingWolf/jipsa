@@ -34,6 +34,22 @@ export function queuedPrompt(entry: Data): string | null {
     : null;
 }
 
+export const injectedTurn =
+  /^\s*(<(agent-message|teammate-message|task-notification)[\s>]|\[(Subagent hand-back|SYSTEM NOTIFICATION)\b)/;
+export const personSaid = (entry: Data, text: string) =>
+  entry.origin
+    ? entry.origin.kind === "human"
+    : !text.startsWith("[Request interrupted") && !injectedTurn.test(text);
+
+function injected(log: BoardLog, text: string, at: number) {
+  const [, task, status] =
+    /<task-id>([\w-]+)<\/task-id>[\s\S]*?<status>(completed|failed|killed)<\/status>/.exec(
+      text,
+    ) ?? [];
+  if (task) (status === "completed" ? log.returned : log.stopped).set(task, at);
+  log.busy = true;
+}
+
 function question(content: unknown): string | null {
   const text = texts(content);
   if (
@@ -84,13 +100,16 @@ export function claudeLine(
       if (entry.toolUseResult.status === "completed")
         log.returned.set(agent, time);
     }
-    const asked = results.length ? null : question(content);
+    const system =
+      !results.length && !side && !personSaid(entry, texts(content));
+    const asked = results.length || system ? null : question(content);
     if (asked) log.ask(asked, time);
     else if (
       !results.length &&
       texts(content).startsWith("[Request interrupted")
     )
       log.answer(time, null);
+    else if (system) injected(log, texts(content), time);
     return;
   }
   if (entry.type !== "assistant" || !Array.isArray(content)) return;
@@ -152,7 +171,9 @@ export function claudeHook(
     id = event.tool_use_id;
   if (name === "UserPromptSubmit") {
     const asked = question(event.prompt);
-    if (asked) log.ask(asked, at);
+    if (!personSaid(event, texts(event.prompt)))
+      injected(log, texts(event.prompt), at);
+    else if (asked) log.ask(asked, at);
   } else if (name === "SubagentStart" && !log.boards.length)
     log.ask(String(event.agent_type ?? "agent"), at);
   else if (name === "PreToolUse" && event.tool_name === "SubagentHandback")

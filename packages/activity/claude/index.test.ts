@@ -193,10 +193,7 @@ test("a question left unanswered before the CLI started again is the person's tu
     file,
     user(0, "앱을 띄워 주세요") +
       answer(3, "띄웠어요") +
-      user(
-        9,
-        "<task-notification>\n<status>killed</status>\n</task-notification>",
-      ),
+      user(9, "다시 띄워 주세요"),
   );
   assert.equal(activity.summary(session, second(0))!.state, "working");
   assert.deepEqual(activity.summary(session, second(60)), {
@@ -560,7 +557,10 @@ test("an agent that never hands back ends when the conversation hears it complet
     ["a2", "done", start + 9],
     ["a3", "stopped", start + 12],
   ]);
-  assert.equal(activity.summary(session, start)!.agents, undefined);
+  assert.deepEqual(
+    activity.summary(session, start)!.agents?.map((a) => a.state),
+    ["stopped", "done", "stopped"],
+  );
   rmSync(root, { recursive: true });
 });
 
@@ -592,5 +592,35 @@ test("a message the person sends while the AI works stays on that board, and oth
     { text: "api만 먼저", at: Date.UTC(2026, 9, 14, 3, 0, 4) / 1000 },
   ]);
   assert.equal(board.answer, "api만 올렸어요");
+  rmSync(root, { recursive: true });
+});
+
+test("a sub-agent hand-back or task notice is not the person's question, so the final answer stays on the person's board", () => {
+  const { root, file, activity } = transcript();
+  writeFileSync(
+    file,
+    user(0, "빈 문자열의 길이를 물어봐 주세요", { origin: { kind: "human" } }) +
+      tool(1, "ask", "Agent", { description: "길이 묻기", prompt: "?" }) +
+      result(2, "ask", false, { isAsync: true, agentId: "a1" }) +
+      answer(3, "물어봤어요") +
+      user(
+        6,
+        '<agent-message from="a1">\n[Subagent hand-back] 0입니다\n</agent-message>',
+        { origin: { kind: "peer", from: "a1" } },
+      ),
+  );
+  assert.equal(activity.summary(session)!.state, "working");
+  appendFileSync(
+    file,
+    answer(8, "길이는 0입니다") +
+      user(9, "<task-notification>\n<status>completed</status>", {
+        origin: { kind: "task-notification" },
+      }) +
+      answer(10, "끝났어요"),
+  );
+  assert.deepEqual(
+    activity.boards(session).map((b) => [b.question, b.answer]),
+    [["빈 문자열의 길이를 물어봐 주세요", "끝났어요"]],
+  );
   rmSync(root, { recursive: true });
 });

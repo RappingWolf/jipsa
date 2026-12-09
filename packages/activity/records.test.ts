@@ -878,3 +878,58 @@ test("a conversation's step boards follow its new ID, and once it is deleted the
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a sub-agent hand-back or task notice that reaches Claude's prompt hook is not the person's question, and an agent it reports as killed stays stopped after a restart", () => {
+  const { dir, records, activity } = place();
+  try {
+    const kept = records();
+    const hook = (event: Record<string, unknown>) =>
+      kept.claude({ session_id: claudeId, ...event });
+    const session = { agent: "claude", provider_session_id: claudeId };
+    hook({
+      hook_event_name: "UserPromptSubmit",
+      prompt: "빈 문자열의 길이를 물어봐 주세요",
+    });
+    hook({
+      hook_event_name: "PreToolUse",
+      tool_use_id: "t1",
+      tool_name: "Agent",
+      tool_input: { description: "길이 묻기" },
+    });
+    hook({
+      hook_event_name: "SubagentStart",
+      agent_id: "a1",
+      agent_type: "general-purpose",
+    });
+    hook({
+      hook_event_name: "PostToolUse",
+      tool_use_id: "t1",
+      tool_response: { isAsync: true, agentId: "a1" },
+    });
+    hook({ hook_event_name: "Stop", last_assistant_message: "물어봤어요" });
+    hook({
+      hook_event_name: "UserPromptSubmit",
+      prompt:
+        '<agent-message from="a1">\n[Subagent hand-back] 0입니다\n</agent-message>',
+    });
+    assert.equal(activity(kept).summary(session)!.state, "working");
+    hook({ hook_event_name: "Stop", last_assistant_message: "길이는 0입니다" });
+    hook({
+      hook_event_name: "UserPromptSubmit",
+      prompt:
+        "<task-notification>\n<task-id>a1</task-id>\n<status>killed</status>\n</task-notification>",
+    });
+    hook({ hook_event_name: "Stop", last_assistant_message: "끝났어요" });
+    kept.flush();
+    for (const source of [activity(kept), activity(records())]) {
+      const boards = source.boards(session);
+      assert.deepEqual(
+        boards.map((b) => [b.question, b.answer]),
+        [["빈 문자열의 길이를 물어봐 주세요", "끝났어요"]],
+      );
+      assert.equal(boards[0].steps[0].agent?.state, "stopped");
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
