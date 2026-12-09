@@ -3,6 +3,7 @@ import { languageText } from "../i18n.js";
 import {
   stepBoardAgentBusy,
   stepBoardAgentColor,
+  stepBoardBetween,
   stepBoardClip,
   stepBoardClock,
   stepBoardDuration,
@@ -11,7 +12,7 @@ import {
   stepBoardIcon,
   stepBoardIndex,
   stepBoardKinds,
-  stepBoardName,
+  stepBoardLines,
   stepBoardNow,
   stepBoardState,
   stepBoardStatus,
@@ -365,18 +366,20 @@ export const stepBoardView = (() => {
                 `${state.items.length}개`,
                 `${state.items.length} steps`,
               )
-            : stepBoardName(first);
-    stepBoardSvg(
-      "text",
-      {
-        y: 40,
-        "text-anchor": "middle",
-        "dominant-baseline": "central",
-        "font-size": 14,
-        fill: kind === "fail" ? "#b42318" : "var(--ink)",
-      },
-      tf,
-    ).textContent = stepBoardClip(label, 13);
+            : stepBoardLines(first);
+    const lines = [label].flat();
+    for (const [n, line] of lines.entries())
+      stepBoardSvg(
+        "text",
+        {
+          y: 40 + (2 * n + 1 - lines.length) * 9,
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+          "font-size": 14,
+          fill: kind === "fail" ? "#b42318" : "var(--ink)",
+        },
+        tf,
+      ).textContent = stepBoardClip(line, 13);
     tile.pill = null;
     if (kind === "start") return;
     if (kind !== "turn") {
@@ -680,10 +683,10 @@ export const stepBoardView = (() => {
     meta.textContent =
       stepBoardStatus(b) === "live"
         ? languageText(
-            `🕒 ${stepBoardClock(b.asked)} 시작 · 진행 중 ${stepBoardDuration(stepBoardNow() - b.asked)}째 · ${stepBoardSteps(b.steps.filter((s) => T >= s.started).length)}`,
-            `🕒 ${stepBoardClock(b.asked)} · in progress ${stepBoardDuration(stepBoardNow() - b.asked)} · ${stepBoardSteps(b.steps.filter((s) => T >= s.started).length)}`,
+            `🕒 ${stepBoardClock(b.asked)} 시작 · 진행 중 ${stepBoardBetween(b.asked, stepBoardNow())}째 · ${stepBoardSteps(b.steps.filter((s) => T >= s.started).length)}`,
+            `🕒 ${stepBoardClock(b.asked)} · in progress ${stepBoardBetween(b.asked, stepBoardNow())} · ${stepBoardSteps(b.steps.filter((s) => T >= s.started).length)}`,
           )
-        : `🕒 ${stepBoardClock(b.asked)} → ${stepBoardClock(end)} · ${languageText("걸린 시간", "took")} ${stepBoardDuration(end - b.asked)} · ${stepBoardSteps(b.steps.length)}${stepBoardEnding(b)}`;
+        : `🕒 ${stepBoardClock(b.asked)} → ${stepBoardClock(end)} · ${languageText("걸린 시간", "took")} ${stepBoardBetween(b.asked, end)} · ${stepBoardSteps(b.steps.length)}${stepBoardEnding(b)}`;
     fresh = false;
   }
   return { render, reset: () => (key = ""), tile: (k) => tiles[k].g };

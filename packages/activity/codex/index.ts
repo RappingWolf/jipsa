@@ -91,18 +91,21 @@ export function codexLine(log: BoardLog, entry: Data, at: Located) {
         ? item.kind === "started" && item.agent_thread_id
         : item.tool === "spawn_agent" && item.receiver_thread_ids?.[0];
     if (typeof child !== "string") return;
-    const path: string | null = item.agent_path ?? null;
+    const path: string | null = item.agent_path ?? null,
+      assignee: string | null =
+        item.receiver_agents?.[0]?.agent_nickname ??
+        path?.split("/").pop() ??
+        null;
     log.agents.set(item.id, child);
     log.start({
       id: item.id,
       kind: "agent",
       title: path ?? String(item.prompt ?? "").split("\n")[0],
-      note:
-        item.receiver_agents?.[0]?.agent_nickname ??
-        path?.split("/").pop() ??
-        null,
+      note: assignee,
       path: null,
       started: payload.started_at_ms / 1000,
+      assignee,
+      prompt: typeof item.prompt === "string" ? item.prompt : null,
     });
     return log.finish(
       item.id,
@@ -253,6 +256,7 @@ function applyItem(
               kind: "agent",
               title: String(item.prompt ?? "").split("\n")[0] || "agent",
               path: null,
+              prompt: typeof item.prompt === "string" ? item.prompt : null,
             },
           ]
         : []

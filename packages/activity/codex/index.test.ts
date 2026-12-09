@@ -177,7 +177,7 @@ test("the last Codex turn effort is kept for resuming", () => {
   rmSync(root, { recursive: true });
 });
 
-test("Codex sub-agents link to their child rollouts in the older and the newer record format", () => {
+test("Codex sub-agents keep their name and prompt and link to their child rollouts in the older and the newer record format", () => {
   const root = mkdtempSync(join(tmpdir(), "activity-codex-"));
   const dir = join(root, "sessions", "2026", "10", "14");
   mkdirSync(dir, { recursive: true });
@@ -263,10 +263,24 @@ test("Codex sub-agents link to their child rollouts in the older and the newer r
   const step = (alive: number | null) =>
     activity.boards(session, null, alive)[0].steps;
   assert.deepEqual(
-    step(t0).map((s) => [s.id, s.kind, s.title, s.note]),
+    step(t0).map((s) => [s.id, s.kind, s.title, s.note, s.assignee, s.prompt]),
     [
-      ["spawn", "agent", "읽기 전용으로 검토하세요", "Huygens"],
-      ["call_fresh", "agent", "/root/fresh_check", "fresh_check"],
+      [
+        "spawn",
+        "agent",
+        "읽기 전용으로 검토하세요",
+        "Huygens",
+        "Huygens",
+        "읽기 전용으로 검토하세요\n자세한 지시",
+      ],
+      [
+        "call_fresh",
+        "agent",
+        "/root/fresh_check",
+        "fresh_check",
+        "fresh_check",
+        null,
+      ],
     ],
   );
   assert.deepEqual(step(t0)[1].agent, {

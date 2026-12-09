@@ -5255,14 +5255,73 @@ dialog p {
   margin: 0 0 4px;
   font-size: 14px;
 }
-.step-board-detail pre {
-  margin: 6px 0 0;
-  padding: 8px 10px;
+.step-board-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.step-board-who > div {
+  min-width: 0;
+}
+.step-board-who h4 {
+  margin: 0;
+  font-size: 15px;
+}
+.step-board-who small {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.step-board-face {
+  font-size: 26px;
+  line-height: 1;
+}
+.step-board-pill {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--rail);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.step-board-pill.run {
+  background: var(--progress-soft);
+  color: var(--progress);
+}
+.step-board-pill.done {
+  background: var(--soft);
+  color: var(--accent);
+}
+.step-board-pill.fail {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.step-board-meta {
+  margin: 10px 0;
+  color: var(--muted);
+}
+.step-board-box {
+  margin-top: 6px;
+  padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--well);
+}
+.step-board-box small {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.step-board-box pre {
+  margin: 0;
   font:
-    11.5px/1.55 ui-monospace,
+    12px/1.6 ui-monospace,
     monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -5293,16 +5352,6 @@ dialog p {
 .step-board-times .live {
   background: var(--soft);
   color: var(--accent);
-}
-.step-board-path {
-  margin-top: 6px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--rail);
-  font:
-    12px/1.5 ui-monospace,
-    monospace;
-  overflow-wrap: anywhere;
 }
 .step-board-ask,
 .step-board-answer {
@@ -5379,28 +5428,46 @@ dialog p {
 .step-board-reply .document-reading :is(th, td) {
   padding: 2px 6px;
 }
+.step-board-more,
+.step-board-nav button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+}
 .step-board-more {
   display: block;
-  width: 100%;
-  margin-top: 8px;
-  border: 1px dashed var(--progress-line);
-  background: var(--progress-soft);
+  margin-top: 6px;
   color: var(--accent);
+  font-weight: 600;
+}
+.step-board-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.step-board-open {
+  padding: 5px 12px;
+  border: 1px solid var(--progress-line);
+  border-radius: 999px;
+  background: var(--progress-soft);
+  color: var(--progress);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 .step-board-nav {
   display: flex;
-  gap: 6px;
-  margin-top: 10px;
+  gap: 12px;
+  margin-left: auto;
 }
 .step-board-nav button {
-  flex: 1;
-}
-.step-board-source {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--line);
   color: var(--muted);
-  font-size: 12px;
+}
+.step-board-more:hover,
+.step-board-nav button:hover {
+  background: none;
+  text-decoration: underline;
 }
 .step-board-steps {
   margin: 0 14px 16px;
@@ -5614,14 +5681,6 @@ dialog p {
 .step-board-scene-in {
   position: relative;
 }
-.step-board-scene #step-board-svg {
-  zoom: 0.55;
-}
-@container (min-width: 1100px) {
-  .step-board-scene #step-board-svg {
-    zoom: 0.62;
-  }
-}
 .step-board-talk {
   padding: 6px 18px 4px;
   border-top: 1px solid color-mix(in srgb, var(--paper) 85%, var(--ink));
@@ -5640,6 +5699,9 @@ dialog p {
 }
 .step-board-me small:first-child {
   margin: 0 0 2px;
+}
+.step-board-from + small {
+  margin-top: 2px;
 }
 .step-board-terminal {
   margin-left: 8px;

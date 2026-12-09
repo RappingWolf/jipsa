@@ -519,6 +519,23 @@ test("every step kind and subagent state has its step board and session list wor
   );
 });
 
+test("a gap the step board prints between two clock times is the difference of the whole seconds shown, and a real sub-second span stays under a second", () => {
+  const { stepBoardBetween } = loadRendererModule("step-board/model.js", {
+    "../common.js": { exposeToScripts() {} },
+    "../i18n.js": { languageText: (ko: string) => ko },
+  });
+  assert.deepEqual(
+    [
+      stepBoardBetween(10.9, 18.2),
+      stepBoardBetween(10.2, 10.7),
+      stepBoardBetween(10.9, 11.3),
+      stepBoardBetween(5, 4),
+      stepBoardBetween(0.6, 90.1),
+    ],
+    ["8초", "1초 미만", "1초 미만", "1초 미만", "1분 30초"],
+  );
+});
+
 test("the preload and the main process name the same IPC channels, and documents and the screen name the same message keys", () => {
   const app = join(__dirname, "../../apps/desktop");
   const preload = readFileSync(join(app, "preload/index.js"), "utf8");

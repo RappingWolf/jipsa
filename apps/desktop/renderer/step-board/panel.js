@@ -16,6 +16,7 @@ import { stepBoardDraw, stepBoardShowAgent } from "./index.js";
 import {
   stepBoardAgentColor,
   stepBoardAgentWords,
+  stepBoardBetween,
   stepBoardClip,
   stepBoardClock,
   stepBoardCurrent,
@@ -24,6 +25,7 @@ import {
   stepBoardIcon,
   stepBoardIndex,
   stepBoardKinds,
+  stepBoardLines,
   stepBoardName,
   stepBoardNow,
   stepBoardSentence,
@@ -144,13 +146,13 @@ export function stepBoardStrip(b) {
   $("step-board-head").style.left =
     `${Math.min(100, Math.max(0, ((T - start) / span) * 100))}%`;
   $("step-board-axis-start").textContent = stepBoardClock(start);
-  $("step-board-axis-span").textContent = stepBoardDuration(span);
+  $("step-board-axis-span").textContent = stepBoardBetween(start, end);
   $("step-board-axis-end").textContent =
     stepBoardStatus(b) === "live"
       ? languageText("지금", "now")
       : stepBoardClock(end);
   $("step-board-clock").textContent =
-    `🕒 ${stepBoardClock(T)} · ${languageText("질문 후", "after question")} ${stepBoardDuration(T - start)}`;
+    `🕒 ${stepBoardClock(T)} · ${languageText("질문 후", "after question")} ${stepBoardBetween(start, T)}`;
   $("step-board-play").textContent = stepBoardState.playing
     ? languageText("⏸ 멈춤", "⏸ Pause")
     : languageText("▶ 다시 보기", "▶ Replay");
@@ -276,70 +278,119 @@ function stepBoardTimes(cells) {
   }
   return grid;
 }
+function stepBoardBox(label, text, open) {
+  const lines = text.split("\n"),
+    box = element("div", undefined, "step-board-box");
+  box.append(
+    element("small", label),
+    element("pre", lines.slice(0, 4).join("\n")),
+  );
+  return open
+    ? [
+        box,
+        button(
+          languageText(
+            `전체 보기 · ${lines.length}줄`,
+            `Show all · ${lines.length} lines`,
+          ),
+          open,
+          "step-board-more",
+        ),
+      ]
+    : [box];
+}
 function stepBoardStepCard(b, step) {
   const card = [];
   const running = step.ended === null && stepBoardTime(b) >= step.started;
-  const took = (step.ended ?? stepBoardNow()) - step.started;
-  const title = element(
-    "h4",
-    `${step.i + 1}. ${stepBoardIcon(step, running)} ${stepBoardSentence(step, running)}`,
+  const span = stepBoardSpan(step),
+    failed = !running && step.kind === "command" && step.ok === false,
+    [what, whatEn] = stepBoardKinds[step.kind].what,
+    [verb, verbEn] = running
+      ? stepBoardKinds[step.kind].doing
+      : stepBoardKinds[step.kind].done;
+  const head = element("div", undefined, "step-board-who");
+  const named = element("div");
+  named.append(
+    element(
+      "h4",
+      step.assignee
+        ? languageText(
+            `${step.assignee}에게 맡김`,
+            `Handed to ${step.assignee}`,
+          )
+        : languageText(`${what} ${verb}`.trim(), `${verbEn} ${whatEn}`.trim()),
+    ),
   );
-  card.push(title);
+  const sub =
+    step.kind === "agent"
+      ? step.assignee
+        ? stepBoardLines(step)[1]
+        : stepBoardName(step)
+      : step.kind === "command"
+        ? step.note
+        : step.path || stepBoardName(step);
+  if (sub) named.append(element("small", sub));
+  const state = step.agent
+    ? stepBoardAgentWords[step.agent.state]
+    : running
+      ? ["진행 중", "In progress"]
+      : failed
+        ? ["실패", "Failed"]
+        : ["끝남", "Done"];
+  head.append(
+    element("span", stepBoardIcon(step, running), "step-board-face"),
+    named,
+    element(
+      "span",
+      `${languageText(...state)} · ${stepBoardBetween(span.started, span.ended ?? stepBoardNow())}${span.ended === null ? languageText("째", "") : ""}`,
+      "step-board-pill " +
+        (step.agent?.state === "working" || (!step.agent && running)
+          ? "run"
+          : failed
+            ? "fail"
+            : step.agent?.state === "stopped"
+              ? ""
+              : "done"),
+    ),
+  );
+  card.push(head);
+  const prevEnd = step.i === 0 ? b.asked : b.steps[step.i - 1].ended,
+    start = stepBoardClock(step.started),
+    thought = prevEnd == null ? "" : stepBoardBetween(prevEnd, step.started),
+    before = prevEnd == null ? "" : stepBoardClock(prevEnd);
   card.push(
-    stepBoardTimes([
-      [languageText("시작", "Started"), stepBoardClock(step.started)],
-      [
-        languageText("끝", "Ended"),
-        step.ended === null
-          ? languageText("진행 중", "In progress")
-          : stepBoardClock(step.ended),
-        step.ended === null ? "live" : "",
-      ],
-      [
-        languageText("걸린 시간", "Took"),
-        stepBoardDuration(took) +
-          (step.ended === null ? languageText("째", "") : ""),
-        step.ended === null ? "live" : took >= 10 ? "long" : "",
-      ],
-    ]),
+    element(
+      "div",
+      (prevEnd == null
+        ? languageText(`${start} 시작`, `Started ${start}`)
+        : step.i === 0
+          ? languageText(
+              `질문 ${before} → 💭 ${thought} 생각 → ${start} 시작`,
+              `Asked ${before} → 💭 thought ${thought} → started ${start}`,
+            )
+          : languageText(
+              `앞 단계 끝 ${before} → 💭 ${thought} 생각 → ${start} 시작`,
+              `Previous step ended ${before} → 💭 thought ${thought} → started ${start}`,
+            )) + (step.agent ? ` · ${stepBoardSteps(step.agent.steps)}` : ""),
+      "step-board-meta",
+    ),
   );
-  const prevEnd = step.i === 0 ? b.asked : b.steps[step.i - 1].ended;
-  if (prevEnd != null)
+  const show = (text) => () =>
+    stepBoardViewer(step, { text, start: null, total: null, truncated: false });
+  if (step.prompt)
     card.push(
-      element(
-        "div",
-        languageText(
-          `${step.i === 0 ? "질문을 받고" : "앞 일이 끝나고"} ${stepBoardDuration(step.started - prevEnd)} 뒤에 시작 · 💭 생각한 시간`,
-          `Started ${stepBoardDuration(step.started - prevEnd)} after the ${step.i === 0 ? "question" : "previous step"} · 💭 thinking time`,
-        ),
-        "muted",
+      ...stepBoardBox(
+        languageText("시킨 일", "Instructions"),
+        step.prompt,
+        step.prompt.split("\n").length > 4 && show(step.prompt),
       ),
     );
-  card.push(element("div", step.path || step.title, "step-board-path"));
-  if (step.note && step.path) card.push(element("div", step.note, "muted"));
-  if (step.agent)
+  else if (step.kind === "command")
     card.push(
-      stepBoardTimes([
-        [
-          languageText("맡긴 일 시작", "Agent started"),
-          stepBoardClock(step.agent.started),
-        ],
-        [
-          languageText("맡긴 일 끝", "Agent ended"),
-          step.agent.ended === null
-            ? languageText(...stepBoardAgentWords[step.agent.state])
-            : stepBoardClock(step.agent.ended),
-          step.agent.state === "working" ? "live" : "",
-        ],
-        [
-          languageText("맡긴 일 단계", "Agent steps"),
-          stepBoardSteps(step.agent.steps),
-        ],
-      ]),
-      button(
-        languageText("🤖 맡긴 일 기보 보기 →", "🤖 Open the agent's record →"),
-        () => stepBoardShowAgent({ ...step.agent, name: stepBoardName(step) }),
-        "step-board-more",
+      ...stepBoardBox(
+        languageText("명령", "Command"),
+        step.title,
+        step.title.split("\n").length > 4 && show(step.title),
       ),
     );
   const detail = step.agent ? null : stepBoardState.details.get(step.id);
@@ -353,18 +404,12 @@ function stepBoardStepCard(b, step) {
     card.push(
       element("div", languageText("불러오는 중…", "Loading…"), "muted"),
     );
-  if (detail) {
-    const lines = detail.text.split("\n");
-    card.push(element("pre", lines.slice(0, 4).join("\n")));
-    const full = button(
-      languageText(
-        `전체 보기 · ${lines.length}줄`,
-        `Show all · ${lines.length} lines`,
+  if (detail && detail.text !== step.prompt) {
+    card.push(
+      ...stepBoardBox(languageText("결과", "Result"), detail.text, () =>
+        stepBoardViewer(step, detail),
       ),
-      () => stepBoardViewer(step, detail),
-      "step-board-more",
     );
-    card.push(full);
     if (detail.truncated)
       card.push(
         element(
@@ -377,8 +422,24 @@ function stepBoardStepCard(b, step) {
         ),
       );
   }
-  card.push(element("div", stepBoardSource(step), "step-board-source"));
-  const nav = element("div", undefined, "step-board-nav");
+  const actions = element("div", undefined, "step-board-actions");
+  if (step.agent)
+    actions.append(
+      button(
+        step.assignee
+          ? languageText(
+              `🤖 ${step.assignee} 기보 보기 →`,
+              `🤖 Open ${step.assignee}'s record →`,
+            )
+          : languageText(
+              "🤖 맡긴 일 기보 보기 →",
+              "🤖 Open the agent's record →",
+            ),
+        () => stepBoardShowAgent({ ...step.agent, name: stepBoardName(step) }),
+        "step-board-open",
+      ),
+    );
+  const nav = element("span", undefined, "step-board-nav");
   const previous = button(languageText("◀ 이전", "◀ Previous"), () =>
     stepBoardSeek(step.i - 1),
   );
@@ -395,7 +456,8 @@ function stepBoardStepCard(b, step) {
     ),
     next,
   );
-  card.push(nav);
+  actions.append(nav);
+  card.push(actions);
   return card;
 }
 function stepBoardGroupCard(tile) {
@@ -410,7 +472,7 @@ function stepBoardGroupCard(tile) {
     entry.append(
       element(
         "small",
-        `${stepBoardClock(item.started)} → ${stepBoardClock(item.ended)} · ⏱ ${stepBoardDuration(item.ended - item.started)}`,
+        `${stepBoardClock(item.started)} → ${stepBoardClock(item.ended)} · ⏱ ${stepBoardBetween(item.started, item.ended)}`,
       ),
     );
     const li = element("li");
@@ -444,7 +506,7 @@ function stepBoardTalk(b) {
     label = element(
       "small",
       stepBoardState.agent
-        ? languageText("맡긴 일", "Task")
+        ? languageText("받은 지시", "Instructions received")
         : languageText("내 질문", "My question"),
     ),
     reveal =
@@ -459,14 +521,51 @@ function stepBoardTalk(b) {
         "step-board-terminal",
       ),
     );
+  const agent = stepBoardState.agent,
+    asked = b.question || languageText("(질문 없음)", "(no question)"),
+    lines = asked.split("\n");
+  if (agent) {
+    const from = sessionTitle(stepBoardSession());
+    me.append(
+      element(
+        "small",
+        languageText(
+          `${from}에서 맡김 · ${agent.name}`,
+          `Handed over by ${from} · ${agent.name}`,
+        ),
+        "step-board-from",
+      ),
+    );
+  }
   me.append(
     label,
     element(
       "div",
-      b.question || languageText("(질문 없음)", "(no question)"),
+      agent ? lines.slice(0, 4).join("\n") : asked,
       "step-board-question",
     ),
   );
+  if (agent && lines.length > 4)
+    me.append(
+      button(
+        languageText(
+          `전체 보기 · ${lines.length}줄`,
+          `Show all · ${lines.length} lines`,
+        ),
+        () =>
+          stepBoardViewer(
+            {
+              kind: "agent",
+              title: agent.name,
+              note: agent.name,
+              path: null,
+              ended: b.asked,
+            },
+            { text: asked, start: null, total: null, truncated: false },
+          ),
+        "step-board-more",
+      ),
+    );
   for (const said of (b.said ?? []).filter((s) => T >= s.at))
     me.append(
       element(
@@ -543,8 +642,8 @@ export function stepBoardPanel(b) {
         element(
           "small",
           span.ended === null
-            ? `${stepBoardClock(span.started)} · ⏱ ${stepBoardDuration(stepBoardNow() - span.started)}${languageText("째", "")}`
-            : `${stepBoardClock(span.started)} → ${stepBoardClock(span.ended)} · ⏱ ${stepBoardDuration(span.ended - span.started)}`,
+            ? `${stepBoardClock(span.started)} · ⏱ ${stepBoardBetween(span.started, stepBoardNow())}${languageText("째", "")}`
+            : `${stepBoardClock(span.started)} → ${stepBoardClock(span.ended)} · ⏱ ${stepBoardBetween(span.started, span.ended)}`,
         ),
       );
       const li = element(
@@ -625,8 +724,14 @@ function stepBoardViewer(step, detail) {
   } else
     lines.forEach((line, k) => row("", (detail.start ?? 1) + k, "", "", line));
   body.replaceChildren(...rows);
-  $("step-board-viewer-title").textContent =
-    `${stepBoardIcon(step, false)} ${stepBoardClip(step.path || step.title, 160)}`;
+  $("step-board-viewer-title").textContent = `${stepBoardIcon(step, false)} ${
+    step.assignee
+      ? languageText(`${step.assignee}에게 맡김`, `Handed to ${step.assignee}`)
+      : stepBoardClip(
+          step.kind === "agent" ? stepBoardName(step) : step.path || step.title,
+          160,
+        )
+  }`;
   $("step-board-viewer-sub").textContent =
     step.kind === "read" && detail.start
       ? languageText(

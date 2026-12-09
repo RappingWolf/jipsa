@@ -246,6 +246,45 @@ test("named subagents started together each open their own step board, with the 
   }
 });
 
+test("an agent's own step board starts with the instruction it was given, also when its spawn call ended before the agent started", () => {
+  const { dir, records, activity } = place();
+  try {
+    const kept = records(),
+      session = { agent: "claude", provider_session_id: claudeId },
+      mate = "afixtures-ime-3333";
+    const hook = (event: Record<string, unknown>) =>
+      kept.claude({ session_id: claudeId, ...event });
+    hook({ hook_event_name: "UserPromptSubmit", prompt: "조사해 줘" });
+    hook({
+      hook_event_name: "PreToolUse",
+      tool_use_id: "t1",
+      tool_name: "Agent",
+      tool_input: {
+        name: "fixtures-ime",
+        description: "Mine the IME fixes",
+        prompt: "Read-only research\nList the IME fixes",
+      },
+    });
+    hook({
+      hook_event_name: "PostToolUse",
+      tool_use_id: "t1",
+      tool_name: "Agent",
+      tool_response: { agentId: mate, status: "teammate_spawned" },
+    });
+    hook({
+      hook_event_name: "SubagentStart",
+      agent_id: mate,
+      agent_type: "fixtures-ime",
+    });
+    assert.equal(
+      activity(kept).boards(session, mate)[0].question,
+      "Read-only research\nList the IME fixes",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a step record whose last line was cut off while being written still opens, without that step's detail", () => {
   const { dir, records, activity } = place();
   try {
@@ -643,6 +682,37 @@ test("Codex notifications keep exact times and old turns are read once from Code
     source.boards(past);
     assert.equal(asked, 1);
     kept.flush();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a Codex agent spawned through the app server keeps the prompt it was given", () => {
+  const { dir, records, activity } = place();
+  try {
+    const kept = records();
+    kept.codex({
+      method: "item/completed",
+      params: {
+        threadId: codexId,
+        completedAtMs: 1000_000,
+        item: {
+          type: "collabAgentToolCall",
+          id: "a1",
+          prompt: "Look at a.ts\nThen b.ts",
+          receiverThreadIds: ["44444444-4444-4444-8444-444444444444"],
+          status: "completed",
+        },
+      },
+    });
+    const [board] = activity(kept).boards({
+      agent: "codex",
+      provider_session_id: codexId,
+    });
+    assert.deepEqual(
+      board.steps.map((s) => [s.kind, s.title, s.prompt]),
+      [["agent", "Look at a.ts", "Look at a.ts\nThen b.ts"]],
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -421,6 +421,32 @@ test("a delegated agent links to its own transcript and is working, done or stop
   rmSync(root, { recursive: true });
 });
 
+test("a delegated step keeps the name the agent was spawned with, its description and the prompt it was given", () => {
+  const { root, file, activity } = transcript();
+  writeFileSync(
+    file,
+    user(0, "나눠서 해 주세요") +
+      tool(1, "named", "Agent", {
+        name: "fixtures-a",
+        description: "Find the gaps",
+        prompt: "Read a.ts\nList the gaps",
+      }) +
+      tool(2, "plain", "Agent", { description: "Check b.ts" }) +
+      tool(3, "read", "Read", { file_path: "/p/a.ts" }),
+  );
+  assert.deepEqual(
+    activity
+      .boards(session)[0]
+      .steps.map((s) => [s.note, s.assignee, s.prompt]),
+    [
+      ["fixtures-a · Find the gaps", "fixtures-a", "Read a.ts\nList the gaps"],
+      ["Check b.ts", null, null],
+      [null, undefined, undefined],
+    ],
+  );
+  rmSync(root, { recursive: true });
+});
+
 test("a conversation lists the agents of its latest question and the ones still working, as the name they were spawned with and their description", () => {
   const { root, file, activity } = transcript();
   const dir = join(file.slice(0, -".jsonl".length), "subagents"),

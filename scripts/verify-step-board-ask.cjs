@@ -347,7 +347,10 @@ if (!process.argv.includes("--print")) {
           await show('favorites');
           rows()[1].click();
           await wait(()=>stepBoardState.index===-1&&$('step-board-steps').querySelector('li:nth-child(2) > button.selected'));
-          assert($('step-board-detail').querySelector('h4')?.textContent.startsWith('2. '),'the favorite opens its step');
+          const command=$('step-board-detail'),cboxes=()=>[...command.querySelectorAll('.step-board-box')].map(b=>[b.querySelector('small').textContent,b.querySelector('pre').textContent]);
+          await wait(()=>cboxes().length===2);
+          assert(JSON.stringify([command.querySelector('.step-board-who h4').textContent,command.querySelector('.step-board-who small').textContent,...cboxes()])===JSON.stringify(['명령 실행함','목록 보기',['명령','ls'],['결과','a.ts']]),'the favorite opens its step, a command with its description, the command and its result: '+command.textContent);
+          assert(/^앞 단계 끝 \\d\\d:\\d\\d:12 → 💭 1초 생각 → \\d\\d:\\d\\d:13 시작$/.test(command.querySelector('.step-board-meta').textContent),'a later step says when the step before it ended: '+command.querySelector('.step-board-meta').textContent);
           const pop=()=>[...$('step-board-pop').querySelectorAll('button')];
           await wait(()=>{if($('step-board-pop').hidden)return false;const under=$('step-board-pop').getBoundingClientRect(),tile=$('step-board-svg').querySelector('.step-board-tile.selected')?.getBoundingClientRect();return tile&&pop().map(b=>b.textContent).join('|')==='★ 즐겨찾기|+ 메모'&&under.top>=tile.bottom&&under.top<tile.bottom+20&&Math.abs(under.left+under.width/2-tile.left-tile.width/2)<3;});
           assert($('step-board-shelf').hidden&&!chip().querySelector('.step-board-piece'),'no notes yet, so the board keeps its full width');
@@ -405,6 +408,128 @@ if (!process.argv.includes("--print")) {
           papers()[1].querySelector('.step-board-note-tools button:last-child').click();
           await wait(()=>papers().length===1&&tab('notes').textContent==='메모1'&&!$('step-board-svg').querySelector('.step-board-tile-note'),'a note can be removed from its right-click row');
         })()`);
+        const agents = path.join(
+          project,
+          session.provider_session_id,
+          "subagents",
+        );
+        fs.mkdirSync(agents, { recursive: true });
+        fs.writeFileSync(
+          path.join(agents, "agent-a1.meta.json"),
+          JSON.stringify({ toolUseId: "g1" }),
+        );
+        const prompt =
+          "Read a.ts\nList the gaps\nKeep it short\nNo edits\nReport back";
+        fs.writeFileSync(
+          path.join(agents, "agent-a1.jsonl"),
+          [
+            {
+              isSidechain: true,
+              type: "user",
+              timestamp: at(21),
+              message: {
+                role: "user",
+                content: `<teammate-message teammate_id="team-lead" summary="Find gaps">\n${prompt}\n</teammate-message>`,
+              },
+            },
+            {
+              isSidechain: true,
+              type: "assistant",
+              timestamp: at(24),
+              message: {
+                role: "assistant",
+                content: [
+                  {
+                    type: "tool_use",
+                    id: "back",
+                    name: "SubagentHandback",
+                    input: { message: "No gaps" },
+                  },
+                ],
+              },
+            },
+          ]
+            .map((line) => JSON.stringify(line))
+            .join("\n") + "\n",
+        );
+        fs.appendFileSync(
+          transcript,
+          [
+            {
+              type: "user",
+              timestamp: at(20),
+              message: { role: "user", content: "나눠서 맡겨 주세요" },
+            },
+            {
+              type: "assistant",
+              timestamp: at(21),
+              message: {
+                role: "assistant",
+                content: [
+                  {
+                    type: "tool_use",
+                    id: "g1",
+                    name: "Agent",
+                    input: {
+                      name: "fixtures-a",
+                      description: "Find gaps",
+                      prompt,
+                    },
+                  },
+                ],
+              },
+            },
+            {
+              type: "user",
+              timestamp: at(22),
+              message: {
+                role: "user",
+                content: [
+                  { type: "tool_result", tool_use_id: "g1", content: "ok" },
+                ],
+              },
+              toolUseResult: { isAsync: true, agentId: "a1" },
+            },
+            {
+              type: "assistant",
+              timestamp: at(26),
+              message: {
+                role: "assistant",
+                stop_reason: "end_turn",
+                content: [{ type: "text", text: "맡겼습니다" }],
+              },
+            },
+          ]
+            .map((line) => JSON.stringify(line))
+            .join("\n") + "\n",
+        );
+        await js(`(async()=>{${wait}
+          await refresh();
+          await wait(()=>stepBoardState.boards.length===3&&stepBoardState.boards[2].steps[0]?.agent?.state==='done');
+          stepBoardSeek(0);
+          const detail=$('step-board-detail'),boxes=()=>[...detail.querySelectorAll('.step-board-box')].map(b=>[b.querySelector('small').textContent,b.querySelector('pre').textContent]);
+          await wait(()=>detail.textContent.includes('Find gaps'));
+          assert(JSON.stringify(boxes())===JSON.stringify([['시킨 일','Read a.ts\\nList the gaps\\nKeep it short\\nNo edits']]),'the detail shows the first lines of the prompt it was given: '+JSON.stringify(boxes()));
+          const more=detail.querySelector('.step-board-box + .step-board-more');
+          assert(more?.textContent==='전체 보기 · 5줄','the prompt opens in full: '+more?.textContent);
+          const tile=[...$('step-board-svg').querySelectorAll('.step-board-tile.agent text')].map(t=>t.textContent);
+          assert(tile.includes('fixtures-a')&&tile.includes('Find gaps'),'a delegated step draws the agent name and its description on two lines: '+tile.join('|'));
+          const head=[detail.querySelector('.step-board-who h4').textContent,detail.querySelector('.step-board-who small').textContent,detail.querySelector('.step-board-pill').textContent];
+          assert(JSON.stringify(head)===JSON.stringify(['fixtures-a에게 맡김','Find gaps','끝남 · 3초']),'the detail names who got the work, what it was and the agent own time: '+JSON.stringify(head));
+          assert(/^질문 \\d\\d:\\d\\d:20 → 💭 1초 생각 → \\d\\d:\\d\\d:21 시작 · 단계 0개$/.test(detail.querySelector('.step-board-meta').textContent),'the first step says when it was asked, how long the AI thought and when it started: '+detail.querySelector('.step-board-meta').textContent);
+          assert(detail.querySelector('.step-board-open')?.textContent==='🤖 fixtures-a 기보 보기 →'&&!detail.textContent.includes('가져오는 곳')&&!detail.querySelector('.step-board-times'),'the agent record opens from one button, without the source line or time boxes: '+detail.querySelector('.step-board-actions')?.textContent);
+          assert(getComputedStyle($('step-board-svg')).zoom==='1','the board draws at full size');
+          more.click();
+          await wait(()=>$('step-board-viewer').open&&$('step-board-viewer-body').textContent.includes('Report back'));
+          assert($('step-board-viewer-title').textContent==='🤖 fixtures-a에게 맡김','the full prompt view is headed by who got the work: '+$('step-board-viewer-title').textContent);
+          $('step-board-viewer').close();
+          detail.querySelector('.step-board-open').click();
+          const me=()=>$('step-board-talk').querySelector('.step-board-me');
+          await wait(()=>stepBoardState.agent?.id==='a1'&&me()?.querySelector('.step-board-question')?.textContent.startsWith('Read a.ts'));
+          const record=[...me().querySelectorAll('small')].map(s=>s.textContent);
+          assert(record[0].endsWith('에서 맡김 · fixtures-a · Find gaps')&&record[1]==='받은 지시','the agent record says who handed it over and labels the instruction it received: '+record.join('|'));
+          assert(me().querySelector('.step-board-question').textContent==='Read a.ts\\nList the gaps\\nKeep it short\\nNo edits'&&me().querySelector('.step-board-more')?.textContent==='전체 보기 · 5줄','the agent record shows the instruction, not the agent name: '+me().textContent);
+        })()`);
         console.log(
           JSON.stringify({
             result: "pass",
@@ -422,6 +547,10 @@ if (!process.argv.includes("--print")) {
               "my questions list jumps to its board; favorite steps and boards are listed, jump to their place and stay after a reload",
               "notes stick to a board or a step, beside the board when wide and above it when narrow, are gathered by board, and are ordinary memos",
               "questions and answers asked on the step board stay after a reload",
+              "a delegated step shows the agent's name and description on its tile, and who got it, its own time and the prompt in its detail",
+              "a command step shows its description, the command and its result, and the thinking time between the shown clock times",
+              "an agent's record starts with who handed it over and the instruction it received",
+              "the board draws at full size",
             ],
           }),
         );

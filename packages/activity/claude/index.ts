@@ -111,7 +111,11 @@ export function claudeLine(
 
 function claudeStep(id: string, name: string, input: Data, started: number) {
   const path = input.file_path ?? input.notebook_path ?? null,
-    kind = kinds[name] ?? "other";
+    kind = kinds[name] ?? "other",
+    assignee =
+      kind === "agent" && typeof input.name === "string" && input.name
+        ? input.name
+        : null;
   return {
     id,
     kind,
@@ -125,11 +129,15 @@ function claudeStep(id: string, name: string, input: Data, started: number) {
     note:
       typeof input.description !== "string"
         ? null
-        : kind === "agent" && typeof input.name === "string" && input.name
-          ? input.name + " · " + input.description
+        : assignee
+          ? assignee + " · " + input.description
           : input.description,
     path,
     started,
+    ...(kind === "agent" && {
+      assignee,
+      prompt: typeof input.prompt === "string" ? input.prompt : null,
+    }),
   };
 }
 

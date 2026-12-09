@@ -92,19 +92,19 @@ export class ActivityRecords {
     const spawned: { task?: string } = {};
     if (event.hook_event_name === "SubagentStart" && agent)
       this.change(session, ({ log }) => {
-        const open = log.boards
+        const steps = log.boards
             .flatMap((board) => board.steps)
-            .filter(
-              (s) =>
-                s.kind === "agent" && s.ended === null && !log.agents.has(s.id),
-            ),
+            .filter((s) => s.kind === "agent"),
+          open = steps.filter((s) => s.ended === null && !log.agents.has(s.id)),
           step =
+            steps.find((s) => log.agents.get(s.id) === agent) ??
             open.find((s) =>
               s.note?.startsWith(String(event.agent_type) + " · "),
-            ) ?? open[0];
+            ) ??
+            open[0];
         if (!step) return;
         log.agents.set(step.id, agent);
-        spawned.task = step.note ?? step.title;
+        spawned.task = step.prompt ?? step.note ?? step.title;
       });
     const key = agent ? `${session}/${agent}` : session;
     this.change(key, (record) => {

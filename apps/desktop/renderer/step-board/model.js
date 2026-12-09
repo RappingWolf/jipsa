@@ -4,6 +4,7 @@ export const stepBoardKinds = {
   read: {
     icon: "📖",
     color: "#8b6cc9",
+    what: ["파일", "file"],
     done: ["읽음", "Read"],
     doing: ["읽는 중", "Reading"],
     grouped: true,
@@ -11,12 +12,14 @@ export const stepBoardKinds = {
   edit: {
     icon: "✏️",
     color: "#4a6fd8",
+    what: ["파일", "file"],
     done: ["고침", "Edited"],
     doing: ["고치는 중", "Editing"],
   },
   search: {
     icon: "🔍",
     color: "#2f9c9c",
+    what: ["", ""],
     done: ["찾음", "Searched"],
     doing: ["찾는 중", "Searching"],
     grouped: true,
@@ -24,6 +27,7 @@ export const stepBoardKinds = {
   command: {
     icon: "⚙️",
     color: "#7a5a46",
+    what: ["명령", "command"],
     done: ["실행함", "Ran"],
     doing: ["실행 중", "Running"],
     grouped: true,
@@ -31,6 +35,7 @@ export const stepBoardKinds = {
   web: {
     icon: "🌐",
     color: "#d0743c",
+    what: ["웹", "the web"],
     done: ["봄", "Browsed"],
     doing: ["보는 중", "Browsing"],
     grouped: true,
@@ -38,12 +43,14 @@ export const stepBoardKinds = {
   agent: {
     icon: "🤖",
     color: "#c2549a",
+    what: ["일", "work"],
     done: ["맡김", "Delegated"],
     doing: ["맡기는 중", "Delegating"],
   },
   other: {
     icon: "🧩",
     color: "#6b7486",
+    what: ["도구", "a tool"],
     done: ["사용함", "Used"],
     doing: ["사용 중", "Using"],
   },
@@ -96,6 +103,10 @@ export function stepBoardDuration(seconds) {
     `${Math.floor(m / 60)}h ${m % 60}m`,
   );
 }
+export const stepBoardBetween = (from, to) =>
+  stepBoardDuration(
+    to - from < 1 ? to - from : Math.floor(to) - Math.floor(from),
+  );
 export function stepBoardName(step) {
   if (step.note) return step.note;
   if (step.kind === "command")
@@ -113,10 +124,18 @@ export function stepBoardName(step) {
     ? parts.slice(-2).join("/")
     : last;
 }
+export function stepBoardLines(step) {
+  if (!step.assignee) return [stepBoardName(step)];
+  const named = step.assignee + " · ",
+    what = step.note?.startsWith(named)
+      ? step.note.slice(named.length)
+      : step.prompt?.split("\n")[0];
+  return what ? [step.assignee, what] : [step.assignee];
+}
 export const stepBoardAgentWords = {
-  working: ["🤖 일하는 중", "🤖 working"],
-  done: ["🤖 끝남", "🤖 done"],
-  stopped: ["🤖 멈춤", "🤖 stopped"],
+  working: ["일하는 중", "working"],
+  done: ["끝남", "done"],
+  stopped: ["멈춤", "stopped"],
 };
 export const stepBoardAgentColor = (agent) =>
   agent === "codex" ? "#2a9d8f" : "#e07a5f";
@@ -135,7 +154,7 @@ export function stepBoardSentence(step, running) {
     : stepBoardKinds[step.kind].done;
   const name = stepBoardClip(stepBoardName(step), 48);
   if (step.agent)
-    return `${name} · ${languageText(...stepBoardAgentWords[step.agent.state])}`;
+    return `${name} · 🤖 ${languageText(...stepBoardAgentWords[step.agent.state])}`;
   const failed =
     !running && step.kind === "command" && step.ok === false
       ? languageText(" · 실패", " · failed")

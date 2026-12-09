@@ -194,6 +194,8 @@ export interface ActivityStep {
   ended: number | null;
   ok: boolean | null;
   agent?: ActivityAgent | null;
+  assignee?: string | null;
+  prompt?: string | null;
 }
 export interface ActivityBoard {
   question: string;
