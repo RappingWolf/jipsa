@@ -116,6 +116,7 @@ process.stdout.write('검증용 CLI — 실제 AI 아님\\r\\n> 재시도 횟수
           assert(top<at&&line,'the terminal scrolls up to the question line: '+at+'→'+top);
           assert(terminal.getSelection()==='재시도 횟수를 설정으로 빼 줘'&&bar().querySelector('input').value===terminal.getSelection(),'the question line is highlighted: '+terminal.getSelection());
           bar().querySelector('input').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+          assert(bar().hidden&&!terminal.hasSelection(),'Escape closes the terminal find bar and clears the line it selected: '+terminal.getSelection());
           press();
           await wait(()=>!panel().hidden,'the shortcut opens the find window again');
           rows()[1].click();

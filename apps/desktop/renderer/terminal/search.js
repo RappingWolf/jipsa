@@ -40,12 +40,21 @@ export function attachTerminalSearch(term, send, agent, session) {
   input.placeholder = t("터미널에서 찾기");
   input.setAttribute("aria-label", input.placeholder);
   const count = element("span", "", "terminal-find-count");
+  let found = "";
+  const mark = (hit) => {
+    found = JSON.stringify(term.getSelectionPosition());
+    return hit;
+  };
   const find = (up) =>
-    up
-      ? search.findPrevious(input.value, findOptions())
-      : search.findNext(input.value, findOptions());
+    mark(
+      up
+        ? search.findPrevious(input.value, findOptions())
+        : search.findNext(input.value, findOptions()),
+    );
   let theme = null;
   const close = () => {
+    if (JSON.stringify(term.getSelectionPosition()) === found)
+      term.clearSelection();
     bar.hidden = true;
     term.options.theme = theme;
     search.clearDecorations();
@@ -112,7 +121,7 @@ export function attachTerminalSearch(term, send, agent, session) {
   function reveal(text, needle = "") {
     for (const part of findParts(text, needle)) {
       term.clearSelection();
-      if (!search.findPrevious(part, findOptions())) continue;
+      if (!mark(search.findPrevious(part, findOptions()))) continue;
       input.value = part;
       show();
       return true;
