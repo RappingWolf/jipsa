@@ -38,5 +38,6 @@ export function memoTools(row, paper, color, paint, end, dot) {
     }),
     end,
   );
+  for (const tool of row.children) tool.tabIndex = -1;
   return row;
 }
