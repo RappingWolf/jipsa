@@ -18,7 +18,7 @@ const files = [
 ];
 const result = spawnSync(
   require("electron"),
-  ["--test", "--test-timeout=120000", ...files],
+  ["--test", "--test-timeout=120000", "--test-force-exit", ...files],
   {
     stdio: "inherit",
     env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
