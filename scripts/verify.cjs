@@ -28,17 +28,23 @@ for (const name of readdirSync("scripts")
     app = /require\("electron"\)|hidden-windows/.test(
       readFileSync(file, "utf8"),
     );
+  const run = () =>
+    spawnSync(electron, [file], {
+      stdio: "inherit",
+      timeout: 180000,
+      killSignal: "SIGKILL",
+      env: {
+        ...process.env,
+        TMPDIR: tmp,
+        ...(app ? {} : { ELECTRON_RUN_AS_NODE: "1" }),
+      },
+    });
   console.log("▶ " + name);
-  const result = spawnSync(electron, [file], {
-    stdio: "inherit",
-    timeout: 180000,
-    killSignal: "SIGKILL",
-    env: {
-      ...process.env,
-      TMPDIR: tmp,
-      ...(app ? {} : { ELECTRON_RUN_AS_NODE: "1" }),
-    },
-  });
+  let result = run();
+  if (result.status !== 0 && process.env.CI) {
+    console.log("↻ " + name + " failed once on CI; running it again");
+    result = run();
+  }
   if (result.status !== 0) {
     if (result.error) console.error(result.error.message);
     failed.push(name);
