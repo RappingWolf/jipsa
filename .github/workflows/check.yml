@@ -23,7 +23,7 @@ jobs:
       - run: npm run check
       - if: runner.os == 'macOS'
         run: npm run format:check
-      - run: npm test
+      - run: npm test -- ${{ runner.os == 'Windows' && '--test-concurrency=1' || '' }}
         timeout-minutes: 10
       - if: runner.os == 'macOS'
         run: npm run verify
