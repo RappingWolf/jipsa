@@ -58,7 +58,8 @@ async function finish(error) {
           enabled: true,
         });
         win.webContents.focus();
-        await js(`
+        const setup = () =>
+          js(`
           const wait=ms=>new Promise(r=>setTimeout(r,ms));
           window.until=async(check,label)=>{for(let i=0;i<400;i++){if(check())return;await wait(50)}throw Error(label)};
           await until(()=>build&&listing.sessions.length&&!refreshPromise,'bootstrap');
@@ -72,7 +73,10 @@ async function finish(error) {
           window.linkMenu=()=>[...document.querySelectorAll('.navigation-menu:popover-open')].find(m=>/복사$/.test(m.lastChild?.textContent));
           window.items=()=>[...linkMenu().querySelectorAll('button')].map(b=>b.textContent);
           window.item=label=>{const r=[...linkMenu().querySelectorAll('button')].find(b=>b.textContent.startsWith(label)).getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}};
+          window.areaMenu=()=>[...document.querySelectorAll('.navigation-menu:popover-open')].find(m=>m.textContent.includes('메모 접기 버튼'));
+          window.reported=from=>typed.slice(from).some(d=>d.startsWith('\\x1b[<2;'));
         `);
+        await setup();
         const press = async (at, button = "right", modifiers = []) => {
           for (const type of ["mouseMove", "mouseDown", "mouseUp"])
             win.webContents.sendInputEvent({
@@ -243,6 +247,74 @@ async function finish(error) {
           opened,
         );
         result.modifier_click_unchanged = true;
+
+        const escape = async () => {
+          for (const type of ["keyDown", "keyUp"])
+            win.webContents.sendInputEvent({ type, keyCode: "Escape" });
+          await pause(300);
+        };
+        let from = await js("return typed.length");
+        await press(await spot("plain words"));
+        check(
+          await js("return !!areaMenu()"),
+          "on a Mac a right click on plain terminal text opens the conversation area menu",
+        );
+        await escape();
+        check(
+          !(await js("return !!areaMenu()")) &&
+            !(await js(
+              `return typed.slice(${from}).join('').includes('\\x1b')`,
+            )),
+          "Esc closes the area menu and sends no Esc to the CLI",
+          await js("return typed"),
+        );
+        await js("terminal.clearSelection()");
+        result.area_menu_esc = true;
+
+        const mouseReports = async (windows) => {
+          await js("terminal.write('\\x1b[?1000h\\x1b[?1006h',()=>{})");
+          await pause(200);
+          from = await js("return typed.length");
+          await press(await spot("docs/plan.md"));
+          check(
+            (await menuItems()) && !(await js(`return reported(${from})`)),
+            "a right click on a link opens only the link menu and reaches no CLI that asked for mouse reports",
+            await js("return typed"),
+          );
+          await escape();
+          from = await js("return typed.length");
+          await press(await spot("plain words"));
+          check(
+            (await js(`return reported(${from})`)) &&
+              !(await menuItems()) &&
+              (await js("return !!areaMenu()")) === !windows,
+            windows
+              ? "on Windows a right click on plain terminal text goes to the CLI and opens no area menu"
+              : "on a Mac a right click on plain terminal text still reaches the CLI and opens the area menu",
+            await js("return typed"),
+          );
+          if (!windows) await escape();
+          await js("terminal.write('\\x1b[?1000l\\x1b[?1006l',()=>{})");
+        };
+        await mouseReports(false);
+        result.mac_right_click = true;
+
+        await js('await rpc("stop")');
+        await cdp.sendCommand("Emulation.setUserAgentOverride", {
+          userAgent: await js("return navigator.userAgent"),
+          platform: "Win32",
+        });
+        await new Promise((resolve) => {
+          win.webContents.once("did-finish-load", resolve);
+          win.webContents.reload();
+        });
+        await setup();
+        check(
+          await js("return navigator.platform==='Win32'"),
+          "Windows platform stub",
+        );
+        await mouseReports(true);
+        result.windows_right_click = true;
         console.log("PASS", JSON.stringify({ ...result, isolatedData: dir }));
         await finish();
       } catch (error) {

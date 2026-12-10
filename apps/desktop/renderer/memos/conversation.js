@@ -1,4 +1,4 @@
-import { $, button, element, error, selected } from "../common.js";
+import { $, button, element, error, mac, selected } from "../common.js";
 import { fillMarkdown } from "../documents/markdown.js";
 import { t } from "../i18n.js";
 import { menuAt } from "../menu-at.js";
@@ -458,7 +458,8 @@ area.addEventListener("contextmenu", (event) => {
   if (
     !on() ||
     event.defaultPrevented ||
-    event.target.closest(".conversation-memo, #task-board")
+    event.target.closest(".conversation-memo, #task-board") ||
+    (!mac && event.target.closest("#terminal"))
   )
     return;
   foldChoice.textContent = t(

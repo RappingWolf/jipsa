@@ -39,6 +39,7 @@ import { attachInputPresentation, attachTerminalInput } from "./input.js";
 import {
   activateTerminalLink,
   attachTerminalLinks,
+  terminalLinkAt,
   terminalLinkMenu,
 } from "./links.js";
 import { attachTerminalScroll } from "./scroll.js";
@@ -304,6 +305,16 @@ export async function selectSession(sid) {
         },
         { once: true },
       ),
+    );
+    host.addEventListener(
+      "mousedown",
+      (event) => {
+        if (event.button !== 2 || !terminalLinkAt(term, sid, event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        term.focus();
+      },
+      true,
     );
     host.addEventListener("contextmenu", terminalLinkMenu(term, sid), true);
     const addon = new FitAddon.FitAddon();

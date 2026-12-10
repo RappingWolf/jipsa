@@ -280,31 +280,33 @@ export function attachTerminalLinks(term, sid) {
       callback(terminalLinksForLine(term, line, sid)),
   });
 }
+export function terminalLinkAt(term, sid, event) {
+  const screen = term.element?.querySelector(".xterm-screen");
+  if (!screen || event.ctrlKey) return null;
+  const rect = screen.getBoundingClientRect(),
+    x = Math.floor(((event.clientX - rect.left) * term.cols) / rect.width) + 1,
+    y =
+      Math.floor(((event.clientY - rect.top) * term.rows) / rect.height) +
+      1 +
+      term.buffer.active.viewportY;
+  const link = terminalLinksForLine(term, y, sid).find(
+    ({ range: { start, end } }) =>
+      (y > start.y || x >= start.x) && (y < end.y || x <= end.x),
+  );
+  return link && !new RegExp("^" + cardWords + "$", "i").test(link.text)
+    ? link
+    : null;
+}
 export function terminalLinkMenu(term, sid) {
   return (event) => {
-    const screen = term.element?.querySelector(".xterm-screen");
-    if (!screen || event.ctrlKey) return;
-    const rect = screen.getBoundingClientRect(),
-      x =
-        Math.floor(((event.clientX - rect.left) * term.cols) / rect.width) + 1,
-      y =
-        Math.floor(((event.clientY - rect.top) * term.rows) / rect.height) +
-        1 +
-        term.buffer.active.viewportY;
-    const link = terminalLinksForLine(term, y, sid).find(
-      ({ range: { start, end } }) =>
-        (y > start.y || x >= start.x) && (y < end.y || x <= end.x),
-    );
-    if (!link || new RegExp("^" + cardWords + "$", "i").test(link.text)) return;
+    const link = terminalLinkAt(term, sid, event);
+    if (!link) return;
     event.preventDefault();
     event.stopPropagation();
     const menu = element("div", undefined, "session-menu navigation-menu");
     menu.setAttribute("popover", "auto");
     menu.setAttribute("role", "menu");
-    menu.ontoggle = (e) =>
-      e.newState === "open"
-        ? menu.querySelector("button").focus({ focusVisible: false })
-        : menu.remove();
+    menu.ontoggle = (e) => e.newState === "closed" && menu.remove();
     document.body.append(menu);
     const action = (label, run) => navigationAction(menu, t(label), run),
       open = (label) =>
