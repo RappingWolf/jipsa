@@ -158,6 +158,10 @@ if (!process.argv.includes("--print")) {
           assert($('step-board-ask-answer').textContent.includes('왜 a.ts를 읽었나요'),'asking again removed the first question and answer');
           await launch();
           await wait(()=>terminal.buffer.active.length>200&&!document.querySelector('#terminal .terminal-find:not([hidden])'));
+          await wait(()=>document.querySelector('.step-board-chick.wave'));
+          await new Promise(r=>setTimeout(r,1000));
+          const say=document.querySelector('.step-board-chick .say').getBoundingClientRect(),time=[...$('step-board-svg').querySelectorAll(':scope > text')].at(-1).getBoundingClientRect();
+          assert(say.top>=time.bottom,'the bubble over the waiting chick covers the time line: '+say.top+' < '+time.bottom);
           const link=$('step-board-talk').querySelector('.step-board-me small .step-board-terminal'),bottom=terminal.buffer.active.viewportY;
           assert(link?.textContent==='터미널에서 보기','the question on the step board has a link to the terminal');
           link.click();
@@ -631,6 +635,7 @@ if (!process.argv.includes("--print")) {
               "a command step shows its description, the command and its result, and the thinking time between the shown clock times",
               "an agent's record starts with who handed it over and the instruction it received",
               "the board draws at full size",
+              "the bubble over the waiting chick sits below the time line",
               "while a note is edited its colours and 지우기 show under the text, a new note shows 취소, and real clicks on them work",
               "a note whose field gets the focus back after its save ends its edit, so the next blur raises no conflict",
             ],

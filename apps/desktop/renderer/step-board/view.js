@@ -100,13 +100,13 @@ export const stepBoardView = (() => {
     const all = stepBoardTiles(b, session.cwd);
     const rows = Math.ceil(all.length / cols),
       width = 80 + cols * 170,
-      height = 147 + rows * 172;
+      height = 183 + rows * 172;
     svg.replaceChildren();
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     points = all.map((_, i) => {
       const r = Math.floor(i / cols),
         c = r % 2 ? cols - 1 - (i % cols) : i % cols;
-      return { x: 120 + c * 170, y: 200 + r * 172 };
+      return { x: 120 + c * 170, y: 236 + r * 172 };
     });
     road = stepBoardSvg(
       "polyline",
