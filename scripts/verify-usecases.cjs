@@ -1360,8 +1360,8 @@ process.stdin.on("data", (data) => fs.appendFileSync(${JSON.stringify(typed)}, d
         fs.writeFileSync(latest, "newer\n");
         await click(settings(".settings-build button"));
         await wait(
-          `$('settings-dialog').querySelector('.dialog-error')?.textContent === t('새 판을 받지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 해 보세요.')`,
-          "a new build that cannot be fetched is reported in the app's own words",
+          `$('settings-dialog').querySelector('.dialog-error')?.textContent.includes('Jipsa-mac.zip')`,
+          "a new build that cannot be fetched is reported with the installer's reason",
         );
         check(
           await js(

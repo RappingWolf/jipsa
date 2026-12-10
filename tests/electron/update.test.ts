@@ -224,7 +224,7 @@ test(
 );
 
 test(
-  "jipsa update that installs nothing leaves nothing in the temp folder, and says in English when the new version cannot be fetched",
+  "jipsa update that installs nothing leaves nothing in the temp folder, and says in English why the new version cannot be fetched",
   { skip: process.platform !== "darwin" },
   () => {
     const w = world(),
@@ -245,11 +245,10 @@ test(
       assert.equal(update().update, "latest");
       assert.deepEqual(readdirSync(temp), []);
       rmSync(w.release, { recursive: true });
-      assert.deepEqual(update().error, {
-        code: "UPDATE_FAILED",
-        message:
-          "Could not get the new build. Check your connection and try again in a moment.",
-      });
+      const failed = update().error;
+      assert.equal(failed.code, "UPDATE_FAILED");
+      assert.match(failed.message, /Jipsa-mac\.zip/);
+      assert.doesNotMatch(failed.message, /[가-힣]/);
       assert.deepEqual(readdirSync(temp), []);
     } finally {
       removeTemp(w.dir);

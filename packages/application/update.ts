@@ -14,9 +14,12 @@ export function update(root: string) {
     prepared = spawnSync(shell[0], [...shell.slice(1), "prepare", installed], {
       encoding: "utf8",
     });
+  const reason = prepared.stderr?.trim().split(/\r?\n/)[0];
   if (prepared.status !== 0)
     fail(
-      "새 판을 받지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 해 보세요.",
+      reason
+        ? "새 판을 받지 못했습니다: " + reason
+        : "새 판을 받지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 해 보세요.",
       "UPDATE_FAILED",
     );
   const [state, latest] = prepared.stdout.trim().split("\n").at(-1)!.split(" ");

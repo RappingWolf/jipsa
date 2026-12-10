@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+if ([Console]::IsErrorRedirected) { [Console]::OutputEncoding = [Text.Encoding]::UTF8 }
 $repo = 'RappingWolf/jipsa'
 $file = 'Jipsa-windows.zip'
 $mode = if ($args.Count) { $args[0] } else { 'install' }
@@ -66,7 +67,8 @@ try {
   }
   $zip = Join-Path $tmp $file
   $line = Get-Content (Join-Path $tmp 'SHA256SUMS') | Where-Object { ($_ -split '\s+')[1] -eq $file } | Select-Object -First 1
-  if (-not $line -or ($line -split '\s+')[0] -ne (Get-FileHash -Algorithm SHA256 -Path $zip).Hash) {
+  $hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($zip))).Replace('-', '')
+  if (-not $line -or ($line -split '\s+')[0] -ne $hash) {
     throw "The downloaded $file does not match its SHA256SUMS checksum. Nothing was installed; run this again."
   }
   New-Item -ItemType Directory -Force -Path $programs | Out-Null

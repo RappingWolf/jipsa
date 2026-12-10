@@ -1044,6 +1044,7 @@ export const translations: Record<string, string> = {
   "업데이트 확인": "Check for updates",
   "확인하는 중…": "Checking…",
   "최신 판입니다.": "This is the latest build.",
+  "새 판을 받지 못했습니다": "Could not get the new build",
   "새 판을 받지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 해 보세요.":
     "Could not get the new build. Check your connection and try again in a moment.",
   "새 판을 받았습니다. Jipsa를 완전히 끄고 다시 열면 바뀝니다.":
