@@ -16,6 +16,7 @@ const timer = setTimeout(() => {
     Workspace,
     WorkDocuments,
     DocumentStatus,
+    WorkTasks,
   } = require("../dist/packages/application");
   const repo = new SqliteRepository(path.join(dir, "work.db")),
     workspace = new Workspace(repo),
@@ -79,6 +80,23 @@ const timer = setTimeout(() => {
     "# 탐색 목표\n\n정렬과 숨김은 재시작해도 유지된다.\n",
   );
   const goalDoc = docs.register(w.id, "goal", goalFile);
+  const tasks = new WorkTasks(repo),
+    now = Date.now() / 1000,
+    backlog = (work, title, updated, patch = {}) => {
+      const { number } = tasks.add(work.id, { title, status: "backlog" });
+      repo.update(
+        "work_tasks",
+        { work_id: work.id, number },
+        { updated, ...patch },
+      );
+      return number;
+    };
+  const oldBacklog = backlog(works[1], "오래된 백로그", now - 400 * 86400),
+    newBacklog = backlog(works[1], "새 백로그", now - 3600),
+    nextBacklog = backlog(works[2], "후보 백로그", now - 60),
+    oldDate = new Date((now - 400 * 86400) * 1000).toLocaleDateString("sv");
+  backlog(works[0], "백로그 스토리", now, { kind: "story" });
+  backlog(works[0], "끝난 백로그", now, { status: "done" });
   repo.close();
   const cli = (...args) =>
     JSON.parse(
@@ -214,12 +232,38 @@ const timer = setTimeout(() => {
           ${wait}await wait(()=>$('task-goal-line').textContent.includes('탐색 목표 v2'));
           if(!document.querySelector('[data-section="goal"]').textContent.includes('새 목표.md · v2'))throw Error('goal line does not follow the latest version');
         })()`);
+        await js(`(async()=>{${wait}
+          const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
+          await wait(()=>!$('backlog').hidden);
+          assert($('my-decisions').nextElementSibling===$('backlog'),'백로그 sits right under 결재판');
+          assert($('backlog-count').textContent==='3','백로그 counts backlog Tasks only, not stories or done ones: '+$('backlog-count').textContent);
+          const groups=()=>[...$('backlog-list').querySelectorAll(':scope > .decision-group')];
+          assert(groups().length===2&&groups().every(g=>!g.open),'백로그 folds each Work into its own group, closed at first like 결재판');
+          const summary=groups()[0].querySelector('summary'),board=summary.querySelector('.decision-board'),seen=()=>getComputedStyle(board).visibility==='visible';
+          assert(!seen(),'↗ to the board waits for the pointer or focus');
+          summary.focus();assert(seen(),'focusing a Work shows ↗ to the board');
+          board.focus();assert(document.activeElement===board&&seen()&&board.textContent==='보드로 가기','↗ takes keyboard focus and keeps its name');
+          board.blur();
+          const lines=groups().map(g=>[g.querySelector('.decision-work').textContent+' '+g.querySelector('.folder-count').textContent,...[...g.querySelectorAll('.decision-item')].map(n=>n.firstChild.textContent)]),dates=[...$('backlog-list').querySelectorAll('.decision-meta')].map(n=>n.textContent);
+          assert(JSON.stringify(lines)===JSON.stringify([['다음 개선 후보 1','#${nextBacklog} 후보 백로그'],['독립 작업 2','#${newBacklog} 새 백로그','#${oldBacklog} 오래된 백로그']]),'백로그 groups by Work, newest change first, old cards included: '+JSON.stringify(lines));
+          assert(/^(오늘 \\d\\d:\\d\\d|어제)$/.test(dates[0])&&/^(오늘 \\d\\d:\\d\\d|어제)$/.test(dates[1])&&dates[2]==='${oldDate}','each row shows its last change on the right: '+dates);
+          groups()[1].querySelector('summary').click();
+          $('backlog').dataset.signature='';await refreshBacklog();
+          assert(!groups()[0].open&&groups()[1].open,'an opened Work group stays open when the list redraws');
+          groups()[0].querySelector(':scope > summary > .decision-board').click();
+          await wait(()=>taskBoardWork==='${works[2].id}');
+          assert(!groups()[0].open,'보드로 가기 opens the Work board without folding the group');
+          [...groups()[1].querySelectorAll('.decision-item')].at(-1).click();
+          const d=$('task-dialog');await wait(()=>d.open&&d.textContent.includes('오래된 백로그'));
+          d.close();
+          chooseWork('${w.id}');await refreshDocuments();
+        })()`);
         await js(`(async()=>{
           const quick=$('quick'),boxes=()=>[...$('quick-options').querySelectorAll('input')],shown=id=>getComputedStyle($(id)).display!=='none';
           if(quick.firstElementChild.textContent.replace(/\\s+/g,' ').trim()!=='바로 보기 메뉴 선택'||!quick.contains($('open-glance'))||!quick.contains($('deploys'))||quick.contains($('work-list')))throw Error('the top of the left list sits on one sheet apart from the Works: '+quick.firstElementChild.textContent);
           if(!$('quick-options').hidden)throw Error('the row chooser starts closed');
           $('quick-choose').click();
-          if($('quick-options').hidden||$('quick-choose').getAttribute('aria-expanded')!=='true'||boxes().map(b=>b.parentElement.textContent).join('|')!=='주간 보고|당일 보고|결재판|리마인더(카드)|리마인더(메모)|PR 현황|배포'||!boxes().every(b=>b.checked))throw Error('the chooser lists the seven rows, all on: '+boxes().map(b=>b.parentElement.textContent+b.checked));
+          if($('quick-options').hidden||$('quick-choose').getAttribute('aria-expanded')!=='true'||boxes().map(b=>b.parentElement.textContent).join('|')!=='주간 보고|당일 보고|결재판|백로그|리마인더(카드)|리마인더(메모)|PR 현황|배포'||!boxes().every(b=>b.checked))throw Error('the chooser lists the eight rows, all on: '+boxes().map(b=>b.parentElement.textContent+b.checked));
           const wide=boxes()[0].getBoundingClientRect();
           if(wide.width>16)throw Error('a check box in the chooser is its own small size: '+wide.width);
           boxes().find(b=>b.value==='open-glance').click();
@@ -230,6 +274,10 @@ const timer = setTimeout(() => {
           boxes().find(b=>b.value==='open-daily').click();
           boxes().find(b=>b.value==='open-glance').click();
           if(!shown('open-glance')||localStorage.getItem('jipsa.quick.off')!==''||getComputedStyle($('my-decisions')).borderTopWidth!=='1px')throw Error('turning it back on brings the row and its line back');
+          boxes().find(b=>b.value==='backlog').click();
+          if(shown('backlog'))throw Error('turning 백로그 off in 메뉴 선택 hides it');
+          boxes().find(b=>b.value==='backlog').click();
+          if(!shown('backlog'))throw Error('turning 백로그 back on shows it');
           boxes().find(b=>b.value==='reminders').click();
           $('quick-choose').click();
           if(!$('quick-options').hidden)throw Error('pressing the chooser again closes it');
@@ -423,6 +471,7 @@ const timer = setTimeout(() => {
               "document purpose under its name",
               "1200/700px",
               "the menu of a row low in the list opens clear of its ⋯, and pressing ⋯ again only closes it",
+              "백로그 sits under 결재판, folds every Work's backlog Tasks into Work groups like 결재판 with their last change, opens the card and the board, and switches off in 메뉴 선택",
             ],
           }),
         );

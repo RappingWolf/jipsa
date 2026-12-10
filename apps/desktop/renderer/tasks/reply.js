@@ -10,6 +10,7 @@ import { conversationPicker, sendToConversation } from "../macros/index.js";
 import { terminal } from "../terminal/index.js";
 import { refresh } from "../workspace.js";
 import { taskTextArea } from "./card-parts.js";
+import { refreshBacklog } from "./backlog.js";
 import { refreshMyDecisions } from "./decisions.js";
 import { refreshTaskBoard } from "./index.js";
 export function linkedText(tag, text = "") {
@@ -258,7 +259,12 @@ export function taskReplyControls(task, work, dialog, saveEdits, mode = "") {
         dialog.close();
         if (prompt) terminal.focus();
       }
-      await Promise.all([refreshTaskBoard(), refreshMyDecisions(), refresh()]);
+      await Promise.all([
+        refreshTaskBoard(),
+        refreshMyDecisions(),
+        refreshBacklog(),
+        refresh(),
+      ]);
     } catch (e) {
       error(e);
     } finally {

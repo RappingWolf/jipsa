@@ -510,6 +510,7 @@ aside {
 #quick
   :is(
     #my-decisions-list,
+    #backlog-list,
     #due-soon-list,
     #reminders-list,
     #open-prs-list,
@@ -518,6 +519,13 @@ aside {
   margin: 2px 0 6px;
   background: var(--rail);
   box-shadow: none;
+}
+#quick :is(#my-decisions-list, #backlog-list) {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
 }
 #navigation-resizer,
 #document-resizer {
@@ -6167,13 +6175,15 @@ dialog p {
   margin-left: 4px;
 }
 #my-decisions,
+#backlog,
 #due-soon,
 #reminders,
 #open-prs,
 #deploys {
   margin: 0 0 8px;
 }
-:is(#my-decisions, #due-soon, #reminders, #open-prs, #deploys) > summary {
+:is(#my-decisions, #backlog, #due-soon, #reminders, #open-prs, #deploys)
+  > summary {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -6188,6 +6198,7 @@ dialog p {
 }
 :is(
   .decisions-label,
+  .backlog-label,
   .due-label,
   .reminders-label,
   .prs-label,
@@ -6197,11 +6208,12 @@ dialog p {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-:is(#my-decisions, #due-soon, #reminders, #open-prs, #deploys)
+:is(#my-decisions, #backlog, #due-soon, #reminders, #open-prs, #deploys)
   > summary:focus-visible {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
-:is(#my-decisions, #due-soon, #reminders, #open-prs, #deploys) > summary:hover {
+:is(#my-decisions, #backlog, #due-soon, #reminders, #open-prs, #deploys)
+  > summary:hover {
   background: var(--soft);
 }
 #my-decisions > summary::before {
@@ -6214,6 +6226,7 @@ dialog p {
     center / contain no-repeat;
 }
 #my-decisions-count,
+#backlog-count,
 #due-soon-count,
 #reminders-count,
 #open-prs-count,
@@ -6223,6 +6236,7 @@ dialog p {
   font-size: 13px;
 }
 #my-decisions-list,
+#backlog-list,
 #due-soon-list,
 #reminders-list,
 #open-prs-list,
@@ -6249,8 +6263,7 @@ dialog p {
   font-size: 13px;
   line-height: 1.4;
 }
-.decision-item:hover,
-.decision-group > summary:hover {
+.decision-item:hover {
   background: var(--rail);
 }
 .decision-title,
@@ -6281,11 +6294,18 @@ dialog p {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 6px;
-  padding: 7px 6px;
-  border-radius: 7px;
+  gap: 0 4px;
+  min-height: 30px;
+  padding: 0 8px;
+  background: var(--rail);
   cursor: pointer;
   font-size: 13px;
+}
+.decision-group:not([open]) > summary {
+  background: transparent;
+}
+.decision-group > summary:hover {
+  background: var(--soft);
 }
 .decision-work {
   flex: 1;
@@ -6293,32 +6313,71 @@ dialog p {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-family: var(--heading);
+  font-size: 12.5px;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--muted);
+}
+.decision-group[open] .decision-work {
+  color: var(--ink);
+}
+.decision-group > summary > .folder-count {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
 }
 .decision-group > summary > .decision-ask {
   flex-basis: 100%;
-  padding-left: 16px;
+  padding: 0 0 6px 18px;
+  font-size: 11px;
 }
 .decision-group[open] > summary > .decision-ask {
   display: none;
 }
 .decision-board {
   visibility: hidden;
+  flex-shrink: 0;
+  width: 22px;
+  height: 20px;
   margin: 0;
-  padding: 0 4px;
+  padding: 0;
   border: 0;
+  border-radius: 6px;
   background: none;
   box-shadow: none;
-  color: var(--accent);
-  font-size: 12.5px;
+  color: var(--muted);
+  font-size: 0;
+}
+.decision-board::before {
+  content: "↗";
+  font-size: 13px;
+  line-height: 20px;
+}
+.decision-board:hover,
+.decision-board:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
 }
 .decision-group > summary:hover > .decision-board,
-.decision-group[open] > summary > .decision-board,
 .decision-group > summary:focus-within > .decision-board {
   visibility: visible;
 }
 .decision-group > .decision-item {
-  padding-left: 20px;
+  justify-content: center;
+  min-height: 30px;
+  padding: 5px 10px 5px 22px;
+  border-radius: 0;
+}
+.decision-group > .decision-item + .decision-item {
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, var(--surface));
+}
+.decision-group .decision-title {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.decision-group :is(.decision-meta, .decision-item > .decision-ask) {
+  line-height: 1.3;
 }
 #deploys > summary::before {
   content: "";
@@ -7383,6 +7442,29 @@ dialog p {
 .task-due[data-due="late"] {
   background: var(--danger-soft);
   color: var(--danger);
+}
+#backlog > summary::before {
+  content: "";
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  background: var(--muted);
+  -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M21 8v13H3V8'/><path d='M1 3h22v5H1z'/><path d='M10 12h4'/></svg>")
+    center / contain no-repeat;
+}
+.backlog-item {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.backlog-item > .decision-title {
+  flex: 1;
+  min-width: 0;
+}
+.backlog-item > .decision-meta {
+  flex-shrink: 0;
+  color: color-mix(in srgb, var(--muted) 70%, var(--surface));
+  font-variant-numeric: tabular-nums;
 }
 #due-soon > summary::before {
   content: "";

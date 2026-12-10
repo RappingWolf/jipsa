@@ -94,6 +94,18 @@ export class TaskBoard {
         due: record.due,
       }));
   }
+  backlog() {
+    return this.activeTasks()
+      .filter((t) => t.status === "backlog" && t.kind !== "story")
+      .sort((a, b) => b.updated - a.updated)
+      .map(({ work_id, number, kind, title, updated }) => ({
+        work_id,
+        number,
+        kind,
+        title,
+        updated,
+      }));
+  }
   recent(since: unknown, until?: unknown) {
     if (typeof since !== "number" || !Number.isFinite(since))
       fail("기간의 시작 시각이 필요합니다");

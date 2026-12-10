@@ -354,6 +354,7 @@ async function start() {
     },
     task_attention: () => ({ tasks: tasks.attention() }),
     task_due: () => ({ tasks: tasks.due() }),
+    task_backlog: () => ({ tasks: tasks.backlog() }),
     pr_progress: () => ({
       tasks: deploys.progress(),
       states: deploys.prStates(),

@@ -600,6 +600,7 @@ export const translations: Record<string, string> = {
   "알림 보관 기간은 1·7·14·28일 중 하나입니다":
     "Notices are kept for 1, 7, 14 or 28 days",
   "리마인더(카드)": "Card reminders",
+  백로그: "Backlog",
   "리마인더(메모)": "Note reminders",
   "바로 보기": "At a glance",
   "메뉴 선택": "Choose",

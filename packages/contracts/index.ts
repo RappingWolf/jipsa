@@ -68,6 +68,7 @@ const rules = {
   task_link: {},
   task_attention: {},
   task_due: {},
+  task_backlog: {},
   pr_progress: {},
   task_recent: {},
   task_find: {},

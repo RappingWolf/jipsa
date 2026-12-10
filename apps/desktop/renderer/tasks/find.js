@@ -91,7 +91,7 @@ function where(task, here) {
     ...(foundIn[task.found] ? [t(foundIn[task.found])] : []),
   ].join(" · ");
 }
-function changed(updated) {
+export function changed(updated) {
   const day = localDate(new Date(updated * 1000)),
     today = localDate(),
     yesterday = new Date();

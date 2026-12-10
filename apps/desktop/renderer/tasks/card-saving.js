@@ -1,6 +1,7 @@
 import { error, rpc, typed } from "../common.js";
 import { t } from "../i18n.js";
 import { refresh } from "../workspace.js";
+import { refreshBacklog } from "./backlog.js";
 import { refreshMyDecisions } from "./decisions.js";
 import { refreshTaskBoard } from "./index.js";
 import { openTaskCard } from "./card.js";
@@ -18,7 +19,12 @@ export function cardSaving(task, work, versions, dialog, paper, state) {
           .map((item) => [item.number, item.version]),
       );
   const refreshAll = () =>
-    Promise.all([refreshTaskBoard(), refreshMyDecisions(), refresh()]);
+    Promise.all([
+      refreshTaskBoard(),
+      refreshMyDecisions(),
+      refreshBacklog(),
+      refresh(),
+    ]);
   const unsaved = () =>
     [...paper.querySelectorAll("textarea, input:not([type=checkbox])")].filter(
       typed,

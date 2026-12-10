@@ -25,6 +25,7 @@ import { refreshMemos } from "./memos/index.js";
 import { refreshGlance } from "./glance.js";
 import { navigationMenu, navigationUnhover } from "./navigation.js";
 import { stepBoardRefresh } from "./step-board/index.js";
+import { refreshBacklog } from "./tasks/backlog.js";
 import { refreshMyDecisions } from "./tasks/decisions.js";
 import { refreshDueSoon } from "./tasks/due.js";
 import { refreshOpenPrs } from "./tasks/prs.js";
@@ -156,6 +157,10 @@ $("my-decisions").addEventListener("toggle", () =>
     $("my-decisions").open ? "1" : "0",
   ),
 );
+$("backlog").open = localStorage.getItem("jipsa.backlog.open") !== "0";
+$("backlog").addEventListener("toggle", () =>
+  localStorage.setItem("jipsa.backlog.open", $("backlog").open ? "1" : "0"),
+);
 $("due-soon").open = localStorage.getItem("jipsa.due.open") !== "0";
 $("due-soon").addEventListener("toggle", () =>
   localStorage.setItem("jipsa.due.open", $("due-soon").open ? "1" : "0"),
@@ -181,6 +186,7 @@ setInterval(() => {
     refreshTaskCard().catch(error);
     refreshCardFind().catch(error);
     refreshMyDecisions().catch(error);
+    refreshBacklog().catch(error);
     refreshDueSoon().catch(error);
     refreshOpenPrs().catch(error);
     refreshDeploys().catch(error);

@@ -37,6 +37,18 @@ function decisionItem(task) {
   item.title = task.blocked || task.criteria;
   return item;
 }
+export function workGroup(work, title, count, opened) {
+  const group = element("details", undefined, "decision-group");
+  rememberOpen(group, opened, work);
+  const summary = element("summary");
+  summary.append(
+    element("span", title, "decision-work"),
+    button(t("보드로 가기"), () => openWorkBoard(work), "decision-board"),
+    element("span", String(count), "folder-count"),
+  );
+  group.append(summary);
+  return group;
+}
 function drawMyDecisions() {
   const host = $("my-decisions");
   const works = new Map((listing.works || []).map((work) => [work.id, work]));
@@ -59,14 +71,13 @@ function drawMyDecisions() {
     groups.set(task.work_id, [...(groups.get(task.work_id) || []), task]);
   $("my-decisions-list").replaceChildren(
     ...[...groups].map(([work, tasks]) => {
-      const group = element("details", undefined, "decision-group");
-      rememberOpen(group, openDecisionWorks, work);
-      const summary = element("summary");
-      summary.append(
-        element("span", works.get(work).title, "decision-work"),
-        button(t("보드로 가기"), () => openWorkBoard(work), "decision-board"),
-        element("span", String(tasks.length), "folder-count"),
-      );
+      const group = workGroup(
+          work,
+          works.get(work).title,
+          tasks.length,
+          openDecisionWorks,
+        ),
+        summary = group.firstChild;
       const waiting = asks.filter((task) => task.work_id === work);
       if (waiting.length)
         summary.append(
@@ -76,7 +87,7 @@ function drawMyDecisions() {
             "decision-ask",
           ),
         );
-      group.append(summary, ...tasks.map(decisionItem));
+      group.append(...tasks.map(decisionItem));
       return group;
     }),
   );
