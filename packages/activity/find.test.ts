@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { findInTranscript, saidInTranscript } from "./find";
 import { TranscriptActivity } from "./source";
+import { workGuide } from "../application";
 
 test("finding in a conversation file gives the newest matches first from what the person and the AI said, not from the commands run, and goes further back from where it stopped", () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-find-"));
@@ -178,7 +179,7 @@ test("what the person said is read from the end of a conversation file, newest f
     writeFileSync(
       claude,
       [
-        user(1, "재시도 횟수를\n설정으로 빼 줘", human),
+        user(1, "재시도 횟수를\n설정으로 빼 줘\n\n" + workGuide(), human),
         user(2, "요약입니다", { isCompactSummary: true }),
         user(3, "<task-notification>끝</task-notification>", {
           origin: { kind: "task-notification" },
@@ -210,6 +211,10 @@ test("what the person said is read from the end of a conversation file, newest f
         },
         user(8, "예전 형식으로 적힌 말"),
         user(9, "안내", { isMeta: true }),
+        user(9, "<bash-input>ls</bash-input>"),
+        user(9, "<bash-stdout>a.txt</bash-stdout><bash-stderr></bash-stderr>"),
+        user(9, "<command-name>/clear</command-name>"),
+        user(9, "<local-command-stdout></local-command-stdout>"),
         {
           type: "assistant",
           timestamp: at(10),

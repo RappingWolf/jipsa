@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TranscriptActivity } from "..";
+import { workGuide } from "../../application";
 
 const id = "6f1c2a9e-0d4b-4c41-9a51-3f5a7d2b8c10";
 const session = { agent: "claude", provider_session_id: id, created: 0 };
@@ -621,6 +622,21 @@ test("a sub-agent hand-back or task notice is not the person's question, so the 
   assert.deepEqual(
     activity.boards(session).map((b) => [b.question, b.answer]),
     [["빈 문자열의 길이를 물어봐 주세요", "끝났어요"]],
+  );
+  rmSync(root, { recursive: true });
+});
+
+test("the Work guide Jipsa adds to a new conversation's first message is not part of the person's question", () => {
+  const { root, file, activity } = transcript();
+  writeFileSync(
+    file,
+    user(0, "로그인 화면을 고쳐 주세요\n\n" + workGuide(), {
+      origin: { kind: "human" },
+    }) + answer(5, "고쳤어요"),
+  );
+  assert.deepEqual(
+    activity.boards(session).map((b) => b.question),
+    ["로그인 화면을 고쳐 주세요"],
   );
   rmSync(root, { recursive: true });
 });

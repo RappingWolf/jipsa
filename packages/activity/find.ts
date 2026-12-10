@@ -1,7 +1,13 @@
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { Data, fail } from "../contracts";
 import { ActivityFound } from "../application/ports";
-import { personSaid, queuedPrompt, texts } from "./claude";
+import {
+  commandLine,
+  personSaid,
+  queuedPrompt,
+  texts,
+  withoutGuide,
+} from "./claude";
 
 const chunkSize = 4 << 20,
   textLimit = 6000;
@@ -16,8 +22,8 @@ function claudeTexts(entry: Data): [ActivityFound["who"], string][] {
       Array.isArray(content) && content.some((c) => c?.type === "tool_result")
         ? ""
         : texts(content);
-    return text && !/^<(bash|command|local-command)/.test(text)
-      ? [["user", text]]
+    return text && !commandLine.test(text)
+      ? [["user", withoutGuide(text)]]
       : [];
   }
   if (entry.type !== "assistant" || !Array.isArray(content)) return [];
