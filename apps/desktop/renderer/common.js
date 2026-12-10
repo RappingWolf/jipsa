@@ -2,6 +2,7 @@ import { t } from "./i18n.js";
 import { agents } from "./packages/agents/shared.js";
 /** @type {(id: string) => any} */
 export const $ = (id) => document.getElementById(id);
+window.confirm = (message) => window.jipsa.confirm(message);
 export const refreshEvery = 2500;
 export const mac = /Mac/.test(navigator.platform);
 export const documentWindow = new URLSearchParams(location.search).get(

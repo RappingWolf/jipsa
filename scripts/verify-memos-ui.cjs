@@ -1,5 +1,5 @@
 require("./hidden-windows.cjs");
-const { app } = require("electron");
+const { app, dialog } = require("electron");
 const { mkdtempSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { execFileSync } = require("node:child_process");
@@ -10,6 +10,20 @@ const timeout = setTimeout(() => app.exit(1), 170000);
 app.once("browser-window-created", (_event, win) => {
   win.webContents.once("did-finish-load", async () => {
     try {
+      const kept = dialog.showMessageBoxSync,
+        titles = [];
+      dialog.showMessageBoxSync = (_window, options) => {
+        titles.push(options.title);
+        return 0;
+      };
+      const yes = await win.webContents.executeJavaScript(
+        "confirm('이 메모를 지울까요?')",
+      );
+      dialog.showMessageBoxSync = kept;
+      if (yes !== true || titles.join() !== "Jipsa")
+        throw Error(
+          "A confirm in the app is not a Jipsa-titled dialog: " + titles,
+        );
       await win.webContents.executeJavaScript(`(async () => {
         const wait=async(p)=>{for(let i=0;i<900;i++){if(await p())return;await new Promise(r=>setTimeout(r,30));}throw Error('Timed out');};
         const click=(label)=>{const b=[...document.querySelectorAll('#memos-dialog button')].find(b=>label.includes(b.textContent));if(!b)throw Error('Missing button '+label);b.click();};
@@ -676,6 +690,7 @@ app.once("browser-window-created", (_event, win) => {
           result: "pass",
           dataDir,
           scenarios: [
+            "a confirm is a native dialog titled Jipsa",
             "save through real UI and SQLite",
             "edit and reopen",
             "literal text rendering",

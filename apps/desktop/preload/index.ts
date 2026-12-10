@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer, webUtils } from "electron";
 contextBridge.exposeInMainWorld("jipsa", {
   language: ipcRenderer.sendSync("jipsa:language-now") as string,
   build: ipcRenderer.sendSync("jipsa:build-now") as string,
+  confirm: (message: string) =>
+    ipcRenderer.sendSync("jipsa:confirm", String(message)) as boolean,
   setLanguage: (language: string) =>
     ipcRenderer.invoke("jipsa:language", language),
   chooseWorkFiles: () => ipcRenderer.invoke("jipsa:work-files"),

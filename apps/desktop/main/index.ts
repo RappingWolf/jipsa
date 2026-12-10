@@ -183,6 +183,7 @@ async function start() {
       (
         await dialog.showMessageBox(window!, {
           type: "question",
+          title: "Jipsa",
           message: tr(
             "이 대화는 Claude 백그라운드에서 아직 돌고 있어 여기서 열 수 없습니다.",
             "This conversation is still running in a Claude background session, so it cannot open here.",
@@ -726,6 +727,18 @@ async function start() {
   });
   ipcMain.on("jipsa:language-now", (event) => {
     event.returnValue = language;
+  });
+  ipcMain.on("jipsa:confirm", (event, message: string) => {
+    event.returnValue =
+      dialog.showMessageBoxSync(BrowserWindow.fromWebContents(event.sender)!, {
+        type: "question",
+        title: "Jipsa",
+        message,
+        buttons: [tr("확인", "OK"), tr("취소", "Cancel")],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      }) === 0;
   });
   ipcMain.handle("jipsa:language", (event, next: string) => {
     valid(event);
