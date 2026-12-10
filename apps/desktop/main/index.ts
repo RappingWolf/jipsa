@@ -786,32 +786,45 @@ async function start() {
       return { path: saveAttachment(sid, image.toPNG(), "png") };
     },
   );
-  ipcMain.handle("jipsa:open", async (event, uri: string, sid?: string) => {
-    if (
-      stepBoardWindow(event) &&
-      /^jipsa:\/\/(?:doc|task|memo|deploy)\//.test(String(uri))
-    ) {
-      window?.webContents.send("jipsa:link", uri);
-      window?.show();
-      window?.focus();
-      return;
-    }
+  ipcMain.handle("jipsa:link-target", (event, uri: string, sid?: string) => {
     valid(event);
     const target = terminalLinkTarget(
       uri,
       sid ? service.session(sid).cwd : undefined,
     );
-    if ("url" in target) {
-      await shell.openExternal(target.url);
-      return;
-    }
-    if (target.reveal) {
-      shell.showItemInFolder(target.path);
-      return;
-    }
-    const error = await shell.openPath(target.path);
-    if (error) fail(error);
+    return "url" in target
+      ? target
+      : { path: target.path, folder: statSync(target.path).isDirectory() };
   });
+  ipcMain.handle(
+    "jipsa:open",
+    async (event, uri: string, sid?: string, reveal?: boolean) => {
+      if (
+        stepBoardWindow(event) &&
+        /^jipsa:\/\/(?:doc|task|memo|deploy)\//.test(String(uri))
+      ) {
+        window?.webContents.send("jipsa:link", uri);
+        window?.show();
+        window?.focus();
+        return;
+      }
+      valid(event);
+      const target = terminalLinkTarget(
+        uri,
+        sid ? service.session(sid).cwd : undefined,
+      );
+      if ("url" in target) {
+        await shell.openExternal(target.url);
+        return;
+      }
+      if (reveal ?? target.reveal) {
+        shell.showItemInFolder(target.path);
+        return;
+      }
+      const error = await shell.openPath(target.path);
+      if (error) fail(error);
+    },
+  );
   ipcMain.handle(
     "jipsa:step-board-window",
     async (event, sid: string, at?: number) => {

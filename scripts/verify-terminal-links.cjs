@@ -29,7 +29,7 @@ app.whenReady().then(async () => {
       [renderer + "/common.js"]:
         "data:text/javascript," +
         encodeURIComponent(
-          "export const error = e => { throw e; }; export const exposeToScripts = () => {}; export const listing = window.stubListing = { sessions: [{ id: 'source-session', work_id: 'work-a' }] };",
+          "export const error = e => { throw e; }; export const exposeToScripts = () => {}; export const listing = window.stubListing = { sessions: [{ id: 'source-session', work_id: 'work-a' }] }; export const element = () => {}; export const mac = true;",
         ),
       [renderer + "/documents/index.js"]:
         "data:text/javascript," +
@@ -44,6 +44,12 @@ app.whenReady().then(async () => {
         encodeURIComponent(
           "export const openDeployView = () => {}; export const refreshDeploys = async () => {};",
         ),
+      [renderer + "/i18n.js"]:
+        "data:text/javascript," +
+        encodeURIComponent("export const t = (v) => v;"),
+      [renderer + "/navigation.js"]:
+        "data:text/javascript," +
+        encodeURIComponent("export const navigationAction = () => {};"),
       [renderer + "/tasks/decisions.js"]:
         "data:text/javascript," +
         encodeURIComponent(

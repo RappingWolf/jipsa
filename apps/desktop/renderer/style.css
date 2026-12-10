@@ -6648,6 +6648,10 @@ dialog p {
   max-width: 210px;
   z-index: 10;
 }
+.link-key {
+  float: right;
+  padding-left: 16px;
+}
 .navigation-menu [aria-checked="true"] {
   background: var(--soft);
   color: var(--accent);

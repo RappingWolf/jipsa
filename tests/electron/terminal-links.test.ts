@@ -163,6 +163,9 @@ test("a Windows drive-letter path is a file link, not a URL scheme", () => {
     "../memos/index.js": {},
     "../packages/deploys/shared.js": {},
     "../deploys/index.js": {},
+    "../i18n.js": {},
+    "../menu-at.js": {},
+    "../navigation.js": {},
   });
   for (const target of ["C:\\Users\\me\\plan.md", "d:/work/a.ts:12"])
     assert.deepEqual(
@@ -195,6 +198,9 @@ test("a jipsa link at the end of a quoted phrase is the link alone, without the 
     "../memos/index.js": {},
     "../packages/deploys/shared.js": {},
     "../deploys/index.js": {},
+    "../i18n.js": {},
+    "../menu-at.js": {},
+    "../navigation.js": {},
   });
   const doc = "jipsa://doc/3511c3a3-8a2a-48d7-8500-56241eb3db43";
   for (const [line, link] of [
@@ -273,6 +279,9 @@ test("a web link the CLI broke across rows is one link on every row, even when t
     "../memos/index.js": {},
     "../packages/deploys/shared.js": {},
     "../deploys/index.js": {},
+    "../i18n.js": {},
+    "../menu-at.js": {},
+    "../navigation.js": {},
   });
   const cols = 86,
     rows = [
@@ -324,6 +333,9 @@ test("a web link the CLI broke across three rows is one link on every row", () =
     "../memos/index.js": {},
     "../packages/deploys/shared.js": {},
     "../deploys/index.js": {},
+    "../i18n.js": {},
+    "../menu-at.js": {},
+    "../navigation.js": {},
   });
   const cols = 86,
     rows = [

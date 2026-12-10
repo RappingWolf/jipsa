@@ -1,4 +1,7 @@
-import { error, exposeToScripts, listing } from "../common.js";
+import { element, error, exposeToScripts, listing, mac } from "../common.js";
+import { t } from "../i18n.js";
+import { menuAt } from "../menu-at.js";
+import { navigationAction } from "../navigation.js";
 import { openDocument } from "../documents/index.js";
 import { openWorkTask } from "../tasks/decisions.js";
 import { fileLocation } from "../packages/terminal/shared.js";
@@ -276,6 +279,67 @@ export function attachTerminalLinks(term, sid) {
     provideLinks: (line, callback) =>
       callback(terminalLinksForLine(term, line, sid)),
   });
+}
+export function terminalLinkMenu(term, sid) {
+  return (event) => {
+    const screen = term.element?.querySelector(".xterm-screen");
+    if (!screen || event.ctrlKey) return;
+    const rect = screen.getBoundingClientRect(),
+      x =
+        Math.floor(((event.clientX - rect.left) * term.cols) / rect.width) + 1,
+      y =
+        Math.floor(((event.clientY - rect.top) * term.rows) / rect.height) +
+        1 +
+        term.buffer.active.viewportY;
+    const link = terminalLinksForLine(term, y, sid).find(
+      ({ range: { start, end } }) =>
+        (y > start.y || x >= start.x) && (y < end.y || x <= end.x),
+    );
+    if (!link || new RegExp("^" + cardWords + "$", "i").test(link.text)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const menu = element("div", undefined, "session-menu navigation-menu");
+    menu.setAttribute("popover", "auto");
+    menu.setAttribute("role", "menu");
+    menu.ontoggle = (e) =>
+      e.newState === "open"
+        ? menu.querySelector("button").focus({ focusVisible: false })
+        : menu.remove();
+    document.body.append(menu);
+    const action = (label, run) => navigationAction(menu, t(label), run),
+      open = (label) =>
+        action(label, () => link.activate({ metaKey: true }, link.text)),
+      copy = (label, text) =>
+        action(label, () => navigator.clipboard.writeText(text));
+    if (/^(?:https?|jipsa):\/\//.test(link.text)) {
+      open("열기");
+      copy(
+        link.text.startsWith("jipsa:") ? "링크 복사" : "주소 복사",
+        link.text,
+      );
+      return menuAt(menu, event);
+    }
+    window.jipsa
+      .linkTarget(link.text, sid)
+      .then(({ path, folder }) => {
+        const finder = mac ? "Finder" : "탐색기";
+        if (folder)
+          action(finder + "에서 열기", () =>
+            window.jipsa.open(link.text, sid, false),
+          );
+        else {
+          open("열기").append(
+            element("span", t(mac ? "⌘ 클릭" : "Ctrl 클릭"), "muted link-key"),
+          );
+          action(finder + "에서 보기", () =>
+            window.jipsa.open(link.text, sid, true),
+          );
+        }
+        copy("경로 복사", /^[/~]/.test(link.text) ? link.text : path);
+        menuAt(menu, event);
+      })
+      .catch(error);
+  };
 }
 exposeToScripts(
   { activateTerminalLink, attachTerminalLinks },

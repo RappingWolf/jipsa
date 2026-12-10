@@ -51,7 +51,9 @@ contextBridge.exposeInMainWorld("jipsa", {
   onLink: (open: (uri: string) => void) => {
     ipcRenderer.on("jipsa:link", (_event, uri: string) => open(uri));
   },
-  open: (uri: string, session?: string) =>
-    ipcRenderer.invoke("jipsa:open", uri, session),
+  open: (uri: string, session?: string, reveal?: boolean) =>
+    ipcRenderer.invoke("jipsa:open", uri, session, reveal),
+  linkTarget: (uri: string, session?: string) =>
+    ipcRenderer.invoke("jipsa:link-target", uri, session),
   refocus: () => ipcRenderer.invoke("jipsa:refocus"),
 });

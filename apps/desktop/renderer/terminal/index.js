@@ -36,7 +36,11 @@ import {
 import { terminalColors, terminalTheme } from "./appearance.js";
 import { showGlance } from "../glance.js";
 import { attachInputPresentation, attachTerminalInput } from "./input.js";
-import { activateTerminalLink, attachTerminalLinks } from "./links.js";
+import {
+  activateTerminalLink,
+  attachTerminalLinks,
+  terminalLinkMenu,
+} from "./links.js";
 import { attachTerminalScroll } from "./scroll.js";
 import { attachTerminalSearch } from "./search.js";
 import { permissionFor, permissionWide } from "./permission.js";
@@ -301,6 +305,7 @@ export async function selectSession(sid) {
         { once: true },
       ),
     );
+    host.addEventListener("contextmenu", terminalLinkMenu(term, sid), true);
     const addon = new FitAddon.FitAddon();
     term.loadAddon(addon);
     term.loadAddon(new UnicodeGraphemesAddon.UnicodeGraphemesAddon());
