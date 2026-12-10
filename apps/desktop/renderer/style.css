@@ -31,6 +31,7 @@
     -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard",
     "Malgun Gothic", sans-serif;
   --heading: var(--ui-font);
+  --mono: ui-monospace, Menlo, Consolas, monospace;
   --radius: 10px;
   --icon-note: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z'/><path d='M14 3v6h6M8 13h8M8 17h5'/></svg>");
   --icon-terminal: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='m4 17 6-5-6-5'/><path d='M12 19h8'/></svg>");
@@ -1620,6 +1621,7 @@ h2 {
 pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  font-family: var(--mono);
   font-size: 12px;
 }
 label {
@@ -3820,11 +3822,10 @@ dialog p {
 .document-diff-row {
   display: grid;
   grid-template-columns: 3em 3em 1.2em minmax(0, 1fr);
-  font:
-    12px/1.6 ui-monospace,
-    monospace;
+  font: 12px/1.6 var(--mono);
 }
 .document-diff-row code {
+  font-family: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   min-width: 0;
@@ -5343,9 +5344,7 @@ dialog p {
 }
 .step-board-box pre {
   margin: 0;
-  font:
-    12px/1.6 ui-monospace,
-    monospace;
+  font: 12px/1.6 var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -6560,7 +6559,7 @@ dialog p {
   font-size: 10px;
 }
 .deploy-commit {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--mono);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -8012,7 +8011,7 @@ dialog p {
 .pr-roll-link {
   overflow: hidden;
   color: var(--ink);
-  font-family: ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -12607,7 +12606,7 @@ button.primary.danger {
 }
 .paper-merged {
   white-space: pre-line;
-  font-family: ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 11.5px;
 }
 .task-link-copy {
@@ -12652,7 +12651,7 @@ button.primary.danger {
 .paper-child-facts {
   margin: 2px 0;
   color: var(--muted);
-  font-family: ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 11.5px;
   overflow-wrap: anywhere;
 }
