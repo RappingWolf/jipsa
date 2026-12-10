@@ -25,14 +25,16 @@ function decisionItem(task) {
   );
   const meta = element(
     "span",
-    task.blocked
-      ? "↳ " + t(task.answered ? "답 넣음" : "답하기") + " · "
-      : "★ " + t("확인 후 완료") + " · ",
+    task.answered
+      ? t("답 넣음 · AI가 이어갈 차례")
+      : t(task.blocked ? "답 기다림" : "확인하면 끝남") + " · ",
     task.blocked ? "decision-ask" : "decision-meta",
   );
-  const since = element("span", elapsed(task.updated));
-  since.dataset.since = task.updated;
-  meta.append(since);
+  if (!task.answered) {
+    const since = element("span", elapsed(task.updated));
+    since.dataset.since = task.updated;
+    meta.append(since, uiLanguage === "ko" ? "째" : "");
+  }
   item.append(element("span", taskLabel(task), "decision-title"), meta);
   item.title = task.blocked || task.criteria;
   return item;

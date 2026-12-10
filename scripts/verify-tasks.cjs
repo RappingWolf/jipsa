@@ -760,7 +760,7 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
           await refreshMyDecisions();
           const items=()=>[...document.querySelectorAll('#my-decisions-list .decision-item')];
           assert(!$('my-decisions').hidden&&$('my-decisions-count').textContent==='3','decision count '+$('my-decisions-count').textContent);
-          assert(items().some(b=>b.textContent.includes('#4 범위 질문')&&b.textContent.includes('↳ 답하기')&&b.title==='범위를 정해 주세요')&&items().some(b=>b.textContent.includes('#2 Task 보드 화면')&&b.textContent.includes('★ 확인 후 완료')&&b.title==='업무를 고르면 보드가 보인다'),'decision items');
+          assert(items().some(b=>b.textContent.includes('#4 범위 질문')&&b.textContent.includes('답 기다림 · ')&&b.title==='범위를 정해 주세요')&&items().some(b=>b.textContent.includes('#2 Task 보드 화면')&&b.textContent.includes('확인하면 끝남 · ')&&b.title==='업무를 고르면 보드가 보인다'),'decision items');
           assert(document.querySelectorAll('#my-decisions-list .decision-group').length===2&&$('my-decisions-asks').textContent==='답하기 2','decisions grouped by Work');
           const asking=[...document.querySelectorAll('#my-decisions-list .decision-group')].find(g=>g.querySelector(':scope > summary > .decision-ask'));
           asking.open=false;const folded=getComputedStyle(asking.querySelector(':scope > summary > .decision-ask')).display!=='none';asking.open=true;
@@ -831,7 +831,7 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
         );
         await js(`(async()=>{${wait}
           await refreshMyDecisions();
-          assert([...document.querySelectorAll('#my-decisions-list .decision-item')].some(b=>b.textContent.includes('↳ 답 넣음')&&b.title==='범위를 정해 주세요'),'answered blocker in my decisions');
+          assert([...document.querySelectorAll('#my-decisions-list .decision-item')].some(b=>b.textContent.includes('답 넣음 · AI가 이어갈 차례')&&b.title==='범위를 정해 주세요'),'answered blocker in my decisions');
           await openWorkTask(${JSON.stringify(other.id)},1);await wait(()=>$('task-dialog').open);
           const reply=$('task-dialog').querySelector('.task-reply');
           assert(!listing.sessions.some(session=>session.work_id===${JSON.stringify(other.id)})&&!reply.querySelector('.paper-conversation select')&&reply.querySelector('.paper-conversation')?.textContent==='이 업무에 대화가 없습니다','no conversation to pick, and the box says so');
