@@ -18,12 +18,16 @@ const seconds = (time: unknown) =>
 function claudeTexts(entry: Data): [ActivityFound["who"], string][] {
   const content = entry.message?.content;
   if (entry.isSidechain || entry.isMeta || entry.isCompactSummary) return [];
+  if (entry.type === "attachment") {
+    const said = queuedPrompt(entry);
+    return said ? [["user", said]] : [];
+  }
   if (entry.type === "user") {
     const text =
       Array.isArray(content) && content.some((c) => c?.type === "tool_result")
         ? ""
         : texts(content);
-    return text && !commandLine.test(text)
+    return text && !commandLine.test(text) && personSaid(entry, text)
       ? [["user", withoutGuide(text)]]
       : [];
   }
@@ -49,15 +53,8 @@ function codexTexts(entry: Data): [ActivityFound["who"], string][] {
   return item.type === "AgentMessage" ? [["ai", text]] : [];
 }
 
-function claudeSaid(entry: Data): string[] {
-  if (entry.type === "attachment") {
-    const said = queuedPrompt(entry);
-    return said ? [said] : [];
-  }
-  return claudeTexts(entry).flatMap(([who, text]) =>
-    who === "user" && personSaid(entry, text) ? [text] : [],
-  );
-}
+const claudeSaid = (entry: Data) =>
+  claudeTexts(entry).flatMap(([who, text]) => (who === "user" ? [text] : []));
 const codexSaid = (entry: Data) =>
   codexTexts(entry).flatMap(([who, text]) => (who === "user" ? [text] : []));
 

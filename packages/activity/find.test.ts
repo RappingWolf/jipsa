@@ -76,6 +76,24 @@ test("finding in a conversation file gives the newest matches first from what th
           timestamp: at(8),
           message: { content: "재시도 안내" },
         },
+        {
+          type: "user",
+          timestamp: at(9),
+          message: {
+            content:
+              "<task-notification>\n<summary>재시도 점검 끝남</summary>\n</task-notification>",
+          },
+        },
+        {
+          type: "attachment",
+          timestamp: at(10),
+          attachment: {
+            type: "queued_command",
+            commandMode: "prompt",
+            origin: { kind: "human" },
+            prompt: "작업 중에 보낸 말: 재시도는 3번까지",
+          },
+        },
         "잘린 줄 재시도",
       ]
         .map((line) => (typeof line === "string" ? line : JSON.stringify(line)))
@@ -90,6 +108,12 @@ test("finding in a conversation file gives the newest matches first from what th
         hit.at,
       ]),
       [
+        [
+          "user",
+          1,
+          "작업 중에 보낸 말",
+          Date.UTC(2026, 10, 1, 0, 0, 10) / 1000,
+        ],
         ["ai", 2, "고쳤습니다.\n설정이", Date.UTC(2026, 10, 1, 0, 0, 6) / 1000],
         ["ai", 1, "먼저 RetryPo", Date.UTC(2026, 10, 1, 0, 0, 2) / 1000],
         [
@@ -102,11 +126,11 @@ test("finding in a conversation file gives the newest matches first from what th
     );
     assert.equal(all.next, null);
     const first = findInTranscript(claude, "claude", "재시도", null, 1);
-    assert.deepEqual([first.hits.length, first.hits[0].who], [1, "ai"]);
+    assert.deepEqual([first.hits.length, first.hits[0].who], [1, "user"]);
     const rest = findInTranscript(claude, "claude", "재시도", first.next, 20);
     assert.deepEqual(
       rest.hits.map((hit) => hit.who),
-      ["ai", "user"],
+      ["ai", "ai", "user"],
     );
     assert.deepEqual(
       findInTranscript(claude, "claude", "RETRYPOLICY").hits.length,
