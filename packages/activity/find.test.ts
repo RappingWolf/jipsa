@@ -64,6 +64,18 @@ test("finding in a conversation file gives the newest matches first from what th
           6,
           "고쳤습니다.\n설정이 없으면 재시도 0번, 있으면 그 값만큼 재시도합니다.",
         ),
+        {
+          type: "user",
+          isCompactSummary: true,
+          timestamp: at(7),
+          message: { content: "요약: 재시도 횟수를 설정으로 뺌" },
+        },
+        {
+          type: "user",
+          isMeta: true,
+          timestamp: at(8),
+          message: { content: "재시도 안내" },
+        },
         "잘린 줄 재시도",
       ]
         .map((line) => (typeof line === "string" ? line : JSON.stringify(line)))

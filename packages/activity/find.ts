@@ -17,7 +17,7 @@ const seconds = (time: unknown) =>
 
 function claudeTexts(entry: Data): [ActivityFound["who"], string][] {
   const content = entry.message?.content;
-  if (entry.isSidechain) return [];
+  if (entry.isSidechain || entry.isMeta || entry.isCompactSummary) return [];
   if (entry.type === "user") {
     const text =
       Array.isArray(content) && content.some((c) => c?.type === "tool_result")
@@ -54,7 +54,6 @@ function claudeSaid(entry: Data): string[] {
     const said = queuedPrompt(entry);
     return said ? [said] : [];
   }
-  if (entry.isMeta || entry.isCompactSummary) return [];
   return claudeTexts(entry).flatMap(([who, text]) =>
     who === "user" && personSaid(entry, text) ? [text] : [],
   );
