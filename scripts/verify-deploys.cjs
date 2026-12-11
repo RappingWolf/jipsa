@@ -525,6 +525,11 @@ const timer = setTimeout(() => {
           both.querySelector('.deploy-shared').click();
           const sharing=[...both.querySelectorAll('.deploy-shared-items button')].map(text);
           assert(sharing.includes('카드 없음 L1 감사 기록 변경'),'a service box of a Work lists an item without a card by its key alone, with no empty Work name before it: '+sharing.join('|'));
+          {const kept=navigator.clipboard.writeText;let copied='';navigator.clipboard.writeText=async v=>{copied=v};try{
+            [...$('deploy-dialog').querySelectorAll('.deploy-view-head button')].find(b=>b.textContent==='릴리즈 노트 복사').click();
+            await wait(()=>copied);
+            assert(copied.startsWith('*12-02 배포*'),'release notes of a deploy whose services wait for each other still copy: '+copied);
+          }finally{navigator.clipboard.writeText=kept;}}
         })()`);
         cli(refund.id, "deploy", "remove", "12-02 배포", String(draft));
         await js(`(async()=>{${wait}
@@ -774,7 +779,7 @@ const timer = setTimeout(() => {
               "the column view sorts items by where their services are, and folded sections stay folded",
               "an open deploy is renamed by clicking its title in the deploy view, and the left list follows; a name another open deploy has is refused with the reason",
               "Escape in the name, the order reason or the planned date gives up that edit and keeps the deploy window open; with no edit open it closes the window",
-              "a service without a card that waits for a service of a card is drawn after it, and a stored deploy whose services wait for each other still draws",
+              "a service without a card that waits for a service of a card is drawn after it, and a stored deploy whose services wait for each other still draws and copies its release notes",
               "a real press on the deploy mark of a board card opens the deploy, not the card",
               "a planned date typed with the keyboard is saved whole on Enter",
               "while a name, a date or the form without a card is being typed, an AI change does not draw over the deploy window; a typed name or date that would overwrite the AI change is refused with the reason, and the window catches up afterwards at the same scroll",

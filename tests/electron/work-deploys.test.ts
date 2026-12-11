@@ -12,7 +12,11 @@ import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { SqliteRepository } from "../../packages/persistence";
 import { Workspace, WorkDeploys, WorkTasks } from "../../packages/application";
-import { deployItemsState } from "../../packages/deploys/shared";
+import {
+  deployItemsState,
+  deployOrderRequest,
+} from "../../packages/deploys/shared";
+import { english } from "../../packages/contracts";
 import { removeTemp } from "./temp";
 
 test("cards join the open deploy of the same name, a Story itself is refused, and a deploy closes once its items are marked or the person confirms", async () => {
@@ -823,6 +827,46 @@ test("an open deploy is renamed in place for every Work, a name another open dep
   }
 });
 
+test("a deploy name, date or order reason sent with the value it was read at is refused when that value changed in between, and saved when it did not", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-deploys-stale-"));
+  const repo = new SqliteRepository(join(dir, "work.db"));
+  try {
+    const work = (
+      await new Workspace(repo).dispatch("create_work", {
+        title: "W",
+        brief: "b",
+        references: [],
+      })
+    ).work.id;
+    const tasks = new WorkTasks(repo),
+      deploys = new WorkDeploys(repo);
+    deploys.add(work, tasks.add(work, { title: "a", criteria: "c" }).number, {
+      name: "12-10 배포",
+      services: [{ service: "api", step: null, merge_commit: "a1b2c3d" }],
+    });
+    const id = deploys.named("12-10 배포"),
+      conflict = (run: () => unknown) =>
+        assert.throws(run, (e: { code?: string }) => e.code === "CONFLICT");
+    deploys.rename(id, "AI 이름");
+    deploys.date(id, "2026-12-11");
+    deploys.why(id, work, "AI 사유");
+    conflict(() => deploys.rename(id, "사람 이름", "12-10 배포"));
+    conflict(() => deploys.date(id, "2026-12-12", null));
+    conflict(() => deploys.why(id, work, "사람 사유", ""));
+    deploys.rename(id, "사람 이름", "AI 이름");
+    deploys.date(id, "2026-12-12", "2026-12-11");
+    deploys.why(id, work, "사람 사유", "AI 사유");
+    assert.deepEqual(
+      [deploys.all()[0].name, deploys.all()[0].planned_on],
+      ["사람 이름", "2026-12-12"],
+    );
+    assert.deepEqual(deploys.all()[0].orders, { [work]: "사람 사유" });
+  } finally {
+    repo.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a deploy order that comes back to where it started is refused before anything is written: inside one card, across cards and Works, against a service without a card, and against old step numbers; a service that waits for one another Work carries is not reported as missing; taking out the item whose services others wait for keeps their written order and tells the AI", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-deploys-loop-"));
   const db = join(dir, "work.db");
@@ -1038,9 +1082,22 @@ test("step numbers order services only inside their own card, a refused loop nam
       "chat은 bot이 바꾼 알림 형식을 받음",
     );
     assert.equal(ordered.error, undefined);
-    assert.match(
-      ordered.next,
-      /Deploy order of this Work: .*bot → chat.*ride → gate.*gate → bot.*Current reason: "chat은 bot이 바꾼 알림 형식을 받음"\. If the reason misses an arrow, .* with jipsa deploy why "12-10 배포"/,
+    assert.ok(
+      ordered.next.includes(
+        deployOrderRequest(
+          "12-10 배포",
+          [
+            { from: "bot", to: "chat" },
+            { from: "ride", to: "gate" },
+            { from: "gate", to: "bot" },
+          ],
+          "chat은 bot이 바꾼 알림 형식을 받음",
+          false,
+          english,
+        ),
+      ),
+      "the AI is asked about the order in the words the deploy window sends: " +
+        ordered.next,
     );
     const loop = add(
       hook,
@@ -1058,16 +1115,16 @@ test("step numbers order services only inside their own card, a refused loop nam
     stepped(ride, "ride", "gate");
     assert.match(
       add(bot, "--service", "bot@1111111").next,
-      /Deploy order of this Work: .*ride → gate.*There is no reason yet, so .* with jipsa deploy why/,
+      /ride → gate.*jipsa deploy why/,
     );
     assert.match(
       add(bot, "--service", "bot@1111111", "--service", "chat@2222222").next,
-      /Deploy order of this Work: ride → gate, gate → bot\. There is no reason yet/,
+      /ride → gate, gate → bot\./,
     );
     add(ride, "--service", "ride@3333333", "--service", "gate@4444444");
     assert.doesNotMatch(
       add(hook, "--service", "bot@5555555").next ?? "",
-      /Deploy order of this Work:/,
+      /jipsa deploy why/,
     );
   } finally {
     repo.close();
@@ -1313,6 +1370,45 @@ test("a card of a Story can go out by itself: it joins a deploy as its own item,
           ].join(" "),
         ),
       ["1 open (3 open) (2 waiting)"],
+    );
+  } finally {
+    repo.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a merged PR waits for the deploy of its repository only when its address reads as owner/repository/pull/N, the same way the card shows it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-pr-repo-"));
+  const repo = new SqliteRepository(join(dir, "work.db"));
+  try {
+    const work = (
+      await new Workspace(repo).dispatch("create_work", {
+        title: "One",
+        brief: "b",
+        references: [],
+      })
+    ).work.id;
+    const tasks = new WorkTasks(repo),
+      deploys = new WorkDeploys(repo),
+      prs = [
+        "https://example.com/team/acme/api/pull/1",
+        "https://example.com/acme/api/pull/2",
+      ];
+    for (const [i, url] of prs.entries()) {
+      tasks.add(work, { title: "card " + i, criteria: "c" });
+      tasks.note(work, i + 1, { prs: [url], pr_states: [[url, "merged"]] });
+    }
+    tasks.add(work, { title: "api", criteria: "c" });
+    deploys.add(work, 3, {
+      name: "12-10 배포",
+      services: [{ service: "api", step: 1, merge_commit: "abc1234" }],
+    });
+    assert.deepEqual(
+      deploys
+        .progress()
+        .filter((row) => row.state === "merged")
+        .map((row) => row.number),
+      [2],
     );
   } finally {
     repo.close();

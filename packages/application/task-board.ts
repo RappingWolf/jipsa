@@ -3,11 +3,13 @@ import {
   WorkTask,
   boardOrder,
   needsPerson,
+  storiesOf,
   taskChangesCode,
   taskClosed,
   taskRecord,
   taskReviewsPr,
 } from "../tasks";
+import { openMemo } from "../memos";
 import { DocumentRepository, Repository } from "./ports";
 
 function task(row: Data): WorkTask {
@@ -112,15 +114,11 @@ export class TaskBoard {
     if (until !== undefined && typeof until !== "number")
       fail("기간의 끝 시각이 올바르지 않습니다");
     const all = this.activeTasks().filter((t) => t.status !== "cancelled"),
-      stories = new Map(
-        all
-          .filter((t) => t.kind === "story")
-          .map((t) => [t.work_id + ":" + t.number, t.title]),
-      ),
+      storyOf = storiesOf(all),
       noted = new Set(
         this.repo
           .rows("memos")
-          .filter((m) => m.task !== null && m.status === "open" && !m.archived)
+          .filter((m) => m.task !== null && openMemo(m))
           .map((m) => m.work_id + ":" + m.task),
       );
     return all
@@ -151,9 +149,7 @@ export class TaskBoard {
           code: taskChangesCode(record),
           review: taskReviewsPr(record),
           memo: noted.has(work_id + ":" + number),
-          story: story ?? null,
-          story_title:
-            story == null ? null : (stories.get(work_id + ":" + story) ?? null),
+          ...storyOf({ work_id, story }),
           ...(kind === "story"
             ? {
                 cards: all

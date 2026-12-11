@@ -1,4 +1,13 @@
-import { $, button, element, error, mac, rpc, selected } from "../common.js";
+import {
+  $,
+  button,
+  dragStarted,
+  element,
+  error,
+  mac,
+  rpc,
+  selected,
+} from "../common.js";
 import { t, uiLanguage } from "../i18n.js";
 import { openMacros } from "../macros/index.js";
 
@@ -398,7 +407,7 @@ export function attachDrawing(work, doc) {
     const move = (next) => {
       const dx = next.clientX - down.clientX,
         dy = next.clientY - down.clientY;
-      if (!dragged && Math.hypot(dx, dy) <= 3) return;
+      if (!dragged && !dragStarted(dx, dy)) return;
       dragged = true;
       note.classList.add("dragging");
       note.style.left = x + dx + "px";

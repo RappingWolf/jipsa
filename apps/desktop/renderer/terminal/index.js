@@ -465,7 +465,7 @@ export async function launch() {
   });
   await insertMacroText(macroDestination(workId), prompt);
 }
-function tellSize(state) {
+export function tellSize(state, failed) {
   if (!state.ready) return;
   const g = generation,
     { cols, rows } = state.term;
@@ -479,23 +479,27 @@ function tellSize(state) {
       }),
     )
     .catch((e) => {
-      if (selected === state.sid) terminalError(e, g);
+      if (failed) failed(e);
+      else if (selected === state.sid) terminalError(e, g);
     });
 }
-function fitTerminal(state) {
-  const dims = state.addon.proposeDimensions();
-  if (
-    dims &&
+export function fittedSize(addon) {
+  const dims = addon?.proposeDimensions();
+  return dims &&
     dims.cols >= terminalSizeLimits.min.cols &&
     dims.rows >= terminalSizeLimits.min.rows
-  ) {
-    const restoreScroll = state.scroll.capture();
-    state.term.resize(
-      Math.min(terminalSizeLimits.max.cols, dims.cols),
-      Math.min(terminalSizeLimits.max.rows, dims.rows),
-    );
-    restoreScroll();
-  }
+    ? {
+        cols: Math.min(terminalSizeLimits.max.cols, dims.cols),
+        rows: Math.min(terminalSizeLimits.max.rows, dims.rows),
+      }
+    : null;
+}
+function fitTerminal(state) {
+  const size = fittedSize(state.addon);
+  if (!size) return;
+  const restoreScroll = state.scroll.capture();
+  state.term.resize(size.cols, size.rows);
+  restoreScroll();
 }
 function repaintTerminals() {
   const terms = [
@@ -619,14 +623,8 @@ function attachImages(files) {
     return;
   }
   const images = Array.from(files);
-  if (
-    images.some(
-      (f) =>
-        !["image/png", "image/jpeg", "image/webp"].includes(f.type) ||
-        f.size > imageMaxBytes,
-    )
-  ) {
-    error(t("PNG, JPEG, WebP 이미지를 각각 20MB 이내로 첨부하세요."));
+  if (images.some((f) => f.size > imageMaxBytes)) {
+    error(t(`이미지는 ${imageMaxBytes / 1024 / 1024}MB 이내로 첨부하세요`));
     return;
   }
   state.inputQueue = state.inputQueue

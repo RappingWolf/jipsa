@@ -8,6 +8,7 @@ import {
   texts,
   withoutGuide,
 } from "./claude";
+import { codexInjectedTurn } from "./codex";
 
 const chunkSize = 4 << 20,
   textLimit = 6000;
@@ -44,9 +45,7 @@ function codexTexts(entry: Data): [ActivityFound["who"], string][] {
       .flatMap((c: Data) => (typeof c.text === "string" ? [c.text] : []))
       .join("\n");
   if (item.type === "UserMessage")
-    return /^<(environment_context|user_instructions|turn_aborted)>/.test(text)
-      ? []
-      : [["user", text]];
+    return codexInjectedTurn.test(text) ? [] : [["user", text]];
   return item.type === "AgentMessage" ? [["ai", text]] : [];
 }
 

@@ -1,8 +1,10 @@
 import {
   dailyWidths,
   imageMaxBytes,
+  looseDocumentsMax,
   noteColors,
   reportBoardMaxColumns,
+  reportCalendarWeekLines,
   reportListMaxColumns,
 } from "./shared";
 type Option = {
@@ -18,6 +20,7 @@ type Command = {
   about?: string;
   args: string[];
   options: Record<string, Option>;
+  oneOf?: string[];
 };
 const text = { value: "TEXT" };
 const number = { value: "N" };
@@ -99,6 +102,7 @@ export const commands = {
       "--big": { ...text, help: "Number or one word shown large (e.g. 3)" },
       ...dailyLook,
     },
+    oneOf: ["--text", "--big"],
   },
   dailyList: {
     words: ["daily", "list"],
@@ -173,8 +177,7 @@ export const commands = {
   dailyCalendar: {
     words: ["daily", "calendar"],
     workless: true,
-    about:
-      "Calendar post-it: draws a month of events with set dates (due dates, deploys, vacations, multi-day events) on a calendar. Today is a black circle, past days are dimmed, and multi-day events become bands across the dates. Written wide, the text shows in the date cells; narrower, it shows as colored dots and lines with a list below. Up to three lines show per week, and the person clicks +N to expand the rest. Write today's things with a set time in daily times. Writing the same ID again replaces it entirely.",
+    about: `Calendar post-it: draws a month of events with set dates (due dates, deploys, vacations, multi-day events) on a calendar. Today is a black circle, past days are dimmed, and multi-day events become bands across the dates. Written wide, the text shows in the date cells; narrower, it shows as colored dots and lines with a list below. Up to ${reportCalendarWeekLines} lines show per week, and the person clicks +N to expand the rest. Write today's things with a set time in daily times. Writing the same ID again replaces it entirely.`,
     args: ["ID"],
     options: {
       "--day": {
@@ -209,6 +212,7 @@ export const commands = {
       },
       "--remove": { ...number, repeat: true, help: "Remove row N" },
     },
+    oneOf: ["--add", "--set", "--remove"],
   },
   dailyMove: {
     words: ["daily", "move"],
@@ -222,6 +226,7 @@ export const commands = {
       "--width": dailyLook["--width"],
       "--color": dailyLook["--color"],
     },
+    oneOf: ["--after", "--first", "--width", "--color"],
   },
   dailyPicture: {
     words: ["daily", "picture"],
@@ -399,8 +404,7 @@ export const commands = {
   },
   folder: {
     words: ["folder"],
-    about:
-      'Moves a document to a folder on the screen ("" takes it out of its folder). Put registered documents in a fitting folder, and when more than 5 documents have no folder, make folders by topic.',
+    about: `Moves a document to a folder on the screen ("" takes it out of its folder). Put registered documents in a fitting folder, and when more than ${looseDocumentsMax} documents have no folder, make folders by topic.`,
     args: ["DOCUMENT_ID", "NAME"],
     options: {},
   },
@@ -1292,13 +1296,20 @@ export function parseCommand(argv: string[]):
       options.set(tokens[i], [...(options.get(tokens[i]) ?? []), ...values]);
       i += 1 + width;
     }
+    const given = (name: string) => !!options.get(name)?.[0]?.trim();
     for (const [name, option] of Object.entries(command.options))
-      if (option.required && !options.has(name))
+      if (option.required && !given(name))
         return {
           error:
             `Missing required option: ${name} ${option.value}\n` +
             help(command),
         };
+    if (command.oneOf && !command.oneOf.some(given))
+      return {
+        error:
+          `A required option is missing: at least one of ${command.oneOf.join(", ")}\n` +
+          help(command),
+      };
     return { id: id as CommandId, args, options };
   }
   if (refused.length) return { error: refused.join("\n\n") };

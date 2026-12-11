@@ -1,4 +1,4 @@
-import { element, error } from "../common.js";
+import { dragStarted, element, error } from "../common.js";
 import { taskColumnStatus } from "./views.js";
 
 export function installTaskDrag(host, { read, save, draw, start }) {
@@ -163,8 +163,7 @@ export function installTaskDrag(host, { read, save, draw, start }) {
     if (!drag || event.pointerId !== drag.pointerId) return;
     drag.event = event;
     if (!drag.paper) {
-      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5)
-        return;
+      if (!dragStarted(event.clientX - drag.x, event.clientY - drag.y)) return;
       start();
       if (event.isTrusted) drag.capture.setPointerCapture(drag.pointerId);
       const rect = drag.source.getBoundingClientRect(),

@@ -1,5 +1,5 @@
 import { fail } from "../contracts";
-import { documentLink } from "../documents";
+import { documentLink, documentSendable } from "../documents";
 import { WorkDocuments } from "./documents";
 import { DocumentRepository, Repository } from "./ports";
 import { WorkTasks } from "./work-tasks";
@@ -19,7 +19,7 @@ export function sendDocument(
   const docs = new WorkDocuments(repo),
     doc = docs.read(work, document);
   if (doc.document_id !== document) fail("정확한 문서 ID를 지정하세요");
-  if (doc.kind === "goal")
+  if (!documentSendable(doc))
     fail(
       "목표 문서는 다른 업무로 보낼 수 없습니다. 받는 업무의 목표는 그 업무에서 save goal로 정하세요. 내용을 넘기려면 다른 종류로 저장해 보내거나 continue --summary에 담으세요",
     );

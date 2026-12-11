@@ -69,6 +69,7 @@ import {
   fail,
   imageMaxBytes,
   imageType,
+  placeMove,
   requests,
   required,
   validateRequest,
@@ -226,7 +227,7 @@ async function start() {
       documents.read(work, id, Number(version)).content +
         "<style>::highlight(document-find){background-color:#fde68a;color:#1f2328}::highlight(document-find-now){background-color:#f59e0b;color:#1f2328}img:not(a img){cursor:zoom-in}</style>" +
         '<script>document.addEventListener("selectionchange",()=>parent.postMessage({jipsaSelection:String(getSelection()).trim()},"*"));addEventListener("scroll",()=>parent.postMessage({jipsaScroll:[scrollX,scrollY]},"*"));addEventListener("message",e=>Array.isArray(e.data?.jipsaScrollTo)&&scrollTo(...e.data.jipsaScrollTo));addEventListener("click",e=>{const i=e.target.closest?.("img");if(i&&!i.closest("a"))parent.postMessage({jipsaImage:{src:i.currentSrc,alt:i.alt}},"*")});' +
-        `{const find=(${documentFinder})(()=>document.body,"script, style");addEventListener("message",e=>{if(e.source!==parent)return;if(Array.isArray(e.data?.jipsaFind))parent.postMessage({jipsaFound:find(...e.data.jipsaFind)},"*");if(e.data?.jipsaFindClear)find("",0)});addEventListener("keydown",e=>{if(${mac ? "e.metaKey" : "e.ctrlKey&&!e.altKey"}&&e.code==="KeyF"){e.preventDefault();parent.postMessage({jipsaFindOpen:true},"*")}})}addEventListener("keydown",e=>{const move=${mac ? 'e.metaKey&&e.key==="["?-1:e.metaKey&&e.key==="]"?1:0' : 'e.altKey&&e.key==="ArrowLeft"?-1:e.altKey&&e.key==="ArrowRight"?1:0'};if(move){e.preventDefault();parent.postMessage({jipsaMove:move},"*")}});addEventListener("mouseup",e=>{if(e.button===3||e.button===4)parent.postMessage({jipsaMove:e.button===3?-1:1},"*")});addEventListener("click",e=>{const a=e.target.closest?.("a[href]");if(!a||a.getAttribute("href").startsWith("#"))return;e.preventDefault();parent.postMessage({jipsaLink:a.href},"*")});</script>`,
+        `{const find=(${documentFinder})(()=>document.body,"script, style");addEventListener("message",e=>{if(e.source!==parent)return;if(Array.isArray(e.data?.jipsaFind))parent.postMessage({jipsaFound:find(...e.data.jipsaFind)},"*");if(e.data?.jipsaFindClear)find("",0)});addEventListener("keydown",e=>{if(${mac ? "e.metaKey" : "e.ctrlKey&&!e.altKey"}&&e.code==="KeyF"){e.preventDefault();parent.postMessage({jipsaFindOpen:true},"*")}})}addEventListener("keydown",e=>{const move=(${placeMove})(e,${mac});if(move){e.preventDefault();parent.postMessage({jipsaMove:move},"*")}});addEventListener("mouseup",e=>{if(e.button===3||e.button===4)parent.postMessage({jipsaMove:e.button===3?-1:1},"*")});addEventListener("click",e=>{const a=e.target.closest?.("a[href]");if(!a||a.getAttribute("href").startsWith("#"))return;e.preventDefault();parent.postMessage({jipsaLink:a.href},"*")});</script>`,
       {
         headers: {
           "content-type": "text/html; charset=utf-8",
@@ -397,7 +398,8 @@ async function start() {
       }),
     deploy_tag: (data) =>
       deploys.tag(required(data, "work_id"), data.show === true),
-    deploy_date: (data) => deploys.date(required(data, "deploy"), data.date),
+    deploy_date: (data) =>
+      deploys.date(required(data, "deploy"), data.date, data.before),
     deploy_leave: (data) =>
       deploys.leave(
         required(data, "deploy"),
@@ -407,12 +409,13 @@ async function start() {
     deploy_delete: (data) =>
       deploys.remove(required(data, "deploy"), data.confirmed === true),
     deploy_rename: (data) =>
-      deploys.rename(required(data, "deploy"), data.name),
+      deploys.rename(required(data, "deploy"), data.name, data.before),
     deploy_why: (data) =>
       deploys.why(
         required(data, "deploy"),
         required(data, "work_id"),
         data.why,
+        data.before,
       ),
     step_board_ask: async (data) => {
       const { session, prompt } = stepBoardAsk(repo, data, (s) =>

@@ -1,4 +1,12 @@
-import { $, button, element, error, mac, selected } from "../common.js";
+import {
+  $,
+  button,
+  dragStarted,
+  element,
+  error,
+  mac,
+  selected,
+} from "../common.js";
 import { fillMarkdown } from "../documents/markdown.js";
 import { t } from "../i18n.js";
 import { menuAt } from "../menu-at.js";
@@ -78,7 +86,7 @@ function drag(paper, down, place) {
   const move = (next) => {
     if (
       !moved &&
-      Math.hypot(next.clientX - down.clientX, next.clientY - down.clientY) <= 3
+      !dragStarted(next.clientX - down.clientX, next.clientY - down.clientY)
     )
       return;
     if (!moved) {
@@ -129,7 +137,7 @@ function resize(paper, down, side, place) {
   const move = (next) => {
     const dx = next.clientX - down.clientX,
       dy = next.clientY - down.clientY;
-    if (!moved && Math.hypot(dx, dy) <= 3) return;
+    if (!moved && !dragStarted(dx, dy)) return;
     if (!moved) {
       moved = true;
       busy = true;

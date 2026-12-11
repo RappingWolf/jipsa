@@ -30,7 +30,7 @@ export interface OrderedItem {
   work_id: string;
   services: { service: string; step: number | null; after?: string[] }[];
 }
-export function servicesOf(items: OrderedItem[]) {
+export function servicesOf(items: Pick<OrderedItem, "services">[]) {
   return [
     ...new Set(
       items.flatMap((item) => item.services.map((service) => service.service)),
@@ -44,13 +44,24 @@ function levelsOf(item: OrderedItem) {
       steps.set(step, [...new Set([...(steps.get(step) || []), service])]);
   return [...steps].sort((a, b) => a[0] - b[0]).map(([, names]) => names);
 }
+export function afterOutside(
+  items: Pick<OrderedItem, "services">[],
+  deploy = items,
+) {
+  const known = servicesOf(deploy);
+  return [
+    ...new Set(
+      items.flatMap((item) => item.services.flatMap((s) => s.after ?? [])),
+    ),
+  ].filter((name) => !known.includes(name));
+}
 export function edgesOf(items: OrderedItem[], deploy = items) {
   const edges: { from: string; to: string }[] = [],
-    known = new Set(servicesOf(deploy)),
+    outside = afterOutside(items, deploy),
     add = (from: string, to: string) => {
       if (
         from !== to &&
-        known.has(from) &&
+        !outside.includes(from) &&
         !edges.some((e) => e.from === from && e.to === to)
       )
         edges.push({ from, to });
@@ -64,6 +75,37 @@ export function edgesOf(items: OrderedItem[], deploy = items) {
     });
   }
   return edges;
+}
+export function deployOrderRequest(
+  name: string,
+  edges: { from: string; to: string }[],
+  why: string,
+  fromPerson: boolean,
+  translate = (text: string) => text,
+) {
+  const rule =
+    '화살표마다 한 줄씩 "앞 → 뒤: 어기면 깨지는 것"을 jipsa deploy why "{name}" "사유"로 적어 주세요.';
+  return (
+    fromPerson
+      ? [
+          why
+            ? '"{name}" 배포에서 이 업무의 배포 순서 선정 사유를 다시 봐 주세요. 지금 순서: {order}. 지금 사유: {why}. 카드와 코드에서 순서와 사유가 맞는지 확인해 주세요.'
+            : '"{name}" 배포에서 이 업무의 배포 순서 선정 사유가 비어 있습니다. 지금 순서: {order}. 카드와 코드에서 왜 이 순서인지 확인해 주세요.',
+          rule,
+          "순서 자체가 틀렸으면 고치기 전에 알려 주세요.",
+        ]
+      : [
+          why
+            ? "이 업무의 배포 순서: {order}. 지금 사유: {why}. 사유에 빠진 화살표가 있을 때만:"
+            : "이 업무의 배포 순서: {order}. 사유가 아직 없습니다.",
+          rule,
+        ]
+  )
+    .map(translate)
+    .join(" ")
+    .replaceAll("{name}", name)
+    .replace("{order}", edges.map((e) => e.from + " → " + e.to).join(", "))
+    .replace("{why}", why.replaceAll("\n", " / "));
 }
 export function looseDeployKey(number: number) {
   return "L" + number;

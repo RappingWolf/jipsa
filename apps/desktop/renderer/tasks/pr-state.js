@@ -5,14 +5,9 @@ import {
   prStateNames,
   prStateOrder,
 } from "../packages/deploys/shared.js";
-import { prLinkStateNames } from "../packages/tasks/shared.js";
+import { prLinkStateNames, pullOf } from "../packages/tasks/shared.js";
 
-export { prStateName, prStateNames };
-
-export function pullOf(url) {
-  const pull = /^https?:\/\/([^/]+)\/[^/]+\/([^/]+)\/pull\/(\d+)/.exec(url);
-  return pull && { host: pull[1], repo: pull[2], number: pull[3] };
-}
+export { prStateName, prStateNames, pullOf };
 const states = new Map(),
   watchers = [];
 let drawn = "";

@@ -1,3 +1,5 @@
+import { withTyping } from "../../tasks/typing.mjs";
+
 /**
  * @param {{
  *   view: {open: HTMLButtonElement, cancel: HTMLButtonElement,
@@ -48,11 +50,12 @@ export function mountConversationRename({
       if (!now || now.version === target.session_version) return error(e);
       target.session_version = now.version;
       if ((now.title || "") === shown) return submit(event);
-      const typed = view.title.value;
-      view.title.value =
-        now.title +
-        " " +
-        (typed.startsWith(shown) ? typed.slice(shown.length).trim() : typed);
+      view.title.value = withTyping(
+        now.title || "",
+        shown,
+        view.title.value,
+        " ",
+      );
       shown = now.title || "";
       error(
         Error(

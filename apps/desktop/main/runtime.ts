@@ -6,6 +6,7 @@ import { Repository, Runtime } from "../../../packages/application/ports";
 import {
   Workspace,
   changeConversationId,
+  conversationUsing,
   workContext,
   workGuide,
 } from "../../../packages/application";
@@ -124,10 +125,7 @@ export class AgentRuntime implements Runtime {
       if (
         next &&
         next !== entry.pointer &&
-        !this.repo.rows("sessions", {
-          agent: "claude",
-          provider_session_id: next,
-        })[0]
+        !conversationUsing(this.repo, "claude", next)
       )
         this.follow(entry, { id: next, source: "fork", foreground: false });
     }
@@ -225,10 +223,7 @@ export class AgentRuntime implements Runtime {
       waits = backgroundTimes.checks.length,
     ) => {
       if (this.closing) return;
-      const existing = this.repo.rows("sessions", {
-        agent: session.agent,
-        provider_session_id: identity.id,
-      })[0];
+      const existing = conversationUsing(this.repo, session.agent, identity.id);
       const copy =
           identity.source === "fork" && !identity.foreground && !existing,
         moved =
@@ -311,13 +306,7 @@ export class AgentRuntime implements Runtime {
         session.provider_session_id = randomUUID();
       if (session.agent === "claude" && resume) {
         const before = this.activity?.unstarted(session);
-        if (
-          before &&
-          !this.repo.rows("sessions", {
-            agent: "claude",
-            provider_session_id: before,
-          })[0]
-        ) {
+        if (before && !conversationUsing(this.repo, "claude", before)) {
           changeConversationId(this.repo, this.activity, session, before);
           session = { ...session, provider_session_id: before };
         }

@@ -1,4 +1,4 @@
-import { button, element, error } from "../common.js";
+import { button, dragStarted, element, error } from "../common.js";
 import { fillMarkdown } from "../documents/markdown.js";
 import { t } from "../i18n.js";
 import {
@@ -15,7 +15,8 @@ import {
 } from "../memos/index.js";
 import { memoTools } from "../memos/save.js";
 import { noteColors } from "../packages/contracts/shared.js";
-import { taskTextArea, withTyping } from "./card-parts.js";
+import { taskTextArea } from "./card-parts.js";
+import { withTyping } from "./typing.mjs";
 export function cardMemos(card, layout) {
   const { task, work, navigate } = card;
   const stack = element("div", undefined, "memo-on-card");
@@ -43,8 +44,7 @@ export function cardMemos(card, layout) {
     const move = (next) => {
       if (
         !moved &&
-        Math.hypot(next.clientX - down.clientX, next.clientY - down.clientY) <=
-          3
+        !dragStarted(next.clientX - down.clientX, next.clientY - down.clientY)
       )
         return;
       if (!moved) {

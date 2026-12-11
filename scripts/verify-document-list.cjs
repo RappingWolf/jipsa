@@ -232,6 +232,7 @@ const timer = setTimeout(() => {
           await wait(()=>results()==='검색 결과 2','search again');
           document.querySelectorAll('#document-picks .document-pick.found')[1].click();
           await wait(()=>selectedDocument?.document_id===${id(goal)}&&$('document-content').textContent.includes('90%'),'open a result');
+          assert($('document-send').hidden,'a goal document offers no sending to another Work');
           $('document-back').click();
           await wait(()=>getComputedStyle($('document-empty')).display!=='none'&&results()==='검색 결과 2','back to the same results');
           assert($('document-search').value==='정확도'&&!selectedDocument&&$('document-split').dataset.view==='both','search kept after going back');

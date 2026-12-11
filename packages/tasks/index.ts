@@ -1,4 +1,5 @@
 import {
+  Data,
   calendarDate,
   commandExample,
   commandOption,
@@ -346,6 +347,23 @@ export function checkSubtasks(
     );
 }
 
+export function storiesOf(rows: Data[]) {
+  const stories = new Map(
+    rows
+      .filter((row) => row.kind === "story")
+      .map((row) => [row.work_id + ":" + row.number, row]),
+  );
+  return (card: Data) => {
+    const story =
+      card.story == null
+        ? undefined
+        : stories.get(card.work_id + ":" + card.story);
+    return {
+      story: story ? story.number : null,
+      story_title: story ? story.title : null,
+    };
+  };
+}
 export function boardOrder(a: WorkTask, b: WorkTask) {
   return (
     taskStatuses.indexOf(a.status) - taskStatuses.indexOf(b.status) ||

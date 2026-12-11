@@ -1,3 +1,4 @@
+import { firstCalendarDate } from "./shared";
 export type Data = Record<string, any>;
 export class AppError extends Error {
   constructor(
@@ -135,7 +136,7 @@ export function fail(message: string, code = "INVALID_INPUT"): never {
   throw new AppError(code, message);
 }
 export function expectVersion(
-  actual: number,
+  actual: unknown,
   expected: unknown,
   label = "대화",
 ): void {
@@ -164,7 +165,7 @@ export function calendarDate(value: unknown): value is string {
   return (
     typeof value === "string" &&
     /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    value >= "2000-01-01" &&
+    value >= firstCalendarDate &&
     !isNaN(Date.parse(value)) &&
     new Date(value).toISOString().startsWith(value)
   );

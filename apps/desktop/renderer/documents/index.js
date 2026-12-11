@@ -14,7 +14,11 @@ import {
 import { showGlance } from "../glance.js";
 import { t } from "../i18n.js";
 import { navigationMenu } from "../navigation.js";
-import { documentLink, isHtmlDocument } from "../packages/documents/shared.js";
+import {
+  documentLink,
+  documentSendable,
+  isHtmlDocument,
+} from "../packages/documents/shared.js";
 import { knownTags, tagEditor } from "../tags.js";
 import { drawTaskGoal } from "../tasks/goal.js";
 import { fit, saveLayout } from "../terminal/index.js";
@@ -366,6 +370,7 @@ async function readDocumentNow(
     drawDocumentTags(work, d.document_id);
     drawDocumentRefs(work, d.document_id);
     $("document-open").hidden = !isHtmlDocument(d.name);
+    $("document-send").hidden = !documentSendable(d);
     drawDocumentFavorite();
     $("document-bases").textContent =
       t("기준") +

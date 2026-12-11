@@ -39,6 +39,7 @@ import {
   startedBefore,
 } from "./packages/agents/shared.js";
 import {
+  conversationTitleMaxLength,
   sessionMarkNames,
   sessionMarks,
 } from "./packages/conversations/shared.js";
@@ -586,15 +587,22 @@ export function setSessionDefaults(cwd, models, home) {
   $("cwd").value = cwd;
   updateModels();
 }
-export function applySessionDefaults(workId) {
+export function recentConversation(workId) {
   const latest = listing.sessions
     .filter((s) => agents[s.agent].cli)
     .sort((a, b) => b.updated_at - a.updated_at);
-  const recent =
+  return (
     latest.find((s) =>
       workId ? s.work_id === workId : s.id === current?.session?.id,
-    ) || latest[0];
-  $("cwd").value = recent?.cwd || defaultCwd || "";
+    ) || latest[0]
+  );
+}
+export function startFolder(workId) {
+  return recentConversation(workId)?.cwd || defaultCwd || "";
+}
+export function applySessionDefaults(workId) {
+  const recent = recentConversation(workId);
+  $("cwd").value = startFolder(workId);
   $("agent").value = recent?.agent || defaultAgent;
   updateModels(recent?.model, recent?.effort);
 }
@@ -618,6 +626,8 @@ function updateEfforts(effort = "") {
     $("effort").value = effort;
 }
 $("new-session-title").placeholder = t("비워 두면 자동으로 붙습니다");
+$("new-session-title").maxLength = $("session-title").maxLength =
+  conversationTitleMaxLength;
 $("agent").onchange = () => updateModels();
 const newPermission = () =>
   fillPermissions(

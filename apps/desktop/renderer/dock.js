@@ -15,12 +15,14 @@ import { t } from "./i18n.js";
 import { menuAt } from "./menu-at.js";
 import { navigationAction, navigationMenu } from "./navigation.js";
 import { agents, startedBefore } from "./packages/agents/shared.js";
-import { terminalSizeLimits } from "./packages/terminal/shared.js";
+import { conversationTitleMaxLength } from "./packages/conversations/shared.js";
 import { sideShow } from "./side.js";
 import {
+  fittedSize,
   leaveCenter,
   openCenterTab,
   saveLayout,
+  tellSize,
   terminalView,
 } from "./terminal/index.js";
 import { terminalColors } from "./terminal/appearance.js";
@@ -29,11 +31,10 @@ import { permissionKept } from "./terminal/permission.js";
 import { attachTerminalSearch } from "./terminal/search.js";
 import {
   closedText,
-  current,
-  defaultCwd,
   homeDirectory,
   openNew,
   refresh,
+  startFolder,
 } from "./workspace.js";
 export const dock = {
   sid: null,
@@ -131,7 +132,7 @@ function dockRename(s) {
       ],
     input = element("input", undefined, "dock-tab-name");
   input.value = s.title || "";
-  input.maxLength = 120;
+  input.maxLength = conversationTitleMaxLength;
   input.setAttribute("aria-label", t("이름 바꾸기"));
   let done = false;
   const finish = async (save) => {
@@ -222,16 +223,8 @@ export function applyDockView() {
 function dockFit() {
   clearTimeout(dock.timer);
   dock.timer = setTimeout(() => {
-    const dims = dock.addon?.proposeDimensions();
-    if (
-      dims &&
-      dims.cols >= terminalSizeLimits.min.cols &&
-      dims.rows >= terminalSizeLimits.min.rows
-    )
-      dock.term.resize(
-        Math.min(terminalSizeLimits.max.cols, dims.cols),
-        Math.min(terminalSizeLimits.max.rows, dims.rows),
-      );
+    const size = fittedSize(dock.addon);
+    if (size) dock.term.resize(size.cols, size.rows);
   }, 300);
 }
 async function dockShow(sid, start = false) {
@@ -255,9 +248,14 @@ async function dockShow(sid, start = false) {
   const addon = new FitAddon.FitAddon();
   term.loadAddon(addon);
   term.open($("dock-terminal"));
-  let live = s.runtime !== "running";
+  const state = {
+    sid,
+    term,
+    ready: s.runtime !== "running",
+    resizeQueue: Promise.resolve(),
+  };
   const send = (text) =>
-    live &&
+    state.ready &&
     rpc("input", {
       session: sid,
       terminal_id: listing.sessions.find((item) => item.id === sid)
@@ -282,20 +280,14 @@ async function dockShow(sid, start = false) {
     await refresh();
     s = listing.sessions.find((item) => item.id === sid);
   }
-  const terminal = s.terminal_id;
+  const terminal = (state.runtimeId = s.terminal_id);
   attachTerminalInput(term, send);
-  term.onResize(
-    ({ cols, rows }) =>
-      live &&
-      rpc("resize", { session: sid, terminal_id: terminal, cols, rows }).catch(
-        error,
-      ),
-  );
+  term.onResize(() => tellSize(state, error));
   drawDock();
   term.focus();
   dock.input = true;
   dockStream(sid, terminal, term, controller, () => {
-    live = true;
+    state.ready = true;
     dockFit();
   }).catch(error);
 }
@@ -327,7 +319,7 @@ async function dockStream(sid, terminal, term, controller, caughtUp) {
 async function dockNew() {
   const { session } = await rpc("session", {
     agent: "shell",
-    cwd: current?.session?.cwd || defaultCwd || homeDirectory,
+    cwd: startFolder(activeDocumentWork()) || homeDirectory,
     work_id: activeDocumentWork() || undefined,
   });
   await refresh();

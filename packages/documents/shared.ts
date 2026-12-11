@@ -34,6 +34,9 @@ export const documentStatusActors = {
 export function documentRetired(status: string) {
   return !!documentStateRules[status as keyof typeof documentStates]?.retired;
 }
+export function documentSendable(doc: { kind: string }) {
+  return doc.kind !== ("goal" satisfies keyof typeof documentKinds);
+}
 export function isHtmlDocument(name: string) {
   return /\.html?$/i.test(name);
 }

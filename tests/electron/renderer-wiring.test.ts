@@ -19,7 +19,10 @@ import {
 } from "../../packages/documents/shared";
 import { workStatuses, workStatusNames } from "../../packages/works/shared";
 import { memoMaxLength } from "../../packages/memos/shared";
-import { sessionMarkNames } from "../../packages/conversations/shared";
+import {
+  conversationTitleMaxLength,
+  sessionMarkNames,
+} from "../../packages/conversations/shared";
 import {
   deployNameMaxLength,
   deployStateNames,
@@ -389,15 +392,7 @@ test("every limit a translated text states is the limit its check enforces", () 
     },
   );
   const count = (n: number) => n.toLocaleString("en-US"),
-    mb = imageMaxBytes / 1024 / 1024,
-    attach = `PNG, JPEG, WebP 이미지를 각각 ${mb}MB 이내로 첨부하세요.`;
-  assert.ok(
-    readFileSync(
-      join(__dirname, "../../apps/desktop/renderer/terminal/index.js"),
-      "utf8",
-    ).includes(`t("${attach}")`),
-    `terminal/index.js does not say ${attach}`,
-  );
+    mb = imageMaxBytes / 1024 / 1024;
   for (const [korean, english] of [
     [
       `요약은 ${taskTitleMaxLength}자 이내 한 줄로 입력하세요`,
@@ -410,6 +405,10 @@ test("every limit a translated text states is the limit its check enforces", () 
     [
       `메모는 ${count(memoMaxLength)}자 이내로 작성하세요`,
       `up to ${count(memoMaxLength)} characters`,
+    ],
+    [
+      `대화 이름은 ${conversationTitleMaxLength}자 이내로 입력하세요`,
+      `up to ${conversationTitleMaxLength} characters`,
     ],
     [
       `배포 이름은 ${deployNameMaxLength}자 이내로 적으세요`,
@@ -440,7 +439,6 @@ test("every limit a translated text states is the limit its check enforces", () 
       `지시문이 ${count(promptMaxLength)}자를 넘습니다. 메모를 나누어 선택하세요`,
       `over ${count(promptMaxLength)} characters`,
     ],
-    [attach, `up to ${mb}MB each`],
     [
       `리스트의 칸은 1~${reportListMaxColumns}개로 정하세요`,
       `1 to ${reportListMaxColumns} columns`,

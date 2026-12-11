@@ -3,6 +3,18 @@ export function bracketedPaste(text: string) {
   return "\x1b[200~" + text + "\x1b[201~";
 }
 export const promptMaxLength = 16000;
+export const firstCalendarDate = "2000-01-01";
+export function placeMove(event: KeyboardEvent, mac: boolean, moved = false) {
+  const field = (event.target as Element | null)?.closest?.(
+    "input, textarea, select",
+  );
+  if (field && !field.closest(".xterm")) return 0;
+  const free = !field || moved;
+  if (mac) return event.metaKey ? { "[": -1, "]": 1 }[event.key] || 0 : 0;
+  return event.altKey && free
+    ? { ArrowLeft: -1, ArrowRight: 1 }[event.key] || 0
+    : 0;
+}
 export const dailyWidths = ["narrow", "normal", "wide"] as const;
 export const dailyWidthNames: Record<(typeof dailyWidths)[number], string> = {
   narrow: "좁게",
@@ -24,6 +36,8 @@ export const reportCells = ["text", "state", "time", "number", "link"] as const;
 export const reportStates = ["ok", "warn", "bad"] as const;
 export const reportListMaxColumns = 6;
 export const reportBoardMaxColumns = 5;
+export const reportCalendarWeekLines = 3;
+export const looseDocumentsMax = 5;
 export const noteColors = ["yellow", "pink", "sky", "green", "purple"] as const;
 export type NoteColor = (typeof noteColors)[number];
 export function noteColorOf(text: string) {
@@ -249,8 +263,8 @@ export const translations: Record<string, string> = {
   "바뀐 날은 2026-11-04처럼 적으세요": "Write the day like 2026-11-04",
   "기보 메모는 대화와 판을 함께 보내세요":
     "A Step board note needs its conversation and board",
-  "대화에 붙인 메모는 다른 곳에 붙일 수 없습니다":
-    "A note stuck on a conversation cannot be attached anywhere else",
+  "대화에 붙인 메모는 옮기거나 뗄 수 없습니다. 필요 없으면 처리 완료로 표시하세요":
+    "A memo attached to a conversation cannot be moved or detached. If it is no longer needed, mark it with memo done",
   "메모를 붙일 대화가 올바르지 않습니다":
     "The conversation to stick the note on is not valid",
   "메모 투명도는 0.2에서 1 사이로 보내세요":
@@ -917,8 +931,6 @@ export const translations: Record<string, string> = {
   "연결 확인 중": "Checking connection",
   "실행 중인 대화의 입력란에서 이미지를 첨부하세요.":
     "Attach images in a running session.",
-  "PNG, JPEG, WebP 이미지를 각각 20MB 이내로 첨부하세요.":
-    "Use PNG, JPEG or WebP images up to 20MB each.",
   "이미지를 준비하고 있습니다…": "Preparing image…",
   스크린샷: "Screenshot",
   "이미지 첨부 실패": "Image attachment failed",
@@ -989,10 +1001,18 @@ export const translations: Record<string, string> = {
   "직접 적기": "Write it",
   "AI에게 요청": "Ask the AI",
   "AI에게 수정 요청": "Ask the AI to revise",
-  '"{name}" 배포에서 이 업무의 배포 순서 선정 사유가 비어 있습니다. 지금 순서: {order}. 카드와 코드에서 왜 이 순서인지 확인해 jipsa deploy why "{name}" "사유"로 화살표마다 한 줄씩 "앞 → 뒤: 어기면 깨지는 것"을 적어 주세요. 순서가 틀렸으면 고치기 전에 알려 주세요.':
-    'In the deploy "{name}" this Work has no reason for its deploy order. Order now: {order}. Check the cards and the code for why it is this order and write it with jipsa deploy why "{name}" "reason", one line per arrow: "before → after: what breaks if this is not kept". If the order itself is wrong, tell me before changing it.',
-  '"{name}" 배포에서 이 업무의 배포 순서 선정 사유를 다시 봐 주세요. 지금 순서: {order}. 지금 사유: {why}. 카드와 코드에서 순서와 사유가 맞는지 확인하고, 고칠 것이 있으면 jipsa deploy why "{name}" "사유"로 화살표마다 한 줄씩 "앞 → 뒤: 어기면 깨지는 것"이 되게 고쳐 주세요. 순서 자체가 틀렸으면 고치기 전에 알려 주세요.':
-    'In the deploy "{name}" please look again at the reason for this Work\'s deploy order. Order now: {order}. Reason now: {why}. Check against the cards and the code, and if something needs changing rewrite it with jipsa deploy why "{name}" "reason" so there is one line per arrow: "before → after: what breaks if this is not kept". If the order itself is wrong, tell me before changing it.',
+  '"{name}" 배포에서 이 업무의 배포 순서 선정 사유가 비어 있습니다. 지금 순서: {order}. 카드와 코드에서 왜 이 순서인지 확인해 주세요.':
+    'In the deploy "{name}" this Work has no reason for its deploy order. Order now: {order}. Check the cards and the code for why it is this order.',
+  '"{name}" 배포에서 이 업무의 배포 순서 선정 사유를 다시 봐 주세요. 지금 순서: {order}. 지금 사유: {why}. 카드와 코드에서 순서와 사유가 맞는지 확인해 주세요.':
+    'In the deploy "{name}" please look again at the reason for this Work\'s deploy order. Order now: {order}. Reason now: {why}. Check them against the cards and the code.',
+  '화살표마다 한 줄씩 "앞 → 뒤: 어기면 깨지는 것"을 jipsa deploy why "{name}" "사유"로 적어 주세요.':
+    'Write one line per arrow, "before → after: what breaks if this is not kept", with jipsa deploy why "{name}" "reason".',
+  "순서 자체가 틀렸으면 고치기 전에 알려 주세요.":
+    "If the order itself is wrong, tell me before changing it.",
+  "이 업무의 배포 순서: {order}. 지금 사유: {why}. 사유에 빠진 화살표가 있을 때만:":
+    'Deploy order of this Work: {order}. Current reason: "{why}". Only if the reason misses an arrow:',
+  "이 업무의 배포 순서: {order}. 사유가 아직 없습니다.":
+    "Deploy order of this Work: {order}. There is no reason yet.",
   "업무마다 정한 순서와 이유": "Each Work's order and reason",
   "보드에서 보기": "Show on board",
   "링크 열기": "Open link",
@@ -1087,7 +1107,7 @@ export const translations: Record<string, string> = {
     "The app and screen versions differ. Restart the app",
   "파일 선택 버튼으로 참고자료를 선택하세요":
     "Choose reference files with the file button",
-  "이미지는 20MB 이내로 첨부하세요": "Attach images up to 20 MB",
+  [`이미지는 ${imageMaxBytes / 1024 / 1024}MB 이내로 첨부하세요`]: `Attach images up to ${imageMaxBytes / 1024 / 1024} MB`,
   "PNG, JPEG, WebP 이미지를 사용하세요": "Use PNG, JPEG or WebP images",
   "지원하지 않는 링크입니다": "Unsupported link",
   "올바른 링크를 사용하세요": "Use a valid link",
@@ -1269,6 +1289,8 @@ export const translations: Record<string, string> = {
     "The note changed. Reload the latest state",
   "Task가 변경되었습니다. 최신 상태를 조회하세요":
     "The Task changed. Reload the latest state",
+  "배포가 변경되었습니다. 최신 상태를 조회하세요":
+    "The deploy changed. Reload the latest state",
   "대화 이름은 120자 이내로 입력하세요":
     "Conversation name must be up to 120 characters",
   "배포 이름은 60자 이내로 적으세요": "Deploy name must be up to 60 characters",

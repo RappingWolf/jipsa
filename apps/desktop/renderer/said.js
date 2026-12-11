@@ -8,23 +8,19 @@ import {
   listing,
   rpc,
 } from "./common.js";
-import { languageText, t, uiLanguage } from "./i18n.js";
+import { t, uiLanguage } from "./i18n.js";
 import { saidLimit } from "./packages/activity/shared.js";
 import { selectSession } from "./terminal/index.js";
+import { dayName } from "./time.js";
 
 const open = $("open-said"),
   box = $("said"),
-  two = (n) => String(n).padStart(2, "0"),
-  midnight = (at) => new Date(at).setHours(0, 0, 0, 0);
+  two = (n) => String(n).padStart(2, "0");
 function day(at) {
   const date = new Date(at * 1000),
-    before = Math.round((midnight(Date.now()) - midnight(date)) / 86400000);
+    name = dayName(at);
   return (
-    (before === 0
-      ? languageText("오늘 ", "Today ")
-      : before === 1
-        ? languageText("어제 ", "Yesterday ")
-        : "") +
+    (name && name + " ") +
     two(date.getMonth() + 1) +
     "-" +
     two(date.getDate()) +

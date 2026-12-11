@@ -1,7 +1,7 @@
 import { $, element, error, mac, rpc } from "../common.js";
 import { glanceShown, showGlance } from "../glance.js";
 import { t } from "../i18n.js";
-import { date, documentTime, localDate } from "../time.js";
+import { date, dayName, documentTime, localDate } from "../time.js";
 import { closeTaskCard } from "./card.js";
 import { openWorkTask } from "./decisions.js";
 import { openWorkBoard, taskBoardWork, taskStatusText } from "./index.js";
@@ -94,15 +94,10 @@ function where(task, here) {
 export function changed(updated) {
   const day = localDate(new Date(updated * 1000)),
     today = localDate(),
-    yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
+    name = dayName(updated);
   return day === today
-    ? t("오늘") + " " + documentTime(updated).slice(-5)
-    : day === localDate(yesterday)
-      ? t("어제")
-      : day.slice(0, 4) === today.slice(0, 4)
-        ? day.slice(5)
-        : day;
+    ? name + " " + documentTime(updated).slice(-5)
+    : name || (day.slice(0, 4) === today.slice(0, 4) ? day.slice(5) : day);
 }
 function draw(tasks, query, at = 0) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean),

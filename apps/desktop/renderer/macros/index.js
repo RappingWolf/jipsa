@@ -3,6 +3,7 @@ import {
   agentName,
   button,
   documentWindow,
+  dragStarted,
   element,
   error,
   exposeToScripts,
@@ -319,7 +320,7 @@ function macroKeyDrag(key, id, ids) {
       target: null,
     });
     const move = (e) => {
-      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4)
+      if (!drag.moved && !dragStarted(e.clientX - drag.x, e.clientY - drag.y))
         return;
       drag.moved = true;
       key.dataset.dragging = "true";

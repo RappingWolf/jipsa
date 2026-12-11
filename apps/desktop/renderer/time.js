@@ -1,10 +1,17 @@
 import { exposeToScripts } from "./common.js";
-import { uiLanguage } from "./i18n.js";
+import { t, uiLanguage } from "./i18n.js";
 const two = (number) => String(number).padStart(2, "0");
 export function localDate(at = new Date()) {
   return [at.getFullYear(), two(at.getMonth() + 1), two(at.getDate())].join(
     "-",
   );
+}
+export function dayName(value) {
+  const midnight = (at) => new Date(at).setHours(0, 0, 0, 0),
+    before = Math.round(
+      (midnight(Date.now()) - midnight(value * 1000)) / 86400000,
+    );
+  return before === 0 ? t("오늘") : before === 1 ? t("어제") : "";
 }
 export function documentTime(value) {
   const at = new Date(value * 1000);

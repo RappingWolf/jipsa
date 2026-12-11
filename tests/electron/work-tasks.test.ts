@@ -1446,6 +1446,11 @@ test("a wrong option, a wrong number of arguments or --help right after the comm
         "A value is where an option name should be: 일. Wrap values that contain spaces in quotes",
       ],
       [["work", "new"], ["X"], "Missing required option: --brief TEXT"],
+      [
+        ["work", "new"],
+        ["X", "--brief", " "],
+        "Missing required option: --brief TEXT",
+      ],
       [["ref", "remove"], [], "Missing arguments: URL|ABSOLUTE_PATH"],
     ] as [string[], string[], string][])
       assert.equal(
@@ -2329,6 +2334,18 @@ test("recent Tasks across Works are the cards and Stories changed since a time, 
         [one.id, plan.document_id, 2, "설계"],
         [two.id, other.document_id, 1, null],
       ],
+    );
+    tasks.move(one.id, 1, "cancelled", "안 함", "user");
+    assert.deepEqual(
+      [tasks.recent(0).find((t) => t.title === "inside")!.story],
+      [null],
+      "a card whose story is cancelled shows no story in recent changes",
+    );
+    repo.delete("work_tasks", { work_id: one.id, number: 1 });
+    assert.deepEqual(
+      tasks.find("inside").tasks.map((t) => [t.story, t.story_title]),
+      [[null, null]],
+      "a card whose story is gone shows no story in search",
     );
   } finally {
     repo.close();

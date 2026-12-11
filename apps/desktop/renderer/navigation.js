@@ -1,6 +1,7 @@
 import {
   $,
   button,
+  dragStarted,
   element,
   error,
   exposeToScripts,
@@ -145,7 +146,7 @@ export function navigationAttach(
     if (!drag || drag.id !== id || drag.group !== group) return;
     if (
       !drag.moved &&
-      Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4
+      !dragStarted(event.clientX - drag.x, event.clientY - drag.y)
     )
       return;
     drag.moved = true;

@@ -10,6 +10,8 @@ export const codexNoticeMethods = [
   "item/completed",
 ] as const;
 type Planned = Omit<ActivityStep, "started" | "ended" | "ok" | "note">;
+export const codexInjectedTurn =
+  /^<(environment_context|user_instructions|turn_aborted|user_shell_command|subagent_notification|send_user_message|guardian_tool_descriptions|codex_internal_context|node_repl_review_evidence)[\s>]/;
 
 function planned(item: Data): Planned[] {
   if (item.type === "CommandExecution") {
@@ -120,7 +122,7 @@ export function codexLine(log: BoardLog, entry: Data, at: Located) {
       .map((c: Data) => c.text)
       .join("\n");
     const board = log.boards.at(-1);
-    if (/^<[a-z_]+[\s>]/.test(text)) return;
+    if (codexInjectedTurn.test(text)) return;
     if (
       board &&
       board.question === log.subagent &&
@@ -231,7 +233,7 @@ function applyItem(
       .map((c: Data) => c.text)
       .join("\n");
     const board = log.boards.at(-1);
-    if (ended === null || !text || /^<[a-z_]+[\s>]/.test(text)) return;
+    if (ended === null || !text || codexInjectedTurn.test(text)) return;
     if (
       board &&
       board.question === log.subagent &&

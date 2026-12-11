@@ -9,7 +9,11 @@ import {
   navigationStored,
   toggleStored,
 } from "../navigation.js";
-import { documentLink, documentRetired } from "../packages/documents/shared.js";
+import {
+  documentLink,
+  documentRetired,
+  documentSendable,
+} from "../packages/documents/shared.js";
 import { tagChips } from "../tags.js";
 import {
   documentKindLabel,
@@ -224,7 +228,7 @@ export function drawDocumentList(kinds) {
     navigationAction(menu, t("링크 복사"), () =>
       navigator.clipboard.writeText(documentLink(doc.document_id)),
     );
-    if (doc.kind !== "goal")
+    if (documentSendable(doc))
       navigationAction(menu, t("다른 업무로 보내기"), () =>
         sendDocumentDialog(work, doc),
       );

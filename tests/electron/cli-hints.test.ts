@@ -163,7 +163,7 @@ test("command results carry a next hint only when its condition holds, and finis
       /--doc abc/,
     );
     assert.match(
-      run("task", "note", String(card), "--link", "jipsa://task/w/1", "같은 일")
+      run("task", "note", String(card), "--link", "jipsa://task/1", "같은 일")
         .error.message,
       /jipsa task link N WORK M/,
     );

@@ -17,12 +17,14 @@ import {
   sendToConversation,
 } from "../macros/index.js";
 import {
+  afterOutside,
   deployItemsState,
   deployNameMaxLength,
   deployOrderReasonMaxLength,
   deployStateNames,
   deployWaiting,
   deployLinkOf,
+  deployOrderRequest,
   edgesOf,
   servicesOf,
 } from "../packages/deploys/shared.js";
@@ -190,18 +192,13 @@ function flows(deploy) {
     find = (name) => (root.get(name) === name ? name : find(root.get(name)));
   for (const edge of edges) root.set(find(edge.from), find(edge.to));
   const linked = new Set(edges.flatMap((edge) => [edge.from, edge.to])),
-    groups = new Map(),
-    depth = new Map(names.map((name) => [name, 0]));
+    groups = new Map();
   for (const name of names)
     if (linked.has(name))
       groups.set(find(name), [...(groups.get(find(name)) || []), name]);
-  for (let i = 0; i < names.length; i++)
-    for (const { from, to } of edges)
-      if (depth.get(to) < depth.get(from) + 1 && depth.get(from) < names.length)
-        depth.set(to, depth.get(from) + 1);
   return {
     edges,
-    depth,
+    depth: depthOf(names, edges),
     free: names.filter((name) => !linked.has(name)),
     groups: [...groups.values()],
     colors: new Map(
@@ -211,6 +208,17 @@ function flows(deploy) {
       ]),
     ),
   };
+}
+function depthOf(names, edges) {
+  const depth = new Map(names.map((name) => [name, 0]));
+  for (let i = 0; i < names.length; i++)
+    for (const { from, to } of edges)
+      if (depth.get(to) < depth.get(from) + 1 && depth.get(from) < names.length)
+        depth.set(to, depth.get(from) + 1);
+  return depth;
+}
+function afterText(names) {
+  return t("{service} 다음").replace("{service}", names.join(" · "));
 }
 function dot(color) {
   const mark = element("i", undefined, "deploy-dot");
@@ -573,17 +581,13 @@ function orderWhy(deploy, work, items, editable) {
         if (done) return;
         done = true;
         try {
-          if (input.value.trim() !== why) {
-            await refuseIfChanged(
-              deploy,
-              (latest) => latest.orders?.[work] || "",
-            );
-            await rpc("deploy_why", {
+          if (input.value.trim() !== why)
+            await saveUnlessChanged("deploy_why", {
               deploy: deploy.id,
               work_id: work,
               why: input.value,
+              before: why,
             });
-          }
           await refreshDeploys();
           drawDeployView();
         } catch (e) {
@@ -623,25 +627,17 @@ function orderWhy(deploy, work, items, editable) {
     why ? t("AI에게 수정 요청") : t("AI에게 요청"),
     () => {
       const picker = conversationPicker(work),
-        order = edgesOf(items, deploy.items)
-          .map((edge) => edge.from + " → " + edge.to)
-          .join(", "),
         send = button(
           sendLabel(picker),
           async () => {
             try {
-              const request = (
-                why
-                  ? t(
-                      '"{name}" 배포에서 이 업무의 배포 순서 선정 사유를 다시 봐 주세요. 지금 순서: {order}. 지금 사유: {why}. 카드와 코드에서 순서와 사유가 맞는지 확인하고, 고칠 것이 있으면 jipsa deploy why "{name}" "사유"로 화살표마다 한 줄씩 "앞 → 뒤: 어기면 깨지는 것"이 되게 고쳐 주세요. 순서 자체가 틀렸으면 고치기 전에 알려 주세요.',
-                    )
-                  : t(
-                      '"{name}" 배포에서 이 업무의 배포 순서 선정 사유가 비어 있습니다. 지금 순서: {order}. 카드와 코드에서 왜 이 순서인지 확인해 jipsa deploy why "{name}" "사유"로 화살표마다 한 줄씩 "앞 → 뒤: 어기면 깨지는 것"을 적어 주세요. 순서가 틀렸으면 고치기 전에 알려 주세요.',
-                    )
-              )
-                .replaceAll("{name}", deploy.name)
-                .replace("{order}", order)
-                .replace("{why}", why.replaceAll("\n", " / "));
+              const request = deployOrderRequest(
+                deploy.name,
+                edgesOf(items, deploy.items),
+                why,
+                true,
+                t,
+              );
               if (picker.value) {
                 await sendToConversation(work, picker, request);
                 $("deploy-dialog").close();
@@ -708,18 +704,10 @@ function workFlow(items, color, deploy) {
     names = servicesOf(items),
     linked = names.filter((name) =>
       edges.some((e) => e.from === name || e.to === name),
-    ),
-    depth = new Map(linked.map((name) => [name, 0]));
-  for (let i = 0; i < linked.length; i++)
-    for (const { from, to } of edges)
-      if (
-        depth.get(to) < depth.get(from) + 1 &&
-        depth.get(from) < linked.length
-      )
-        depth.set(to, depth.get(from) + 1);
+    );
   return {
     edges,
-    depth,
+    depth: depthOf(linked, edges),
     free: names.filter((name) => !linked.includes(name)),
     colors: new Map([[work, color]]),
   };
@@ -736,15 +724,7 @@ function afterList(deploy, flow, work) {
         ),
       ];
     if (before.length)
-      chip.append(
-        element(
-          "small",
-          uiLanguage === "en"
-            ? "after " + before.join(" · ")
-            : before.join(" · ") + " 다음",
-          "deploy-after",
-        ),
-      );
+      chip.append(element("small", afterText(before), "deploy-after"));
     list.append(chip);
   }
   return list;
@@ -803,7 +783,7 @@ function itemActions(item) {
 }
 function itemServices(deploy, item, commits) {
   const line = element("div", undefined, "deploy-item-services"),
-    present = servicesOf(deploy.items),
+    outside = afterOutside([item], deploy.items),
     stepped = [...item.services]
       .filter((service) => service.step !== null)
       .sort((a, b) => a.step - b.step),
@@ -813,19 +793,11 @@ function itemServices(deploy, item, commits) {
         undefined,
         "deploy-item-service " + serviceState(deploy, service.service),
       );
-      const after = (service.after ?? []).filter((name) =>
-        present.includes(name),
+      const after = (service.after ?? []).filter(
+        (name) => !outside.includes(name),
       );
       if (after.length)
-        part.append(
-          element(
-            "small",
-            uiLanguage === "en"
-              ? "after " + after.join(" · ")
-              : after.join(" · ") + " 다음",
-            "deploy-any",
-          ),
-        );
+        part.append(element("small", afterText(after), "deploy-any"));
       else if (service.step === null)
         part.append(element("small", t("언제든"), "deploy-any"));
       part.append(element("span", service.service));
@@ -1231,16 +1203,19 @@ export async function refreshDeploys() {
   )
     drawDeployView();
 }
-async function refuseIfChanged(deploy, field) {
-  await refreshDeploys();
-  const latest = deployList.find((item) => item.id === deploy.id);
-  if (!latest || field(latest) === field(deploy)) return;
-  drawDeployView();
-  throw Error(
-    t(
-      "그 사이 배포가 바뀌어 저장하지 못했습니다. 바뀐 내용을 보고 다시 적어 주세요",
-    ),
-  );
+async function saveUnlessChanged(method, data) {
+  try {
+    await rpc(method, data);
+  } catch (e) {
+    if (e.code !== "CONFLICT") throw e;
+    await refreshDeploys();
+    drawDeployView();
+    throw Error(
+      t(
+        "그 사이 배포가 바뀌어 저장하지 못했습니다. 바뀐 내용을 보고 다시 적어 주세요",
+      ),
+    );
+  }
 }
 function chip(deploy, state, text) {
   const mark = pressable(
@@ -1328,40 +1303,23 @@ function copyButton(label, text) {
 }
 function releaseNote(deploy) {
   const edges = edgesOf(deploy.items),
-    depth = new Map(),
-    levelOf = (service) => {
-      if (!depth.has(service))
-        depth.set(
-          service,
-          Math.max(
-            0,
-            ...edges
-              .filter((edge) => edge.to === service)
-              .map((edge) => levelOf(edge.from) + 1),
-          ),
-        );
-      return depth.get(service);
-    },
     levels = [],
     free = servicesOf(deploy.items).filter(
       (service) =>
         !edges.some((edge) => edge.from === service || edge.to === service),
+    ),
+    depth = depthOf(
+      servicesOf(deploy.items).filter((service) => !free.includes(service)),
+      edges,
     );
-  for (const service of servicesOf(deploy.items).filter(
-    (service) => !free.includes(service),
-  ))
-    (levels[levelOf(service)] ??= []).push(
-      service +
-        edges
-          .filter((edge) => edge.to === service)
-          .map((edge) => edge.from)
-          .join(" · ")
-          .replace(
-            /^(.+)$/,
-            (from) =>
-              " (" + t("{service} 다음").replace("{service}", from) + ")",
-          ),
+  for (const [service, level] of depth) {
+    const before = edges
+      .filter((edge) => edge.to === service)
+      .map((edge) => edge.from);
+    (levels[level] ??= []).push(
+      service + (before.length ? " (" + afterText(before) + ")" : ""),
     );
+  }
   const works = [...byWork(deploy.items).keys()].filter(Boolean),
     reasons = works.filter((work) => deploy.orders?.[work]),
     lines = [
@@ -1470,8 +1428,11 @@ function renameOnClick(heading, deploy) {
       done = true;
       try {
         if (input.value.trim() && input.value.trim() !== deploy.name) {
-          await refuseIfChanged(deploy, (latest) => latest.name);
-          await rpc("deploy_rename", { deploy: deploy.id, name: input.value });
+          await saveUnlessChanged("deploy_rename", {
+            deploy: deploy.id,
+            name: input.value,
+            before: deploy.name,
+          });
         }
         await refreshDeploys();
         drawDeployView();
@@ -1543,8 +1504,11 @@ function drawDeployView() {
     pick.onblur = async () => {
       if (pick.value === (deploy.planned_on ?? "")) return;
       try {
-        await refuseIfChanged(deploy, (latest) => latest.planned_on);
-        await rpc("deploy_date", { deploy: deploy.id, date: pick.value });
+        await saveUnlessChanged("deploy_date", {
+          deploy: deploy.id,
+          date: pick.value,
+          before: deploy.planned_on,
+        });
         await refreshDeploys();
         drawDeployView();
       } catch (e) {

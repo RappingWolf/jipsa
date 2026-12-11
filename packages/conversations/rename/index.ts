@@ -1,4 +1,5 @@
 import { expectVersion, fail, required } from "../../contracts";
+import { conversationTitleMaxLength } from "../shared";
 
 export interface ConversationName {
   id: string;
@@ -14,7 +15,8 @@ export interface RenameConversationRequest {
 
 export function conversationTitle(value: unknown) {
   const title = required({ title: value }, "title", "대화 이름");
-  if (title.length > 120) fail("대화 이름은 120자 이내로 입력하세요");
+  if (title.length > conversationTitleMaxLength)
+    fail(`대화 이름은 ${conversationTitleMaxLength}자 이내로 입력하세요`);
   return title;
 }
 

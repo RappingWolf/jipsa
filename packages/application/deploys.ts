@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { Data, fail, isPlainText } from "../contracts";
+import { Data, expectVersion, fail, isPlainText } from "../contracts";
 import {
+  afterOutside,
   DeployItem,
   deployDate,
   deployLink,
@@ -19,7 +20,7 @@ import {
   serviceSpec,
   servicesOf,
 } from "../deploys";
-import { taskReviewsPr, taskText } from "../tasks";
+import { pullOf, storiesOf, taskReviewsPr, taskText } from "../tasks";
 import { awayWorks } from "./task-board";
 import { WorkTasks } from "./work-tasks";
 import { DocumentRepository, Repository } from "./ports";
@@ -103,11 +104,9 @@ export class WorkDeploys {
   }
   all() {
     const items = this.items(),
-      tasks = new Map(
-        this.repo
-          .rows("work_tasks")
-          .map((t) => [t.work_id + " " + t.number, t]),
-      ),
+      rows = this.repo.rows("work_tasks"),
+      tasks = new Map(rows.map((t) => [t.work_id + " " + t.number, t])),
+      storyOf = storiesOf(rows),
       closed = this.repo
         .rows("deploys")
         .filter((d) => d.closed_at !== null)
@@ -137,14 +136,13 @@ export class WorkDeploys {
             record = task ? JSON.parse(task.record_json) : {},
             ticket = (row?: Data) =>
               row ? (JSON.parse(row.record_json).ticket ?? "") : "",
-            story = tasks.get(i.work_id + " " + task?.story);
+            story = storyOf({ work_id: i.work_id, story: task?.story });
           return {
             ...i,
             kind: task?.kind,
             title: task?.title,
-            story: story ? task!.story : null,
-            story_title: story?.title,
-            story_ticket: ticket(story),
+            ...story,
+            story_ticket: ticket(tasks.get(i.work_id + " " + story.story)),
             ticket: ticket(task),
             deploy_note: record.deploy_note ?? "",
             prs: record.prs ?? [],
@@ -282,9 +280,10 @@ export class WorkDeploys {
       link: input.link,
     });
   }
-  rename(deploy: string, next: unknown) {
+  rename(deploy: string, next: unknown, before?: unknown) {
     const { id, name } = this.read(deploy),
       renamed = deployName(next);
+    if (before !== undefined) expectVersion(name, before, "배포");
     if (
       renamed !== name &&
       this.repo.rows("deploys", { name: renamed, closed_at: null }).length
@@ -296,10 +295,17 @@ export class WorkDeploys {
     this.repo.update("deploys", { id }, { name: renamed });
     return { deploy: renamed, before: name };
   }
-  why(deploy: string, work: string, text: unknown) {
+  why(deploy: string, work: string, text: unknown, before?: unknown) {
     if (!this.repo.rows("works", { id: work }).length)
       fail("업무를 찾을 수 없습니다");
     const { id, name } = this.read(deploy);
+    if (before !== undefined)
+      expectVersion(
+        this.repo.rows("deploy_orders", { deploy_id: id, work_id: work })[0]
+          ?.why ?? "",
+        before,
+        "배포",
+      );
     return { deploy: name, why: this.saveWhy(id, work, text) };
   }
   private saveWhy(deploy_id: string, work_id: string, text: unknown) {
@@ -644,7 +650,7 @@ export class WorkDeploys {
         state: "merged",
         settled: ![
           ...own.map((m) => m.service),
-          ...t.record.prs.map((url) => /\/([^/]+)\/pull\/\d+/.exec(url)?.[1]),
+          ...t.record.prs.map((url) => pullOf(url)?.repo),
         ].some((service) => service && shipped.has(service)),
       };
     if (
@@ -781,9 +787,10 @@ export class WorkDeploys {
         .map((s) => ({ ...line(s), cards: under(s).sort(by).map(line) })),
     ];
   }
-  date(deploy: string, value: unknown) {
-    const { id, name } = this.read(deploy),
+  date(deploy: string, value: unknown, before?: unknown) {
+    const { id, name, planned_on: was } = this.read(deploy),
       planned_on = value === "none" || value === "" ? null : deployDate(value);
+    if (before !== undefined) expectVersion(was, before, "배포");
     this.repo.update("deploys", { id }, { planned_on });
     return { deploy: name, planned_on };
   }
@@ -800,17 +807,10 @@ export class WorkDeploys {
             "DEPLOY_ITEM_NOT_FOUND",
           ),
         rest = all.filter((i) => i !== found),
+        outside = afterOutside(rest),
         waited = found.services
           .map((s) => s.service)
-          .filter(
-            (service) =>
-              !rest.some((i) =>
-                i.services.some((s) => s.service === service),
-              ) &&
-              rest.some((i) =>
-                i.services.some((s) => s.after?.includes(service)),
-              ),
-          );
+          .filter((service) => outside.includes(service));
       this.repo.delete("deploy_items", key);
       forgetUnusedDeployParts(this.repo, id);
       if (work_id) {

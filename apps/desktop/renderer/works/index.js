@@ -41,12 +41,13 @@ import {
   appendHiddenSessions,
   applySessionDefaults,
   clearSelection,
-  defaultCwd,
   draw,
   listedSessions,
   openNew,
+  recentConversation,
   refresh,
   sessionButton,
+  startFolder,
 } from "../workspace.js";
 import { ago, date, shortTime } from "../time.js";
 export let selectedWork = null;
@@ -823,10 +824,8 @@ function openAttachSession(workId) {
   attachingWork = work.id;
   $("attach-form").reset();
   $("attach-work").textContent = work.title;
-  const chats = listing.sessions.filter((s) => agents[s.agent].cli);
-  const recent = chats.find((s) => s.work_id === work.id) || chats[0];
-  $("attach-agent").value = recent?.agent || defaultAgent;
-  $("attach-cwd").value = recent?.cwd || defaultCwd || "";
+  $("attach-agent").value = recentConversation(work.id)?.agent || defaultAgent;
+  $("attach-cwd").value = startFolder(work.id);
   $("attach-error").hidden = true;
   $("attach-dialog").showModal();
   $("attach-provider-id").focus();

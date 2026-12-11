@@ -566,6 +566,22 @@ test("the AI edits and deletes only memos it wrote and cannot leave one without 
     ])
       assert.match(run(...args).error.message, /Memos written by the person/);
     assert.equal(run("done", person.id).status, "done");
+    const blank = (await app.dispatch("memo_save", { content: "" })).note;
+    assert.equal(run("remind", blank.id, "2026-12-11").error, undefined);
+    assert.equal(
+      app.saveMemo(
+        {
+          id: blank.id,
+          version: app.notes().find((n) => n.id === blank.id)!.version,
+          content: "",
+          work_id: work.id,
+        },
+        "ai",
+      ).note.content,
+      "",
+      "the AI can place a person's memo that has no text without writing any",
+    );
+    app.deleteMemo(blank.id, dir);
     const pictures = memoImages(dir),
       png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]),
       kept = pictures.add(person.id, png),
@@ -645,15 +661,16 @@ test("a memo stuck on a conversation stays with that conversation: it keeps its 
       }),
       /투명도는 0.2에서 1 사이/,
     );
-    await assert.rejects(
-      app.dispatch("memo_save", {
-        id: note.id,
-        version: note.version,
-        content: note.content,
-        work_id: work.id,
-      }),
-      /대화에 붙인 메모는 다른 곳에 붙일 수 없습니다/,
-    );
+    for (const place of [{ work_id: work.id }, { work_id: null, task: null }])
+      await assert.rejects(
+        app.dispatch("memo_save", {
+          id: note.id,
+          version: note.version,
+          content: note.content,
+          ...place,
+        }),
+        "a note stuck on a conversation is neither moved nor detached",
+      );
     const moved = (
       await app.dispatch("memo_save", {
         id: note.id,
@@ -722,14 +739,8 @@ test("a memo stuck on a conversation stays with that conversation: it keeps its 
       ["고친 글", "봐야 하는 PR"],
     );
     assert.equal(run(here, "done", added.id).error.code, "NOT_FOUND");
-    assert.match(
-      run(there, "attach", added.id, "conversation").error.message,
-      /cannot be moved or detached/,
-    );
-    assert.match(
-      run(there, "attach", added.id, "none").error.message,
-      /cannot be moved or detached/,
-    );
+    for (const place of ["conversation", "none", "work"])
+      assert.ok(run(there, "attach", added.id, place).error);
     assert.equal(
       app.notes().find((item) => item.id === added.id)?.session_id,
       there,

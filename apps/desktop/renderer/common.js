@@ -1,5 +1,6 @@
 import { t } from "./i18n.js";
 import { agents } from "./packages/agents/shared.js";
+import { firstCalendarDate } from "./packages/contracts/shared.js";
 /** @type {(id: string) => any} */
 export const $ = (id) => document.getElementById(id);
 window.confirm = (message) => window.jipsa.confirm(message);
@@ -45,6 +46,7 @@ export function rememberOpen(details, opened, key) {
     else opened.delete(key);
   };
 }
+export const dragStarted = (dx, dy) => Math.hypot(dx, dy) >= 4;
 export function element(tag, text, cls) {
   const n = document.createElement(tag);
   if (text !== undefined) n.textContent = text;
@@ -54,7 +56,7 @@ export function element(tag, text, cls) {
 export function dateBox(saved) {
   const box = element("input");
   box.type = "date";
-  box.min = "2000-01-01";
+  box.min = firstCalendarDate;
   box.max = "9999-12-31";
   box.defaultValue = saved || "";
   let last = "",

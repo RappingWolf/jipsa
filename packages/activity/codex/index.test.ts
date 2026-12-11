@@ -155,6 +155,35 @@ test("a Codex question becomes a board of completed steps; turns without a quest
   rmSync(root, { recursive: true });
 });
 
+test("a Codex message the person starts with a tag of their own is a question, and one Codex puts there is not", () => {
+  const root = mkdtempSync(join(tmpdir(), "activity-codex-"));
+  const dir = join(root, "sessions", "2026", "10", "14");
+  mkdirSync(dir, { recursive: true });
+  const said = (s: number, text: string) =>
+    item(s, s, {
+      type: "UserMessage",
+      id: "u" + s,
+      content: [{ type: "text", text }],
+    });
+  writeFileSync(
+    join(dir, `rollout-2026-10-14T12-00-00-${id}.jsonl`),
+    JSON.stringify({ type: "session_meta", payload: { id } }) +
+      "\n" +
+      said(0, "<environment_context>cwd</environment_context>") +
+      said(1, "<table>알림 표</table> 이 표를 설명해 줘") +
+      said(2, "<turn_aborted>stopped</turn_aborted>"),
+  );
+  const activity = new TranscriptActivity({
+    claude: join(root, "none"),
+    codex: join(root, "sessions"),
+  });
+  assert.deepEqual(
+    activity.boards(session).map((board) => board.question),
+    ["<table>알림 표</table> 이 표를 설명해 줘"],
+  );
+  rmSync(root, { recursive: true });
+});
+
 test("the last Codex turn effort is kept for resuming", () => {
   const root = mkdtempSync(join(tmpdir(), "activity-codex-"));
   const dir = join(root, "sessions", "2026", "10", "14");

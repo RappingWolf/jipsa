@@ -14,6 +14,7 @@ import { memoText } from "./memos/index.js";
 import {
   dailyWidthNames,
   dailyWidths,
+  reportCalendarWeekLines,
   reportStates,
 } from "./packages/contracts/shared.js";
 import { documentLink } from "./packages/documents/shared.js";
@@ -284,7 +285,7 @@ function calendarBody(note, side) {
     ),
     wide = note.width === "wide" && !side,
     all = open.has(note.id),
-    cap = all ? Infinity : 3,
+    cap = all ? Infinity : reportCalendarWeekLines,
     toggle = () => {
       if (!open.delete(note.id)) open.add(note.id);
       draw(true);

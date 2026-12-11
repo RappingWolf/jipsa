@@ -2,7 +2,7 @@ import { $, button, element, error, rpc } from "../common.js";
 import { fillMarkdown } from "../documents/markdown.js";
 import { languageText, t } from "../i18n.js";
 import { memoDeleteAsked, memoSave, memoTools } from "../memos/save.js";
-import { memoMaxLength } from "../packages/memos/shared.js";
+import { memoMaxLength, openMemo } from "../packages/memos/shared.js";
 import { noteColors } from "../packages/contracts/shared.js";
 import { stepBoardDraw } from "./index.js";
 import {
@@ -57,8 +57,7 @@ export async function stepBoardNotesLoad() {
         (n) =>
           n.session_id === stepBoardState.session &&
           n.board !== null &&
-          !n.archived &&
-          n.status === "open",
+          openMemo(n),
       );
 }
 async function saved(run) {

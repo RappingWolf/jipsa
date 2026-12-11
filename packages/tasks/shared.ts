@@ -102,6 +102,10 @@ export function taskLinksOf(text: string, work?: string | null) {
     : text;
 }
 export const taskLinkPattern = /^jipsa:\/\/task\/(?:([0-9a-f-]+)\/)?(\d+)$/i;
+export function pullOf(url: string) {
+  const pull = /^https?:\/\/([^/]+)\/[^/]+\/([^/]+)\/pull\/(\d+)/.exec(url);
+  return pull && { host: pull[1], repo: pull[2], number: pull[3] };
+}
 export function taskCount(tasks: { status: TaskStatus; kind: string }[]) {
   const counted = tasks.filter(
     (t) =>

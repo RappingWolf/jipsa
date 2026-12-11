@@ -11,14 +11,6 @@ export function taskTextArea(value) {
   area.maxLength = taskTextMaxLength;
   return area;
 }
-export function withTyping(stored, start, typed, gap = "\n\n") {
-  if (stored === start) return typed;
-  return (
-    stored +
-    gap +
-    (typed.startsWith(start) ? typed.slice(start.length).trim() : typed)
-  );
-}
 export function taskTitleArea(value) {
   const area = taskTextArea(value);
   area.maxLength = taskTitleMaxLength;

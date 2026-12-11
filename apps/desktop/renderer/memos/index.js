@@ -2,6 +2,7 @@ import {
   $,
   button,
   dateBox,
+  dragStarted,
   element,
   error,
   listing,
@@ -17,15 +18,17 @@ import {
   sendToConversation,
 } from "../macros/index.js";
 import {
+  memoBlank,
   memoLink,
   memoMaxLength,
   memoStatuses,
   memoStatusNames,
+  openMemo,
 } from "../packages/memos/shared.js";
 import { noteColorNames, noteColors } from "../packages/contracts/shared.js";
 import { linkInText } from "../packages/documents/shared.js";
 import { taskLink, taskLinkPattern } from "../packages/tasks/shared.js";
-import { withTyping } from "../tasks/card-parts.js";
+import { withTyping } from "../tasks/typing.mjs";
 import { openWorkTask } from "../tasks/decisions.js";
 import { memoDeleteAsked, memoSave } from "./save.js";
 import { activateTerminalLink } from "../terminal/links.js";
@@ -36,8 +39,8 @@ import {
   taskBoardTasks,
   taskBoardWork,
 } from "../tasks/index.js";
-import { shortTime } from "../time.js";
-const [openMemo, doneMemo] = memoStatuses;
+import { dayName, shortTime } from "../time.js";
+const [openStatus, doneMemo] = memoStatuses;
 const filters = [
   ["all", "전체"],
   ...memoStatuses.map((status) => [status, memoStatusNames[status]]),
@@ -135,18 +138,13 @@ export function memoNote(id) {
 }
 export function memoReminders() {
   return memoNotes
-    .filter(
-      (note) => !note.archived && note.status === openMemo && note.remind_on,
-    )
+    .filter((note) => openMemo(note) && note.remind_on)
     .sort((a, b) => a.remind_on.localeCompare(b.remind_on));
 }
 export function conversationMemos(session) {
   return memoNotes.filter(
     (note) =>
-      !note.archived &&
-      note.status === openMemo &&
-      note.session_id === session &&
-      note.board === null,
+      openMemo(note) && note.session_id === session && note.board === null,
   );
 }
 export function memosFor(work, task) {
@@ -228,10 +226,7 @@ function visible(note) {
   return inTab(note, filter);
 }
 export function dayLabel(value) {
-  const day = new Date(value * 1000);
-  return day.toDateString() === new Date().toDateString()
-    ? t("오늘")
-    : shortTime(value);
+  return dayName(value) || shortTime(value);
 }
 const statusLine = element("p", "", "muted");
 statusLine.setAttribute("role", "status");
@@ -428,7 +423,7 @@ function resize(event, card, note, corner) {
   let moved = false;
   holding = true;
   const move = (next) => {
-    moved ||= Math.hypot(next.clientX - x, next.clientY - y) > 3;
+    moved ||= dragStarted(next.clientX - x, next.clientY - y);
     if (!moved) return;
     const w = Math.round(
         Math.max(
@@ -474,9 +469,10 @@ function rotate(event, card, note) {
     moved = false;
   holding = true;
   const move = (next) => {
-    moved ||=
-      Math.hypot(next.clientX - event.clientX, next.clientY - event.clientY) >
-      3;
+    moved ||= dragStarted(
+      next.clientX - event.clientX,
+      next.clientY - event.clientY,
+    );
     if (!moved) return;
     angle = Math.max(
       -45,
@@ -633,7 +629,7 @@ function paper(note) {
       t(note.status === doneMemo ? "처리 완료됨" : "처리 완료"),
       () =>
         changeMemo(note, {
-          status: note.status === doneMemo ? openMemo : doneMemo,
+          status: note.status === doneMemo ? openStatus : doneMemo,
         }).catch(error),
       "memo-done",
     );
@@ -785,7 +781,7 @@ function composer() {
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (saving || !composing) return;
-    if (!content.value.trim() && !composing.pictures.length)
+    if (memoBlank(content.value, composing.pictures.length))
       return content.focus();
     saving = true;
     try {
@@ -918,9 +914,7 @@ async function drawPad() {
   }
   if (!shown.length && !composing)
     groups.append(element("p", t("이 목록에 메모가 없습니다."), "muted"));
-  const pending = memoNotes.filter(
-    (note) => !note.archived && note.status === openMemo,
-  );
+  const pending = memoNotes.filter((note) => openMemo(note));
   const copy = button(t("미처리 복사 · AI에 요청"), async () => {
     const prompt =
       t(
@@ -1022,9 +1016,10 @@ function memoDrag(note, event) {
     moved = false;
   holding = true;
   const move = (next) => {
-    moved ||=
-      Math.hypot(next.clientX - event.clientX, next.clientY - event.clientY) >
-      3;
+    moved ||= dragStarted(
+      next.clientX - event.clientX,
+      next.clientY - event.clientY,
+    );
     ghost.style.left = next.clientX + 10 + "px";
     ghost.style.top = next.clientY + 10 + "px";
     ghost.hidden = true;

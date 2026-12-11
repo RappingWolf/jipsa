@@ -37,6 +37,7 @@ import {
   type WorkStatus,
 } from "../works";
 import {
+  memoBlank,
   memoInput,
   memoStatuses,
   type Memo,
@@ -68,6 +69,11 @@ export function changeConversationId(
   if (session.provider_session_id && id)
     activity?.moved(session.provider_session_id, id);
   repo.update("sessions", { id: session.id }, { provider_session_id: id });
+}
+export function conversationUsing(repo: Repository, agent: string, id: string) {
+  return repo
+    .rows("sessions", { agent })
+    .find((s) => s.provider_session_id?.toLowerCase() === id.toLowerCase());
 }
 export class Workspace {
   constructor(
@@ -261,10 +267,7 @@ export class Workspace {
     const id = this.activity?.continued(session);
     if (
       !id ||
-      this.repo.rows("sessions", {
-        agent: session.agent,
-        provider_session_id: id,
-      })[0] ||
+      conversationUsing(this.repo, session.agent, id) ||
       this.activity?.unstarted({ ...session, provider_session_id: id })
     )
       return session;
@@ -381,10 +384,7 @@ export class Workspace {
     return this.repo.transaction(() => {
       const current = this.session(id),
         now = Date.now() / 1000;
-      let session = this.repo.rows("sessions", {
-        agent: current.agent,
-        provider_session_id: identity.id,
-      })[0];
+      let session = conversationUsing(this.repo, current.agent, identity.id);
       if (!session && !current.provider_session_id) {
         changeConversationId(this.repo, this.activity, current, identity.id);
         session = this.session(id);
@@ -451,7 +451,6 @@ export class Workspace {
   }
   saveMemo(data: Data, author: MemoAuthor = "user") {
     const input = memoInput(data);
-    if (author === "ai" && !input.content) fail("메모 내용을 적으세요");
     return this.repo.transaction(() => {
       const now = Date.now() / 1000;
       const note =
@@ -459,6 +458,12 @@ export class Workspace {
           ? null
           : (this.repo.rows("memos", { id: input.id })[0] ??
             fail("메모를 찾을 수 없습니다", "NOT_FOUND"));
+      if (
+        author === "ai" &&
+        memoBlank(input.content) &&
+        input.content !== note?.content
+      )
+        fail("메모 내용을 적으세요");
       if (note) expectVersion(note.version, input.version, "메모");
       const fields = { ...input.fields };
       if (note)
@@ -468,8 +473,13 @@ export class Workspace {
         this.session(fields.session_id);
         fields.work_id = fields.task = null;
       }
-      if (note?.session_id && (fields.work_id || fields.task != null))
-        fail("대화에 붙인 메모는 다른 곳에 붙일 수 없습니다");
+      if (
+        note?.session_id &&
+        (Object.hasOwn(fields, "work_id") || Object.hasOwn(fields, "task"))
+      )
+        fail(
+          "대화에 붙인 메모는 옮기거나 뗄 수 없습니다. 필요 없으면 처리 완료로 표시하세요",
+        );
       if (Object.hasOwn(fields, "work_id") && !fields.work_id)
         fields.task = null;
       const work = Object.hasOwn(fields, "work_id")
@@ -710,9 +720,7 @@ export class Workspace {
         providerId = required(data, "provider_session_id").toLowerCase();
         if (!conversationId.test(providerId))
           fail("올바른 CLI 세션 ID(UUID)를 입력하세요");
-        const existing = this.repo
-          .rows("sessions", { agent: data.agent })
-          .find((s) => s.provider_session_id?.toLowerCase() === providerId);
+        const existing = conversationUsing(this.repo, data.agent, providerId);
         if (existing) {
           if (existing.work_id !== workId) {
             if (this.runtime?.status(existing.id) === "running")
@@ -1033,13 +1041,20 @@ export class Workspace {
 export { WorkDocuments } from "./documents";
 export { memoImages } from "./memo-images";
 export { DocumentDrawings } from "./drawings";
-export { documentKinds, documentLink, isHtmlDocument } from "../documents";
+export {
+  documentKinds,
+  documentLink,
+  documentLinkPattern,
+  isHtmlDocument,
+} from "../documents";
 export { workGuide, workContext, readWorkAgain } from "./guide";
 export { WorkingCopies } from "./working-copies";
 export { WorkTasks, namedWork } from "./work-tasks";
 export { replyOnTask, taskReply } from "./task-reply";
 export { WorkDeploys } from "./deploys";
 export {
+  afterOutside,
+  deployOrderRequest,
   looseDeployKeyPattern,
   serviceSpec,
   edgesOf,
@@ -1049,9 +1064,11 @@ export {
   taskClosed,
   taskImageFile,
   taskLink,
+  taskLinkPattern,
   taskLinksOf,
   taskReviewsPr,
 } from "../tasks";
+export { memoLinkPattern } from "../memos";
 export { stepBoardAsk, stepBoardAskPrompt } from "./ask";
 
 export {

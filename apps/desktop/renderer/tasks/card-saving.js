@@ -7,7 +7,7 @@ import { refreshTaskBoard } from "./index.js";
 import { openTaskCard } from "./card.js";
 import { date } from "../time.js";
 import { memosFor } from "../memos/index.js";
-import { withTyping } from "./card-parts.js";
+import { withTyping } from "./typing.mjs";
 export function cardSaving(task, work, versions, dialog, paper, state) {
   let queue = Promise.resolve(),
     invalid = false;

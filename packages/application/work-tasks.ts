@@ -6,6 +6,7 @@ import {
 } from "../contracts";
 import {
   moveTask,
+  storiesOf,
   taskClosed,
   TaskFound,
   taskFoundKinds,
@@ -74,11 +75,7 @@ export class WorkTasks extends TaskNotes {
           ? Object.values(value).flatMap(texts)
           : [];
     const rows = this.repo.rows("work_tasks"),
-      stories = new Map(
-        rows
-          .filter((row) => row.kind === "story")
-          .map((row) => [row.work_id + ":" + row.number, row.title]),
-      ),
+      storyOf = storiesOf(rows),
       numbers = words.every((w) => /^#?\d+$/.test(w))
         ? words.map((w) => Number(w.replace("#", "")))
         : [],
@@ -120,11 +117,7 @@ export class WorkTasks extends TaskNotes {
                 kind: row.kind,
                 title: row.title,
                 status: row.status,
-                story: row.story ?? null,
-                story_title:
-                  row.story == null
-                    ? null
-                    : (stories.get(row.work_id + ":" + row.story) ?? null),
+                ...storyOf(row),
                 found,
                 link: taskLink(row.number, row.work_id),
                 updated: row.updated,

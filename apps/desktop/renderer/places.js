@@ -8,6 +8,7 @@ import {
   selected,
 } from "./common.js";
 import { readWorkDocument, selectedDocument } from "./documents/index.js";
+import { placeMove } from "./packages/contracts/shared.js";
 import { glanceShown, showGlance } from "./glance.js";
 import { stepBoardRefresh, stepBoardShowAgent } from "./step-board/index.js";
 import { stepBoardState, stepBoardVisible } from "./step-board/model.js";
@@ -126,22 +127,14 @@ if (!documentWindow) setInterval(watch, 300);
 addEventListener(
   "keydown",
   (event) => {
-    const field = event.target.closest?.("input, textarea, select"),
-      typing = field && !field.closest(".xterm"),
-      free = !field || moved,
-      back = mac
-        ? event.metaKey && event.key === "["
-        : event.altKey && event.key === "ArrowLeft" && free,
-      forward = mac
-        ? event.metaKey && event.key === "]"
-        : event.altKey && event.key === "ArrowRight" && free;
-    if (typing || (!back && !forward)) {
+    const move = placeMove(event, mac, moved);
+    if (!move) {
       if (event.key !== "Alt") moved = false;
       return;
     }
     event.preventDefault();
     event.stopPropagation();
-    if (back) go(past, ahead);
+    if (move < 0) go(past, ahead);
     else go(ahead, past);
   },
   true,

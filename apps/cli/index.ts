@@ -24,28 +24,33 @@ import {
   continueInWork,
   looseDeployKeyPattern,
   serviceSpec,
+  afterOutside,
+  deployOrderRequest,
   edgesOf,
   OrderedItem,
   workGuide,
   readWorkAgain,
   taskClosed,
   taskLink,
+  taskLinkPattern,
   taskLinksOf,
   taskReviewsPr,
   documentLink,
+  documentLinkPattern,
+  memoLinkPattern,
 } from "../../packages/application";
 import { SqliteRepository } from "../../packages/persistence";
 import {
   launcherArgumentsVariable,
   Data,
   commandExample,
-  commandHelp,
   commands,
   english,
   errorResult,
   fail,
   imageMaxBytes,
   imageType,
+  looseDocumentsMax,
   parseCommand,
   resultOptions,
   usage,
@@ -60,11 +65,14 @@ function inRepository(file: string) {
   );
 }
 const resultFlags = resultOptions;
-const oneOf: Partial<Record<keyof typeof commands, string[]>> = {
-  dailyNote: ["--text", "--big"],
-  dailyMove: ["--after", "--first", "--width", "--color"],
-  dailyRow: ["--add", "--set", "--remove"],
-};
+function deployed(open: { services: string[] }) {
+  return [
+    {
+      work_id: "",
+      services: open.services.map((service) => ({ service, step: null })),
+    },
+  ];
+}
 function orderHint(
   deploy: string,
   open: {
@@ -74,33 +82,14 @@ function orderHint(
   },
   work: string,
 ) {
-  const arrows = edgesOf(
+  const edges = edgesOf(
     open.items.map((item) => ({ work_id: work, services: item.services })),
-    [
-      {
-        work_id: "",
-        services: open.services.map((service) => ({ service, step: null })),
-      },
-    ],
-  ).map((e) => `${e.from} → ${e.to}`);
-  if (!arrows.length) return false;
-  const how = `write one line per arrow, "earlier → later: what breaks if the order is broken", with jipsa deploy why "${deploy}" "reason"`;
-  return open.why
-    ? `Deploy order of this Work: ${arrows.join(", ")}. Current reason: "${open.why}". If the reason misses an arrow, ${how}.`
-    : `Deploy order of this Work: ${arrows.join(", ")}. There is no reason yet, so ${how}.`;
-}
-function missing(open: {
-  services: string[];
-  items: { services: { after?: string[] }[] }[];
-}) {
-  return [
-    ...new Set(
-      open.items
-        .flatMap((item) => item.services)
-        .flatMap((s) => s.after ?? [])
-        .filter((name) => !open.services.includes(name)),
-    ),
-  ];
+    deployed(open),
+  );
+  return (
+    edges.length > 0 &&
+    deployOrderRequest(deploy, edges, open.why ?? "", false, english)
+  );
 }
 function withNext(result: Data, notes: unknown[]) {
   const next = notes.filter(Boolean).join(" ");
@@ -199,11 +188,6 @@ try {
   const parsed = parseCommand(argv);
   if ("error" in parsed) fail(parsed.error);
   const { id, args, options: o } = parsed;
-  if (oneOf[id] && !oneOf[id].some((name) => o.get(name)?.[0]?.trim()))
-    fail(
-      `A required option is missing: at least one of ${oneOf[id].join(", ")}\n` +
-        commandHelp(id),
-    );
   if (id === "guide") console.log(parsed.help ?? workGuide());
   else {
     repo = new SqliteRepository(database, false);
@@ -512,7 +496,7 @@ try {
                 `Documents of the same kind: ${same.map((d) => d.name + (d.purpose ? "(" + d.purpose + ")" : "")).join(", ")}. If the purpose overlaps, edit that document instead of a new one.`,
               !listed.find((d) => d.document_id === saved.document_id)
                 ?.folder &&
-                `Put it in a suitable folder with jipsa folder ${saved.document_id} "folder name"${loose.length > 5 ? ` (${loose.length} documents without a folder: create folders by topic)` : ""}.`,
+                `Put it in a suitable folder with jipsa folder ${saved.document_id} "folder name"${loose.length > looseDocumentsMax ? ` (${loose.length} documents without a folder: create folders by topic)` : ""}.`,
               `For the next version, edit working_copy and save it with the same command.`,
             ]
           : [],
@@ -767,12 +751,12 @@ try {
             })),
             docs: o.get("--doc"),
             links: pairs(o.get("--link")).map(([url, title]) => {
-              const document = /^jipsa:\/\/doc\/(.+)$/.exec(url)?.[1];
+              const document = documentLinkPattern.exec(url)?.[1];
               if (document)
                 fail(
                   `Attach Jipsa documents with --doc, not --link: --doc ${document}`,
                 );
-              if (url.startsWith("jipsa://task/"))
+              if (taskLinkPattern.test(url))
                 fail(
                   "Link a card with jipsa task link N WORK M (another Work) or --related M (same Work), not --link",
                 );
@@ -861,8 +845,8 @@ try {
           `Created a new deploy "${added.deploy}". Open deploys: ${others.join(", ")}. If it is the same deploy, add it again under that name.`,
         !!open && orderHint(added.deploy, open, work),
         !!open &&
-          missing(open).length > 0 &&
-          `${missing(open).join(", ")}, written as services that ship first, are not in this deploy yet. Add their cards to this deploy too and the arrows connect.`,
+          afterOutside(open.items, deployed(open)).length > 0 &&
+          `${afterOutside(open.items, deployed(open)).join(", ")}, written as services that ship first, are not in this deploy yet. Add their cards to this deploy too and the arrows connect.`,
       ]);
     } else if (id === "deployMark" && args[1] === "all")
       result = deploys.markAll(deploys.named(args[0]), args[2]);
@@ -1039,7 +1023,7 @@ try {
         )
         .map(memoView);
     } else if (id === "memoRead") {
-      const wanted = args[0].replace(/^jipsa:\/\/memo\//, "");
+      const wanted = memoLinkPattern.exec(args[0])?.[1] ?? args[0];
       result = memoView(
         new Workspace(repo).notes().find((memo) => memo.id === wanted) ??
           fail("Memo not found", "NOT_FOUND"),
@@ -1065,10 +1049,6 @@ try {
             "This memo cannot be handled from this conversation",
             "NOT_FOUND",
           );
-      if (id === "memoAttach" && memo.session_id)
-        fail(
-          "A memo attached to a conversation cannot be moved or detached. If it is no longer needed, mark it with memo done",
-        );
       if ((id === "memoEdit" || id === "memoDelete") && memo.author !== "ai")
         fail(
           "Memos written by the person cannot be edited or deleted. Once handled, mark them with memo done",
@@ -1097,7 +1077,7 @@ try {
                           ? { remind_on: args[1] === "none" ? null : args[1] }
                           : memoPlace(args[1], work)),
                     },
-                    editing ? "ai" : "user",
+                    "ai",
                   ).note,
             );
     } else fail(usage());

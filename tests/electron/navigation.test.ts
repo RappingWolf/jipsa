@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadRendererModule } from "./renderer-module";
+import { placeMove } from "../../packages/contracts/shared";
 function fixture() {
   const store = new Map<string, string>();
   const api = loadRendererModule(
@@ -137,4 +138,24 @@ test("a document state never inherits an earlier version's status", () => {
   assert.equal(api.documentState(current, versions).label, "재확인 필요");
   assert.equal(api.documentState(old, versions).status, "ready");
   assert.equal(api.latestDocuments(versions)[0].version, 2);
+});
+test("back and forward keys move between places, but not while typing in a field of the page or of a document", () => {
+  const page = { closest: () => null },
+    field = { closest: (s: string) => (s === ".xterm" ? null : field) },
+    terminal = { closest: () => terminal },
+    key = (target: object, mac: boolean, press: object, moved = false) =>
+      placeMove({ target, ...press } as unknown as KeyboardEvent, mac, moved);
+  assert.equal(key(page, true, { metaKey: true, key: "[" }), -1);
+  assert.equal(key(page, true, { metaKey: true, key: "]" }), 1);
+  assert.equal(key(field, true, { metaKey: true, key: "[" }), 0);
+  assert.equal(key(terminal, true, { metaKey: true, key: "[" }), -1);
+  assert.equal(key(page, false, { altKey: true, key: "ArrowLeft" }), -1);
+  assert.equal(key(page, false, { altKey: true, key: "ArrowRight" }), 1);
+  assert.equal(key(field, false, { altKey: true, key: "ArrowLeft" }), 0);
+  assert.equal(key(terminal, false, { altKey: true, key: "ArrowLeft" }), 0);
+  assert.equal(
+    key(terminal, false, { altKey: true, key: "ArrowLeft" }, true),
+    -1,
+  );
+  assert.equal(key(page, false, { key: "ArrowLeft" }), 0);
 });

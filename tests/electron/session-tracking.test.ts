@@ -527,6 +527,32 @@ test("session marks survive hiding and reopening, sort unneeded last, and never 
   }
 });
 
+test("a conversation ID written in other letter case belongs to the conversation that already has it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-id-case-")),
+    repo = new SqliteRepository(join(dir, "work.db"));
+  try {
+    const service = new Workspace(repo),
+      open = async () =>
+        (await service.dispatch("session", { agent: "claude", cwd: dir }))
+          .session,
+      a = await open(),
+      b = await open(),
+      id = "abcdef12-3456-4789-8abc-def123456789";
+    service.connectSession(a.id, { id, foreground: true });
+    assert.equal(
+      service.connectSession(b.id, {
+        id: id.toUpperCase(),
+        foreground: true,
+      }).id,
+      a.id,
+    );
+    assert.equal(service.session(b.id).provider_session_id ?? null, null);
+  } finally {
+    repo.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("version 9 migration preserves all old fields and never invents last-use timestamps", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-v10-")),
     file = join(dir, "work.db");

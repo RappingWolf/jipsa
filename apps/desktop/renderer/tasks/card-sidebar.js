@@ -1,6 +1,5 @@
 import { prChip, pullOf } from "./pr-state.js";
 import { button, dateBox, element, error, listing, rpc } from "../common.js";
-import { openDocument } from "../documents/index.js";
 import { t, uiLanguage } from "../i18n.js";
 import {
   prLinkStateNames,
@@ -8,7 +7,7 @@ import {
   taskStatusNames,
   taskTypeNames,
 } from "../packages/tasks/shared.js";
-import { documentLinkPattern } from "../packages/documents/shared.js";
+import { activateTerminalLink } from "../terminal/links.js";
 import { knownTags, tagEditor } from "../tags.js";
 import { openWorkTask } from "./decisions.js";
 import { taskLabel, taskStatusText, taskTypeName } from "./index.js";
@@ -410,9 +409,9 @@ export function taskSidebar(card) {
         () =>
           ref.kind === "doc"
             ? openDoc(ref.value)
-            : documentLinkPattern.test(ref.value)
+            : ref.value.startsWith("jipsa://")
               ? navigate(() =>
-                  openDocument(documentLinkPattern.exec(ref.value)[1]),
+                  activateTerminalLink({ metaKey: true }, ref.value),
                 )
               : window.jipsa.open(ref.value),
         "paper-text-button",
