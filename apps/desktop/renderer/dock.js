@@ -31,6 +31,7 @@ import { permissionKept } from "./terminal/permission.js";
 import { attachTerminalSearch } from "./terminal/search.js";
 import {
   closedText,
+  current,
   homeDirectory,
   openNew,
   refresh,
@@ -319,7 +320,10 @@ async function dockStream(sid, terminal, term, controller, caughtUp) {
 async function dockNew() {
   const { session } = await rpc("session", {
     agent: "shell",
-    cwd: startFolder(activeDocumentWork()) || homeDirectory,
+    cwd:
+      current?.session?.cwd ||
+      startFolder(activeDocumentWork()) ||
+      homeDirectory,
     work_id: activeDocumentWork() || undefined,
   });
   await refresh();

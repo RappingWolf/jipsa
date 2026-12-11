@@ -1,4 +1,15 @@
 export const imageMaxBytes = 20 * 1024 * 1024;
+export function imageType(bytes: Uint8Array) {
+  const text = (start: number, end: number) =>
+    String.fromCharCode(...bytes.subarray(start, end));
+  return [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => bytes[i] === byte)
+    ? "png"
+    : bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
+      ? "jpg"
+      : text(0, 4) === "RIFF" && text(8, 12) === "WEBP"
+        ? "webp"
+        : undefined;
+}
 export function bracketedPaste(text: string) {
   return "\x1b[200~" + text + "\x1b[201~";
 }

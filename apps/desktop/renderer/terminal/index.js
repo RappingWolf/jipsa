@@ -14,7 +14,11 @@ import { documentView } from "../documents/index.js";
 import { t } from "../i18n.js";
 import { insertMacroText, macroDestination } from "../macros/index.js";
 import { startedBefore } from "../packages/agents/shared.js";
-import { bracketedPaste, imageMaxBytes } from "../packages/contracts/shared.js";
+import {
+  bracketedPaste,
+  imageMaxBytes,
+  imageType,
+} from "../packages/contracts/shared.js";
 import {
   defaultTerminalSize,
   terminalSizeLimits,
@@ -629,13 +633,15 @@ function attachImages(files) {
   }
   state.inputQueue = state.inputQueue
     .then(async () => {
-      for (const file of images) {
+      const bytes = await Promise.all(
+        images.map(async (file) => new Uint8Array(await file.arrayBuffer())),
+      );
+      if (bytes.some((b) => !imageType(b)))
+        throw Error(t("PNG, JPEG, WebP 이미지를 사용하세요"));
+      for (const [i, file] of images.entries()) {
         if (g === generation)
           $("attachment-status").textContent = t("이미지를 준비하고 있습니다…");
-        const result = await window.jipsa.image(
-          state.sid,
-          new Uint8Array(await file.arrayBuffer()),
-        );
+        const result = await window.jipsa.image(state.sid, bytes[i]);
         await rpc("input", {
           session: state.sid,
           terminal_id: state.runtimeId,

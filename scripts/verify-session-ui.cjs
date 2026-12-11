@@ -570,6 +570,25 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
         await win.webContents.executeJavaScript(`(async()=>{
           const wait=ms=>new Promise(r=>setTimeout(r,ms));
           const until=async(check,label)=>{for(let i=0;i<960;i++){if(check())return;await wait(50)}throw Error(label)};
+          await until(()=>current?.session?.runtime==='running'&&terminalSessions.get(selected)?.ready,'running conversation after reload');
+          const shot=document.createElement('canvas');shot.width=4;shot.height=4;const png=await new Promise(r=>shot.toBlob(r,'image/png'));
+          const mixed=new DataTransfer();mixed.items.add(new File([png],'ok.png',{type:'image/png'}));mixed.items.add(new File([new Uint8Array([71,73,70,56,57,97])],'anim.gif',{type:'image/gif'}));
+          $('terminal-area').dispatchEvent(new ClipboardEvent('paste',{clipboardData:mixed,bubbles:true,cancelable:true}));
+          await until(()=>$('attachment-status').textContent===t('이미지 첨부 실패'),'pasting a PNG with a GIF is refused');
+        })()`);
+        const attached = path.join(dir, "attachments");
+        if (
+          fs.existsSync(attached) &&
+          fs
+            .readdirSync(attached, { recursive: true })
+            .some((name) => String(name).endsWith(".png"))
+        )
+          throw Error(
+            "a PNG pasted together with a GIF was sent before the GIF was refused",
+          );
+        await win.webContents.executeJavaScript(`(async()=>{
+          const wait=ms=>new Promise(r=>setTimeout(r,ms));
+          const until=async(check,label)=>{for(let i=0;i<960;i++){if(check())return;await wait(50)}throw Error(label)};
           const assert=(ok,label)=>{if(!ok)throw Error(label)};
           await until(()=>current?.session?.runtime==='running'&&terminalSessions.get(selected)?.ready,'running conversation after reload');
           const hints=[];new MutationObserver(()=>hints.push($('attachment-status').textContent)).observe($('attachment-status'),{childList:true,characterData:true,subtree:true});
@@ -919,6 +938,7 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           $('dock-new').click();
           [...document.querySelectorAll('#dock-pane > .navigation-menu button')].find(b=>b.textContent===t('새 터미널')).click();
           await until(()=>dockSessions().length===2&&listing.sessions.find(item=>item.id===dock.sid)?.runtime==='running','second side terminal did not start');
+          assert(listing.sessions.find(item=>item.id===dock.sid).cwd===current.session.cwd,'a new side terminal opens in the selected conversation folder: '+listing.sessions.find(item=>item.id===dock.sid).cwd+' vs '+current.session.cwd);
           assert($('dock-terminal').querySelectorAll('.terminal-find').length===1,'the previous side terminal left its search box behind');
           dock.term.input('exit\\r');
           await until(()=>dockSessions().length===1&&$('dock-tabs').children.length===1&&dock.sid===dockSessions()[0].id,'exit left its side tab');

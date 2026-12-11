@@ -170,17 +170,6 @@ export function calendarDate(value: unknown): value is string {
     new Date(value).toISOString().startsWith(value)
   );
 }
-export function imageType(bytes: Uint8Array) {
-  const text = (start: number, end: number) =>
-    String.fromCharCode(...bytes.subarray(start, end));
-  return [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => bytes[i] === byte)
-    ? "png"
-    : bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
-      ? "jpg"
-      : text(0, 4) === "RIFF" && text(8, 12) === "WEBP"
-        ? "webp"
-        : undefined;
-}
 export * from "./commands";
 export * from "./shared";
 export const launcherArgumentsVariable = "JIPSA_ARGV";
