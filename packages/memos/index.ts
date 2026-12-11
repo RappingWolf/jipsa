@@ -15,6 +15,7 @@ import {
 export {
   memoAuthors,
   memoBlank,
+  memoLink,
   memoLinkPattern,
   memoStatuses,
   openMemo,

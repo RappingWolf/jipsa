@@ -758,6 +758,21 @@ test("a memo stuck on a conversation stays with that conversation: it keeps its 
       "2026-11-21",
     );
     assert.equal(dated.remind_on, "2026-11-21");
+    assert.equal(
+      app.notes().find((item) => item.id === dated.id)?.session_id,
+      there,
+      "a memo added without --to sticks on the conversation's screen",
+    );
+    for (const result of [
+      dated,
+      run(there, "edit", dated.id, "금요일에 꼭 보기"),
+      run(there, "remind", dated.id, "2026-11-21"),
+    ])
+      assert.ok(
+        result.link === "jipsa://memo/" + dated.id &&
+          result.next.includes(result.link),
+        "the AI is told to give the person the memo link",
+      );
     assert.deepEqual(
       run(there, "list").map((memo: { remind_on: string }) => memo.remind_on),
       ["2026-11-21", null],

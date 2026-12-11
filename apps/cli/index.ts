@@ -37,7 +37,9 @@ import {
   taskReviewsPr,
   documentLink,
   documentLinkPattern,
+  memoLink,
   memoLinkPattern,
+  openMemo,
 } from "../../packages/application";
 import { SqliteRepository } from "../../packages/persistence";
 import {
@@ -90,6 +92,23 @@ function orderHint(
     edges.length > 0 &&
     deployOrderRequest(deploy, edges, open.why ?? "", false, english)
   );
+}
+function memoPlaced(memo: Data) {
+  const link = memoLink(memo.id),
+    place = memo.session_id
+      ? memo.board === null || memo.board === undefined
+        ? "on this conversation's screen"
+        : "on a step board of this conversation"
+      : memo.task !== null && memo.task !== undefined
+        ? `on card #${memo.task} (jipsa://task/${memo.task})`
+        : memo.work_id
+          ? "in this Work's memo list, not on any screen"
+          : "in the memo panel only, not on any screen";
+  return withNext({ ...memoView(memo), link, place }, [
+    `In your answer, tell the person where the memo is and give its link: it is ${place}, ${link}.`,
+    memo.remind_on &&
+      `It also shows under 'Note reminders' (in the Korean app '리마인더(메모)') on the left until ${memo.remind_on}.`,
+  ]);
 }
 function withNext(result: Data, notes: unknown[]) {
   const next = notes.filter(Boolean).join(" ");
@@ -995,13 +1014,17 @@ try {
           ? { agents: workspace.runningAgents(s.id) }
           : workspace.endAgent(s.id, args[0]);
     } else if (id === "memoAdd")
-      result = memoView(
+      result = memoPlaced(
         new Workspace(repo).saveMemo(
           {
             content: args[0],
             ...(o.has("--name") ? { name: o.get("--name")![0] } : {}),
             ...(o.has("--remind") ? { remind_on: o.get("--remind")![0] } : {}),
-            ...memoPlace(o.get("--to")?.[0], work, session),
+            ...memoPlace(
+              o.get("--to")?.[0] ?? (session ? "conversation" : undefined),
+              work,
+              session,
+            ),
           },
           "ai",
         ).note,
@@ -1014,8 +1037,7 @@ try {
         .notes()
         .filter(
           (memo) =>
-            memo.status === "open" &&
-            !memo.archived &&
+            openMemo(memo) &&
             (!memo.session_id || (!other && memo.session_id === session)) &&
             (other
               ? memo.work_id === other
@@ -1057,29 +1079,31 @@ try {
       result =
         id === "memoDelete"
           ? space.deleteMemo(memo.id, dirname(database))
-          : memoView(
-              id === "memoDone"
-                ? space.memoState({
+          : id === "memoDone"
+            ? memoView(
+                space.memoState({
+                  id: memo.id,
+                  version: memo.version,
+                  status: "done",
+                }).note,
+              )
+            : memoPlaced(
+                space.saveMemo(
+                  {
                     id: memo.id,
                     version: memo.version,
-                    status: "done",
-                  }).note
-                : space.saveMemo(
-                    {
-                      id: memo.id,
-                      version: memo.version,
-                      content: editing ? args[1] : memo.content,
-                      ...(editing
-                        ? o.has("--name")
-                          ? { name: o.get("--name")![0] }
-                          : {}
-                        : id === "memoRemind"
-                          ? { remind_on: args[1] === "none" ? null : args[1] }
-                          : memoPlace(args[1], work)),
-                    },
-                    "ai",
-                  ).note,
-            );
+                    content: editing ? args[1] : memo.content,
+                    ...(editing
+                      ? o.has("--name")
+                        ? { name: o.get("--name")![0] }
+                        : {}
+                      : id === "memoRemind"
+                        ? { remind_on: args[1] === "none" ? null : args[1] }
+                        : memoPlace(args[1], work)),
+                  },
+                  "ai",
+                ).note,
+              );
     } else fail(usage());
     console.log(JSON.stringify(result));
   }

@@ -975,7 +975,7 @@ export const commands = {
     words: ["memo", "add"],
     workless: true,
     about:
-      "Leaves something for the person to look at later as a memo. Attach it to the Work, a card or this conversation's screen with --to, and when the person names a time to look again, add a date with --remind. The text is rendered as Markdown, so write several items as a table (| col | col |) or a list, and addresses as [text](address). Choose the columns to fit the content.",
+      "Leaves something for the person to look at later as a memo. It sticks on this conversation's screen; attach it to the Work or a card with --to only when the person asks, and when the person names a time to look again, add a date with --remind. The text is rendered as Markdown, so write several items as a table (| col | col |) or a list, and addresses as [text](address). Choose the columns to fit the content.",
     args: ["TEXT"],
     options: {
       "--name": { ...text, help: "Memo name" },
@@ -985,7 +985,7 @@ export const commands = {
       },
       "--to": {
         value: "work|N|conversation",
-        help: "Where to attach: work=this Work, N=a card number of this Work, conversation=this conversation's screen (something the person should keep seeing during the conversation); without it, attached nowhere",
+        help: "Where to attach: work=this Work's memo list (not on screen), N=a card number of this Work, conversation=this conversation's screen; without it, this conversation's screen",
       },
     },
   },

@@ -1068,7 +1068,7 @@ export {
   taskLinksOf,
   taskReviewsPr,
 } from "../tasks";
-export { memoLinkPattern } from "../memos";
+export { memoLink, memoLinkPattern, openMemo } from "../memos";
 export { stepBoardAsk, stepBoardAskPrompt } from "./ask";
 
 export {

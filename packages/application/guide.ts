@@ -21,7 +21,7 @@ Board and cards: jipsa board · task N · task add "summary" --why … --criteri
 Card record: jipsa task note N --did "what you did" --met K "result" --see "where to look" --plan "title" "content" --append "note" --link URL "description" --pr URL; when merged --pr-state URL merged --merged service@commit; screens --image file "description"
 Documents: jipsa list · save kind file --purpose "purpose" --folder "folder" · read ID · diff ID · status ID · notes ID · note reply NOTE_ID "response" (the person resolves)
 Deploys (cards only, no Stories): jipsa deploy list · deploy add "11-10" N --service service:earlier-service@commit · deploy mark "11-10" api deployed · deploy remove "11-10" N; cautions go in task note N --deploy-note
-Memos (Markdown, tables): jipsa memo add "content" --to work|N|conversation --remind YYYY-MM-DD · memo list · memo edit ID · memo done
+Memos (Markdown, tables): jipsa memo add "content" (on this conversation's screen; --to work|N only when asked) --remind YYYY-MM-DD · memo list · memo edit ID · memo done
 Conversation: jipsa conversation rename|move|leave · continue · agent list|done · tag add · guide · update · notify · daily (daily report)
 Other Works: only read them with board · task N · memo list --work "Work"; write what they should fix on a card and hand it over with task send.`;
 }
