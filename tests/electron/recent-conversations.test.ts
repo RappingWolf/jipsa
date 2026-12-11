@@ -49,7 +49,19 @@ test("recent conversations of a folder are listed newest first with the first th
           isSidechain: true,
           message: { content: "하위 대화가 받은 일" },
         }) +
-        line({ type: "user", message: { content: "사람의 첫 질문" } }),
+        line({
+          type: "user",
+          message: {
+            content:
+              'Another Claude session sent a message:\n<teammate-message teammate_id="a">보고</teammate-message>',
+          },
+        }) +
+        line({
+          type: "user",
+          message: {
+            content: "<pasted_content>로그</pasted_content> 사람의 첫 질문",
+          },
+        }),
     );
     utimesSync(join(project, "cccc.jsonl"), 500, 500);
     utimesSync(join(project, "aaaa.jsonl"), 1000, 1000);
@@ -59,7 +71,7 @@ test("recent conversations of a folder are listed newest first with the first th
       [
         ["bbbb", "새 질문", 2000],
         ["aaaa", "오래된 질문", 1000],
-        ["cccc", "사람의 첫 질문", 500],
+        ["cccc", "<pasted_content>로그</pasted_content> 사람의 첫 질문", 500],
       ],
     );
     const day = join(dir, "codex", "sessions", "2026", "10", "29");
@@ -84,8 +96,17 @@ test("recent conversations of a folder are listed newest first with the first th
             payload: {
               type: "message",
               role: "user",
-              content: [{ type: "input_text", text: said }],
+              content: [
+                {
+                  type: "input_text",
+                  text: "# AGENTS.md instructions for /work",
+                },
+              ],
             },
+          }) +
+          line({
+            type: "event_msg",
+            payload: { type: "user_message", message: said },
           }),
       );
     rollout("rollout-1-codex111.jsonl", cwd, "Codex 질문");

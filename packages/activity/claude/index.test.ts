@@ -617,11 +617,16 @@ test("a sub-agent hand-back or task notice is not the person's question, so the 
       user(9, "<task-notification>\n<status>completed</status>", {
         origin: { kind: "task-notification" },
       }) +
-      answer(10, "끝났어요"),
+      answer(10, "끝났어요") +
+      user(
+        11,
+        'Another Claude session sent a message:\n<teammate-message teammate_id="a2">\n다 봤습니다\n</teammate-message>',
+      ) +
+      answer(12, "모두 끝났어요"),
   );
   assert.deepEqual(
     activity.boards(session).map((b) => [b.question, b.answer]),
-    [["빈 문자열의 길이를 물어봐 주세요", "끝났어요"]],
+    [["빈 문자열의 길이를 물어봐 주세요", "모두 끝났어요"]],
   );
   rmSync(root, { recursive: true });
 });

@@ -7,7 +7,7 @@ import {
   statSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { texts } from "./claude";
+import { claudeSaid, codexSaid } from "./find";
 import { basename, join } from "node:path";
 
 export function transcriptRoots() {
@@ -40,7 +40,8 @@ function head(file: string, bytes = 256 * 1024) {
   }
 }
 
-function firstUserText(lines: string[]) {
+function firstUserText(lines: string[], agent: string) {
+  const said = agent === "claude" ? claudeSaid : codexSaid;
   for (const line of lines) {
     let entry;
     try {
@@ -48,20 +49,8 @@ function firstUserText(lines: string[]) {
     } catch {
       continue;
     }
-    const text = (
-      entry.type === "user"
-        ? entry.isMeta || entry.isSidechain || entry.isCompactSummary
-          ? ""
-          : texts(entry.message?.content)
-        : entry.type === "response_item" &&
-            entry.payload?.type === "message" &&
-            entry.payload.role === "user"
-          ? entry.payload.content
-              .map((part: { text?: string }) => part.text ?? "")
-              .join(" ")
-          : ""
-    ).trim();
-    if (text && !text.startsWith("<")) return text.slice(0, 80);
+    const text = said(entry)[0]?.trim();
+    if (text) return text.slice(0, 80);
   }
   return "";
 }
@@ -102,5 +91,9 @@ export function recentConversations(agent: string, cwd: string, limit = 10) {
     .map((f) => ({ ...f, at: statSync(f.file).mtimeMs / 1000 }))
     .sort((a, b) => b.at - a.at)
     .slice(0, limit)
-    .map((f) => ({ id: f.id, at: f.at, first: firstUserText(head(f.file)) }));
+    .map((f) => ({
+      id: f.id,
+      at: f.at,
+      first: firstUserText(head(f.file), agent),
+    }));
 }

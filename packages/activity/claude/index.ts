@@ -36,7 +36,7 @@ export function queuedPrompt(entry: Data): string | null {
 }
 
 export const injectedTurn =
-  /^\s*(<(agent-message|teammate-message|task-notification)[\s>]|\[(Subagent hand-back|SYSTEM NOTIFICATION)\b)/;
+  /^\s*(Another Claude session sent a message:\s*)?(<(agent-message|teammate-message|task-notification)[\s>]|\[(Subagent hand-back|SYSTEM NOTIFICATION)\b)/;
 const guideStart = "\n\n" + workGuide().slice(0, 40);
 export const withoutGuide = (text: string) => text.split(guideStart)[0];
 export const commandLine =

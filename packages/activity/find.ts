@@ -53,9 +53,9 @@ function codexTexts(entry: Data): [ActivityFound["who"], string][] {
   return item.type === "AgentMessage" ? [["ai", text]] : [];
 }
 
-const claudeSaid = (entry: Data) =>
+export const claudeSaid = (entry: Data) =>
   claudeTexts(entry).flatMap(([who, text]) => (who === "user" ? [text] : []));
-const codexSaid = (entry: Data) =>
+export const codexSaid = (entry: Data) =>
   codexTexts(entry).flatMap(([who, text]) => (who === "user" ? [text] : []));
 
 function lastLines(file: string, chunks: number) {
