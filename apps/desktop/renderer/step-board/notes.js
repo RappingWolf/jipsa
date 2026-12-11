@@ -2,7 +2,11 @@ import { $, button, element, error, rpc } from "../common.js";
 import { fillMarkdown } from "../documents/markdown.js";
 import { languageText, t } from "../i18n.js";
 import { memoDeleteAsked, memoSave, memoTools } from "../memos/save.js";
-import { memoMaxLength, openMemo } from "../packages/memos/shared.js";
+import {
+  memoBlank,
+  memoMaxLength,
+  openMemo,
+} from "../packages/memos/shared.js";
 import { noteColors } from "../packages/contracts/shared.js";
 import { stepBoardDraw } from "./index.js";
 import {
@@ -370,7 +374,7 @@ function shelf(b, k) {
       saved(async () => {
         const { board, step, place, color } = view.draft;
         view.draft = null;
-        if (text)
+        if (!memoBlank(text))
           await rpc("memo_save", {
             content: text,
             session_id: stepBoardState.session,

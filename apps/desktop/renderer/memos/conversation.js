@@ -11,7 +11,11 @@ import { fillMarkdown } from "../documents/markdown.js";
 import { t } from "../i18n.js";
 import { menuAt } from "../menu-at.js";
 import { navigationAction } from "../navigation.js";
-import { memoOpacityMin, memoStatuses } from "../packages/memos/shared.js";
+import {
+  memoBlank,
+  memoOpacityMin,
+  memoStatuses,
+} from "../packages/memos/shared.js";
 import { noteColorNames, noteColors } from "../packages/contracts/shared.js";
 import { viewChoice } from "../settings/choices.js";
 import {
@@ -454,7 +458,11 @@ $("conversation-memo").onclick = () => {
   };
   field.onblur = async () => {
     try {
-      await saveMemo({ content: field.value.trim() }, { session_id: session });
+      if (!memoBlank(field.value))
+        await saveMemo(
+          { content: field.value.trim() },
+          { session_id: session },
+        );
     } catch (e) {
       error(e);
     }

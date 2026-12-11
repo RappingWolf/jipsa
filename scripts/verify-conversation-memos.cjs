@@ -44,11 +44,9 @@ const helpers = `
           {const blank=document.querySelector('#conversation-memos textarea');
             assert(blank.placeholder==='바깥을 누르면 붙습니다','the new note says a click outside sticks it');
             blank.dispatchEvent(new Event('blur'));
-            await wait(async()=>(await rpc('memo_list')).notes.some(n=>n.content===''&&n.session_id===${JSON.stringify(here)})&&papers().length===1,'a note with nothing written still sticks on the conversation');
-            const empty=papers()[0];
-            assert(empty.querySelector('.memo-text').getBoundingClientRect().height>10,'an empty note keeps a line of height to click');
-            [...empty.querySelectorAll('.conversation-memo-foot button')].find(b=>b.textContent==='지우기').click();
-            await wait(async()=>!(await rpc('memo_list')).notes.length&&papers().length===0,'deleting the only note right after adding it takes it off the screen');}
+            await wait(()=>!document.querySelector('#conversation-memos textarea'),'clicking outside an empty new note closes it');
+            await new Promise(r=>setTimeout(r,300));
+            assert(!(await rpc('memo_list')).notes.length&&papers().length===0,'a new note with nothing written does not stick on the conversation');}
           add.click();
           {const dropped=document.querySelector('#conversation-memos textarea');
             dropped.value='쓰다 만 글';
