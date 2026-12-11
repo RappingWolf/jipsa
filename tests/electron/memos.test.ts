@@ -763,6 +763,13 @@ test("a memo stuck on a conversation stays with that conversation: it keeps its 
       there,
       "a memo added without --to sticks on the conversation's screen",
     );
+    const unknown = run("0000-not-here", "add", "다른 DB의 대화에서");
+    assert.equal(
+      unknown.conversation,
+      false,
+      "a conversation this database does not know leaves the memo unattached",
+    );
+    run("0000-not-here", "done", unknown.id);
     for (const result of [
       dated,
       run(there, "edit", dated.id, "금요일에 꼭 보기"),

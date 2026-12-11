@@ -1021,7 +1021,7 @@ try {
             ...(o.has("--name") ? { name: o.get("--name")![0] } : {}),
             ...(o.has("--remind") ? { remind_on: o.get("--remind")![0] } : {}),
             ...memoPlace(
-              o.get("--to")?.[0] ?? (session ? "conversation" : undefined),
+              o.get("--to")?.[0] ?? (row ? "conversation" : undefined),
               work,
               session,
             ),
