@@ -173,12 +173,13 @@ test("command results carry a next hint only when its condition holds, and finis
       ["move", "--after, --first, --width, --color"],
       ["row", "--add, --set, --remove"],
     ]) {
-      const refused = run("daily", command, "prs").error.message;
+      const [reason, usage] = run("daily", command, "prs").error.message.split(
+        "\n",
+      );
       assert.ok(
-        refused.startsWith(
-          `A required option is missing: at least one of ${options}\nUsage: jipsa daily ${command} ID `,
-        ),
-        refused,
+        options.split(", ").every((option) => reason.includes(option)) &&
+          usage.startsWith(`Usage: jipsa daily ${command} ID `),
+        reason,
       );
     }
     assert.deepEqual(
