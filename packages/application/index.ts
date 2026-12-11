@@ -1047,7 +1047,13 @@ export {
   documentLinkPattern,
   isHtmlDocument,
 } from "../documents";
-export { workGuide, workContext, readWorkAgain } from "./guide";
+export {
+  workGuide,
+  workContext,
+  readWorkAgain,
+  withGuide,
+  withoutGuide,
+} from "./guide";
 export { WorkingCopies } from "./working-copies";
 export { WorkTasks, namedWork } from "./work-tasks";
 export { replyOnTask, taskReply } from "./task-reply";

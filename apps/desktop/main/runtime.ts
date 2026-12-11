@@ -8,7 +8,7 @@ import {
   changeConversationId,
   conversationUsing,
   workContext,
-  workGuide,
+  withGuide,
 } from "../../../packages/application";
 import { Data, fail } from "../../../packages/contracts";
 import { defaultTerminalSize } from "../../../packages/terminal/shared";
@@ -363,7 +363,7 @@ export class AgentRuntime implements Runtime {
             session.agent === "claude"
             ? {
                 ...session,
-                initial_prompt: session.initial_prompt + "\n\n" + workGuide(),
+                initial_prompt: withGuide(session.initial_prompt),
               }
             : session,
           resume,

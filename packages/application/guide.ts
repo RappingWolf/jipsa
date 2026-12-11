@@ -3,6 +3,9 @@ export const readWorkAgain =
 export function workContext(title: string, guide = workGuide()) {
   return `This conversation belongs to the Work "${title}". Read jipsa work and jipsa board, then continue.\nReply in the language of the person's own latest message, not the language of the Work, cards, documents or this guide: if they wrote in English, reply in English.\n${guide}`;
 }
+const guideStart = () => "\n\n" + workGuide().slice(0, 40);
+export const withGuide = (prompt: string) => prompt + "\n\n" + workGuide();
+export const withoutGuide = (text: string) => text.split(guideStart())[0];
 export function workGuide() {
   return `1. Several conversations handle one Work, in turn or together, and what earlier conversations did is on the board, cards and documents. Do not start over or suggest a new Work; read jipsa board first and continue. For a card you take on, read task N and its attachments first.
 2. You manage the board, Tasks, documents, deploys and memos with jipsa commands, and you also do yourself what the person would otherwise do in the app. Before starting work that is not on the board, add it with task add.

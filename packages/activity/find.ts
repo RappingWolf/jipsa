@@ -1,13 +1,8 @@
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { Data, fail } from "../contracts";
 import { ActivityFound } from "../application/ports";
-import {
-  commandLine,
-  personSaid,
-  queuedPrompt,
-  texts,
-  withoutGuide,
-} from "./claude";
+import { commandLine, personSaid, queuedPrompt, texts } from "./claude";
+import { withoutGuide } from "../application";
 import { codexInjectedTurn } from "./codex";
 
 const chunkSize = 4 << 20,

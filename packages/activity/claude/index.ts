@@ -1,6 +1,6 @@
 import { Data } from "../../contracts";
 import { ActivityDetail, ActivityKind } from "../../application/ports";
-import { workGuide } from "../../application";
+import { withoutGuide } from "../../application";
 import { BoardLog, Located } from "../step-boards";
 import { claudeToolKinds } from "../shared";
 
@@ -37,8 +37,6 @@ export function queuedPrompt(entry: Data): string | null {
 
 export const injectedTurn =
   /^\s*(Another Claude session sent a message:\s*)?(<(agent-message|teammate-message|task-notification)[\s>]|\[(Subagent hand-back|SYSTEM NOTIFICATION)\b)/;
-const guideStart = "\n\n" + workGuide().slice(0, 40);
-export const withoutGuide = (text: string) => text.split(guideStart)[0];
 export const commandLine =
   /^(<(bash|command|local-command)|\[Request interrupted)/;
 export const personSaid = (entry: Data, text: string) =>
