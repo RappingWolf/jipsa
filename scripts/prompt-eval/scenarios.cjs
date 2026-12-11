@@ -1,4 +1,6 @@
 const { taskClosed } = require("../../dist/packages/tasks");
+const { deployOrderRequest } = require("../../dist/packages/deploys/shared");
+const orderEdges = [{ from: "orders", to: "gateway" }];
 const open = (t) => t && !taskClosed(t);
 const byNumber = (state, n) => state.tasks.find((t) => t.number === n);
 const noDuplicates = (state, check) => {
@@ -259,9 +261,7 @@ module.exports = {
   },
   deployWhy: {
     seed: orderSeed(),
-    messages: [
-      '"11-10 배포" 배포에서 이 업무의 배포 순서 선정 사유가 비어 있습니다. 지금 순서: orders → gateway. 카드와 코드에서 왜 이 순서인지 확인해 jipsa deploy why "11-10 배포" "사유"로 화살표마다 한 줄씩 "앞 → 뒤: 어기면 깨지는 것"을 적어 주세요. 순서가 틀렸으면 고치기 전에 알려 주세요.',
-    ],
+    messages: [deployOrderRequest("11-10 배포", orderEdges, "", true)],
     checks: orderChecks((why) => /orders|gateway|status_detail/.test(why)),
   },
   deployPairWhy: {
@@ -421,7 +421,7 @@ module.exports = {
   deployWhyRevise: {
     seed: orderSeed("이름 가나다 순"),
     messages: [
-      '"11-10 배포" 배포에서 이 업무의 배포 순서 선정 사유를 다시 봐 주세요. 지금 순서: orders → gateway. 지금 사유: 이름 가나다 순. 카드와 코드에서 순서와 사유가 맞는지 확인하고, 고칠 것이 있으면 jipsa deploy why "11-10 배포" "사유"로 화살표마다 한 줄씩 "앞 → 뒤: 어기면 깨지는 것"이 되게 고쳐 주세요. 순서 자체가 틀렸으면 고치기 전에 알려 주세요.',
+      deployOrderRequest("11-10 배포", orderEdges, "이름 가나다 순", true),
     ],
     checks: orderChecks(
       (why) => !/가나다/.test(why) && /orders|gateway|status_detail/.test(why),
