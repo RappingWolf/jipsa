@@ -133,12 +133,13 @@ export function conversationFind(term, session, reveal) {
     timer = setTimeout(() => search(true).catch(error), 250);
   };
   input.onkeydown = (event) => {
-    if (event.isComposing) return;
-    if (event.key === "Escape") close();
-    if (event.key !== "Enter") return;
+    if (event.isComposing || event.key !== "Enter") return;
     event.preventDefault();
     clearTimeout(timer);
     search(true).catch(error);
+  };
+  panel.onkeydown = (event) => {
+    if (event.key === "Escape" && !event.isComposing) close();
   };
   term.element.after(panel);
   return {

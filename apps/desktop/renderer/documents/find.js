@@ -55,10 +55,11 @@ const shut = button("×", close, "document-find-close");
 shut.title = t("닫기") + " · Esc";
 bar.append(input, count, up, down, shut);
 input.oninput = () => find(0);
+bar.onkeydown = (event) => {
+  if (event.key === "Escape" && !event.isComposing) close();
+};
 input.onkeydown = (event) => {
-  if (event.isComposing) return;
-  if (event.key === "Escape") close();
-  if (event.key !== "Enter") return;
+  if (event.isComposing || event.key !== "Enter") return;
   event.preventDefault();
   find(event.shiftKey ? -1 : 1);
 };

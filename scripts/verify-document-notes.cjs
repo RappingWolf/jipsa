@@ -397,9 +397,12 @@ process.stdin.on('data',data=>{fs.appendFileSync(${JSON.stringify(capture)},data
             const input=bar.querySelector('input');input.value=${JSON.stringify(query)};input.dispatchEvent(new Event('input'));
             await until(()=>count()===${JSON.stringify(found)},'find across formatting, beside a letter whose lowercase is longer, and not across paragraphs: '+${JSON.stringify(query)}+' '+count());
           })()`);
+        await win.webContents.executeJavaScript(
+          `document.querySelector('.document-find button').focus()`,
+        );
         await user.key("Escape", "Escape");
         await win.webContents.executeJavaScript(`(async()=>{${until}
-          await until(()=>bar.hidden&&!marks('document-find')&&!marks('document-find-now'),'Esc closes the bar and clears the highlights');
+          await until(()=>bar.hidden&&!marks('document-find')&&!marks('document-find-now'),'Esc on a button of the bar closes it and clears the highlights');
           assert(document.activeElement!==bar.querySelector('input'),'Esc gives focus back');
         })()`);
         await win.webContents.executeJavaScript(`(async()=>{${until}

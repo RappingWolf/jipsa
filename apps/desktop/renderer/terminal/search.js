@@ -72,10 +72,11 @@ export function attachTerminalSearch(term, send, agent, session) {
     count.textContent = input.value ? resultIndex + 1 + "/" + resultCount : "";
   });
   input.oninput = () => find(true);
+  bar.onkeydown = (event) => {
+    if (event.key === "Escape" && !event.isComposing) close();
+  };
   input.onkeydown = (event) => {
-    if (event.isComposing) return;
-    if (event.key === "Escape") close();
-    if (event.key !== "Enter") return;
+    if (event.isComposing || event.key !== "Enter") return;
     event.preventDefault();
     find(!event.shiftKey);
   };

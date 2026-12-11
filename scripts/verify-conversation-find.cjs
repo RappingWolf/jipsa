@@ -115,8 +115,8 @@ process.stdout.write('검증용 CLI — 실제 AI 아님\\r\\n> 재시도 횟수
           assert(panel().hidden&&!window.stepBoardOpened,'the find window closes and the Step board stays shut');
           assert(top<at&&line,'the terminal scrolls up to the question line: '+at+'→'+top);
           assert(terminal.getSelection()==='재시도 횟수를 설정으로 빼 줘'&&bar().querySelector('input').value===terminal.getSelection(),'the question line is highlighted: '+terminal.getSelection());
-          bar().querySelector('input').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-          assert(bar().hidden&&!terminal.hasSelection(),'Escape closes the terminal find bar and clears the line it selected: '+terminal.getSelection());
+          bar().querySelector('button').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+          assert(bar().hidden&&!terminal.hasSelection(),'Escape on a button of the terminal find bar closes it and clears the line it selected: '+terminal.getSelection());
           press();
           await wait(()=>!panel().hidden,'the shortcut opens the find window again');
           rows()[1].click();
@@ -127,8 +127,8 @@ process.stdout.write('검증용 CLI — 실제 AI 아님\\r\\n> 재시도 횟수
           assert(rows()[0].textContent.includes('반복 30'),'the newest match is on top');
           panel().querySelector('.conversation-find-more').click();
           await wait(()=>rows().length===30&&!panel().querySelector('.conversation-find-more'),'searching further back brings the rest');
-          panel().querySelector('input').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-          await wait(()=>panel().hidden,'Escape closes the find window');
+          rows()[0].dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+          await wait(()=>panel().hidden,'Escape on a result closes the find window');
           press();
           await wait(()=>!panel().hidden,'the shortcut opens the find window again');
           panel().querySelector('input').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
