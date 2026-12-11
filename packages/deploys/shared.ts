@@ -103,9 +103,11 @@ export function deployOrderRequest(
   )
     .map(translate)
     .join(" ")
-    .replaceAll("{name}", name)
-    .replace("{order}", edges.map((e) => e.from + " → " + e.to).join(", "))
-    .replace("{why}", why.replaceAll("\n", " / "));
+    .replaceAll("{name}", () => name)
+    .replace("{order}", () =>
+      edges.map((e) => e.from + " → " + e.to).join(", "),
+    )
+    .replace("{why}", () => why.replaceAll("\n", " / "));
 }
 export function looseDeployKey(number: number) {
   return "L" + number;

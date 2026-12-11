@@ -1099,6 +1099,21 @@ test("step numbers order services only inside their own card, a refused loop nam
       "the AI is asked about the order in the words the deploy window sends: " +
         ordered.next,
     );
+    assert.ok(
+      deployOrderRequest(
+        "$& 배포",
+        [{ from: "a", to: "b" }],
+        "비용 $$ 표기",
+        true,
+      ).includes('"$& 배포"') &&
+        deployOrderRequest(
+          "d",
+          [{ from: "a", to: "b" }],
+          "비용 $$ 표기",
+          true,
+        ).includes("비용 $$ 표기"),
+      "a deploy name or reason with $ signs is quoted as written",
+    );
     const loop = add(
       hook,
       "--service",
