@@ -19,10 +19,7 @@ import {
 } from "../../packages/documents/shared";
 import { workStatuses, workStatusNames } from "../../packages/works/shared";
 import { memoMaxLength } from "../../packages/memos/shared";
-import {
-  conversationTitleMaxLength,
-  sessionMarkNames,
-} from "../../packages/conversations/shared";
+import { sessionMarkNames } from "../../packages/conversations/shared";
 import {
   deployNameMaxLength,
   deployStateNames,
@@ -33,6 +30,7 @@ import {
   taskTitleMaxLength,
 } from "../../packages/tasks/shared";
 import {
+  conversationTitleMaxLength,
   activityAgentStates,
   activityKinds,
   imageMaxBytes,

@@ -1,4 +1,5 @@
 export const imageMaxBytes = 20 * 1024 * 1024;
+export const conversationTitleMaxLength = 120;
 export function imageType(bytes: Uint8Array) {
   const text = (start: number, end: number) =>
     String.fromCharCode(...bytes.subarray(start, end));
@@ -1302,8 +1303,7 @@ export const translations: Record<string, string> = {
     "The Task changed. Reload the latest state",
   "배포가 변경되었습니다. 최신 상태를 조회하세요":
     "The deploy changed. Reload the latest state",
-  "대화 이름은 120자 이내로 입력하세요":
-    "Conversation name must be up to 120 characters",
+  [`대화 이름은 ${conversationTitleMaxLength}자 이내로 입력하세요`]: `Conversation name must be up to ${conversationTitleMaxLength} characters`,
   "배포 이름은 60자 이내로 적으세요": "Deploy name must be up to 60 characters",
   "배포 이름을 적으세요": "Write a deploy name",
   "배포 예정일은 2026-11-04처럼 적으세요":

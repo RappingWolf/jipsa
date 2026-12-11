@@ -39,10 +39,10 @@ import {
   startedBefore,
 } from "./packages/agents/shared.js";
 import {
-  conversationTitleMaxLength,
   sessionMarkNames,
   sessionMarks,
 } from "./packages/conversations/shared.js";
+import { conversationTitleMaxLength } from "./packages/contracts/shared.js";
 import { defaultTerminalSize } from "./packages/terminal/shared.js";
 import { stepBoardShowAgent } from "./step-board/index.js";
 import { stepBoardOpen } from "./step-board/pane.js";

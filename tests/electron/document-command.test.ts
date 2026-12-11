@@ -645,6 +645,7 @@ test("a continued conversation that fails to start is tried once and its error s
         "./macros/index.js": {},
         "./navigation.js": { navigationBusy: () => true },
         "./packages/agents/shared.js": {},
+        "./packages/contracts/shared.js": {},
         "./packages/conversations/shared.js": {},
         "./packages/terminal/shared.js": { defaultTerminalSize },
         "./time.js": {},

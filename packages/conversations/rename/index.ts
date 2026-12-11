@@ -1,5 +1,9 @@
-import { expectVersion, fail, required } from "../../contracts";
-import { conversationTitleMaxLength } from "../shared";
+import {
+  conversationTitleMaxLength,
+  expectVersion,
+  fail,
+  required,
+} from "../../contracts";
 
 export interface ConversationName {
   id: string;

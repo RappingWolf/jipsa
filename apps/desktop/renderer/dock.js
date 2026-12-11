@@ -15,7 +15,7 @@ import { t } from "./i18n.js";
 import { menuAt } from "./menu-at.js";
 import { navigationAction, navigationMenu } from "./navigation.js";
 import { agents, startedBefore } from "./packages/agents/shared.js";
-import { conversationTitleMaxLength } from "./packages/conversations/shared.js";
+import { conversationTitleMaxLength } from "./packages/contracts/shared.js";
 import { sideShow } from "./side.js";
 import {
   fittedSize,

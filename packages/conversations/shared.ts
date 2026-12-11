@@ -1,4 +1,3 @@
-export const conversationTitleMaxLength = 120;
 export const sessionMarks = ["normal", "reference", "unneeded"] as const;
 export type SessionMark = (typeof sessionMarks)[number];
 export const sessionMarkNames: Record<SessionMark, string> = {
