@@ -1,6 +1,5 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-if ([Console]::IsErrorRedirected) { [Console]::OutputEncoding = [Text.Encoding]::UTF8 }
 $repo = 'RappingWolf/jipsa'
 $file = 'Jipsa-windows.zip'
 $mode = if ($args.Count) { $args[0] } else { 'install' }
@@ -34,6 +33,7 @@ if ($mode -eq 'finish') {
   Switch-Version $claimed
   return
 }
+if ([Console]::IsErrorRedirected) { [Console]::OutputEncoding = [Text.Encoding]::UTF8 }
 if ($mode -eq 'install' -and (Test-Running)) {
   throw 'Quit Jipsa completely, then run this again. A running app is never replaced.'
 }
