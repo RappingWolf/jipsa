@@ -11,6 +11,7 @@ import {
 import { Repository, MacroRepository, UserMacro } from "./ports";
 import { workReferences } from "../works";
 import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const examples = [
   {
@@ -185,6 +186,18 @@ export function seedMacroExamples(
     );
   });
   return { ids: examples.map(({ id }) => id) };
+}
+export function seedMacroExamplesFile(
+  repo: MacroRepository,
+  language: unknown,
+  file: string,
+) {
+  const seeded = existsSync(file)
+      ? JSON.parse(readFileSync(file, "utf8"))
+      : null,
+    now = seedMacroExamples(repo, language, seeded);
+  if (JSON.stringify(seeded) !== JSON.stringify(now))
+    writeFileSync(file, JSON.stringify(now));
 }
 export function validateMacroText(value: unknown): asserts value is string {
   if (

@@ -58,6 +58,7 @@ export const stepBoardKinds = {
 export const stepBoardState = {
   session: null,
   agent: null,
+  state: null,
   back: null,
   boards: [],
   signature: "",
@@ -148,6 +149,8 @@ export const stepBoardSpan = (step) =>
   step.agent && (step.agent.ended !== null || step.agent.state === "working")
     ? step.agent
     : step;
+export const stepBoardFailColor = "#e0574f";
+export const stepBoardFailed = (step) => step.ok === false;
 export function stepBoardSentence(step, running) {
   const [ko, en] = running
     ? stepBoardKinds[step.kind].doing
@@ -156,14 +159,14 @@ export function stepBoardSentence(step, running) {
   if (step.agent)
     return `${name} · 🤖 ${languageText(...stepBoardAgentWords[step.agent.state])}`;
   const failed =
-    !running && step.kind === "command" && step.ok === false
+    !running && stepBoardFailed(step)
       ? languageText(" · 실패", " · failed")
       : "";
   return languageText(`${name} ${ko}`, `${en} ${name}`) + failed;
 }
 export function stepBoardIcon(step, running) {
-  if (!running && step.kind === "command")
-    return step.ok === false ? "💥" : "✅";
+  if (!running && stepBoardFailed(step)) return "💥";
+  if (!running && step.kind === "command") return "✅";
   return stepBoardKinds[step.kind].icon;
 }
 function stepBoardPlace(step, cwd) {
@@ -207,7 +210,7 @@ export function stepBoardStatus(b) {
   if (stepBoardNext(b)) return "continued";
   const alive = stepBoardState.agent
     ? stepBoardState.agent.state === "working"
-    : stepBoardSession()?.runtime === "running";
+    : stepBoardState.state === "working";
   return alive ? "live" : "stopped";
 }
 export function stepBoardAt(boards, at) {
@@ -244,7 +247,7 @@ export function stepBoardWaiting(b) {
     !stepBoardState.agent &&
     b === stepBoardState.boards.at(-1) &&
     b.answered !== null &&
-    stepBoardSession()?.runtime === "running"
+    stepBoardState.state === "waiting"
   );
 }
 

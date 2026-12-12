@@ -10,6 +10,7 @@ import {
 import { readWorkDocument, selectedDocument } from "./documents/index.js";
 import { placeMove } from "./packages/contracts/shared.js";
 import { glanceShown, showGlance } from "./glance.js";
+import { sidePanel } from "./side.js";
 import { stepBoardRefresh, stepBoardShowAgent } from "./step-board/index.js";
 import { stepBoardState, stepBoardVisible } from "./step-board/model.js";
 import { stepBoardClose, stepBoardOpen } from "./step-board/pane.js";
@@ -30,7 +31,7 @@ function here() {
     doc =
       selectedDocument &&
       split.view !== "conversation" &&
-      !["terminal", "step-board"].includes(split.pane);
+      sidePanel() === "documents";
   return {
     glance: glanceShown(),
     work: selectedWork || null,

@@ -88,12 +88,12 @@ addEventListener(
       event.shiftKey ||
       !(mac ? event.metaKey : event.ctrlKey) ||
       event.target.closest?.(
-        ".xterm, input, textarea, select, [contenteditable], .document-drawing",
+        ".xterm, input, textarea, select, [contenteditable], .drawing-host",
       )
     )
       return;
     event.preventDefault();
-    event.stopPropagation();
+    event.stopImmediatePropagation();
     untick();
   },
   true,

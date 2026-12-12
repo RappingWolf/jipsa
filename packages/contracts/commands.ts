@@ -68,7 +68,7 @@ export const commands = {
     words: ["update"],
     workless: true,
     about:
-      "Use when the person asks to update Jipsa. It only downloads and prepares the latest version; Jipsa switches to it when the person quits and reopens Jipsa (the previous version stays next to it). If it is already the latest, it says so. Do not quit Jipsa yourself or kill the Jipsa process: every running conversation would end.",
+      "Use when the person asks to update Jipsa. It only downloads and prepares the latest version; when the person quits Jipsa, it switches to the new version and opens again by itself in a moment, so the person should wait instead of opening it (the previous version stays next to it). If it is already the latest, it says so. Do not quit Jipsa yourself or kill the Jipsa process: every running conversation would end.",
     args: [],
     options: {},
   },
@@ -543,7 +543,7 @@ export const commands = {
   taskSend: {
     words: ["task", "send"],
     about:
-      "Hands the Task over to that Work as a whole card, with its open sub-tasks, and this Task closes as 'Handed over'. Write the person's answer in --confirmed only when handing over a ★ Task (including ★ sub-tasks).",
+      "Hands the Task over to that Work as a whole card, with its open sub-tasks, and this Task closes as 'Went over'. Write the person's answer in --confirmed only when handing over a ★ Task (including ★ sub-tasks).",
     args: ["N", "WORK"],
     options: {
       "--story": {
@@ -904,12 +904,14 @@ export const commands = {
   },
   conversationRename: {
     words: ["conversation", "rename"],
+    workless: true,
     about: "Renames this conversation.",
     args: ["TITLE"],
     options: {},
   },
   conversationMark: {
     words: ["conversation", "mark"],
+    workless: true,
     about: "Marks this conversation as reference, unneeded or normal.",
     args: ["reference|unneeded|normal"],
     options: {},
@@ -1250,7 +1252,7 @@ export function parseCommand(argv: string[]):
     unknown =
       `Unknown command: ${argv.slice(0, 2).join(" ")}. Available ${argv[0]} commands:\n` +
       listed(family);
-  for (const [id, command] of Object.entries(
+  candidates: for (const [id, command] of Object.entries(
     commands as Record<string, Command>,
   )) {
     if (command.words.length !== longest || !named.includes(command)) continue;
@@ -1292,24 +1294,31 @@ export function parseCommand(argv: string[]):
             : options.has(tokens[i]) && !option.repeat
               ? `This option can be used only once: ${tokens[i]}`
               : "";
-      if (reason) return { error: reason + "\n" + help(command) };
+      if (reason) {
+        refused.push(reason + "\n" + help(command));
+        continue candidates;
+      }
       options.set(tokens[i], [...(options.get(tokens[i]) ?? []), ...values]);
       i += 1 + width;
     }
     const given = (name: string) => !!options.get(name)?.[0]?.trim();
-    for (const [name, option] of Object.entries(command.options))
-      if (option.required && !given(name))
-        return {
-          error:
-            `Missing required option: ${name} ${option.value}\n` +
-            help(command),
-        };
-    if (command.oneOf && !command.oneOf.some(given))
-      return {
-        error:
-          `A required option is missing: at least one of ${command.oneOf.join(", ")}\n` +
+    const missing = Object.entries(command.options).find(
+      ([name, option]) => option.required && !given(name),
+    );
+    if (missing) {
+      refused.push(
+        `Missing required option: ${missing[0]} ${missing[1].value}\n` +
           help(command),
-      };
+      );
+      continue;
+    }
+    if (command.oneOf && !command.oneOf.some(given)) {
+      refused.push(
+        `A required option is missing: at least one of ${command.oneOf.join(", ")}\n` +
+          help(command),
+      );
+      continue;
+    }
     return { id: id as CommandId, args, options };
   }
   if (refused.length) return { error: refused.join("\n\n") };

@@ -9,6 +9,8 @@ import {
   stepBoardDuration,
   stepBoardEnd,
   stepBoardEnding,
+  stepBoardFailColor,
+  stepBoardFailed,
   stepBoardIcon,
   stepBoardIndex,
   stepBoardKinds,
@@ -239,16 +241,16 @@ export const stepBoardView = (() => {
       kind =
         state.status === "run"
           ? "run"
-          : first.kind === "command"
-            ? state.items.some((x) => x.ok === false)
-              ? "fail"
-              : "win"
-            : first.kind;
+          : state.items.some(stepBoardFailed)
+            ? "fail"
+            : first.kind === "command"
+              ? "win"
+              : first.kind;
     g.setAttribute("class", `step-board-tile ${kind}`);
     const tf = stepBoardSvg("g", { class: "tf" }, g);
     const color =
       kind === "fail"
-        ? "#e0574f"
+        ? stepBoardFailColor
         : kind === "win"
           ? "#e9b44c"
           : kind === "start"

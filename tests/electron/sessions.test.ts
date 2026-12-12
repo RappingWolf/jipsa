@@ -349,6 +349,16 @@ test("the AI renames and marks its own conversation through the Work CLI", async
       "Conversation flag: " + sessionMarks.join(", "),
     );
     assert.match(run("", "rename", "x").error.message, /this conversation/);
+    const { session: loose } = await app.dispatch("session", {
+      agent: "claude",
+      cwd: dir,
+    });
+    assert.deepEqual(
+      run(loose.id, "rename", "업무 없는 대화"),
+      { title: "업무 없는 대화", mark: "normal" },
+      "a conversation without a Work renames itself",
+    );
+    assert.equal(run(loose.id, "mark", "unneeded").mark, "unneeded");
     assert.equal(
       run(session.id, "rename", "   ").error.message,
       "Session name: a non-empty string is required",

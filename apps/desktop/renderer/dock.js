@@ -32,6 +32,7 @@ import { attachTerminalSearch } from "./terminal/search.js";
 import {
   closedText,
   current,
+  endConversation,
   homeDirectory,
   openNew,
   refresh,
@@ -194,8 +195,7 @@ export function keepRunningNotice(s) {
   notice(t("계속 실행 중") + " · " + sessionTitle(s), {
     label: t("대화 종료"),
     run: async () => {
-      await rpc("stop", { session: s.id });
-      await refresh();
+      if (await endConversation(s)) await refresh();
     },
   });
   const shown = $("alert").firstChild;

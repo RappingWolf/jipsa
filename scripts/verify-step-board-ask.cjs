@@ -1,5 +1,9 @@
 require("./hidden-windows.cjs");
-const { app } = require("electron");
+const { app, shell } = require("electron");
+const external = [];
+shell.openExternal = async (url) => {
+  external.push(url);
+};
 const fs = require("node:fs"),
   path = require("node:path"),
   os = require("node:os");
@@ -229,6 +233,13 @@ if (!process.argv.includes("--print")) {
             stepBoardWin,
           )) === "refused",
           "the board window passes on only document, Task and note links",
+        );
+        check(
+          (await js(
+            "window.jipsa.open('https://example.test/board').then(()=>'sent',()=>'refused')",
+            stepBoardWin,
+          )) === "sent" && external.includes("https://example.test/board"),
+          "the board window opens a web link in the browser",
         );
         await js(`window.jipsa.open('jipsa://memo/${memo}')`, stepBoardWin);
         await js(
@@ -628,6 +639,7 @@ if (!process.argv.includes("--print")) {
               "each board and step keeps its own question draft",
               "the question links to its line in the conversation terminal, except in the separate board window",
               "separate board window asks too",
+              "a web link in the separate board window opens in the browser",
               "my questions list jumps to its board; favorite steps and boards are listed, jump to their place and stay after a reload",
               "notes stick to a board or a step, beside the board when wide and above it when narrow, are gathered by board, and are ordinary memos",
               "questions and answers asked on the step board stay after a reload",

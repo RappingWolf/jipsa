@@ -7,6 +7,13 @@ export const memoStatusNames: Record<MemoStatus, string> = {
 export function openMemo(memo: { status?: unknown; archived?: unknown }) {
   return !memo.archived && memo.status === ("open" satisfies MemoStatus);
 }
+export function memoReminder(memo: {
+  status?: unknown;
+  archived?: unknown;
+  remind_on?: unknown;
+}) {
+  return openMemo(memo) && !!memo.remind_on;
+}
 export const memoAuthors = ["user", "ai"] as const;
 export type MemoAuthor = (typeof memoAuthors)[number];
 export const memoMaxLength = 20000;

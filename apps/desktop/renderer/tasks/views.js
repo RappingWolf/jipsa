@@ -174,7 +174,9 @@ function storyCounts(head, tasks, story, context) {
   };
   update();
   for (const task of cancelled) {
-    const reason = task.record.sent ? handoverText(task, null) : task.evidence,
+    const reason = task.record.sent
+        ? handoverText(task, "sent", null)
+        : task.evidence,
       row = button(
         "#" + task.number + " " + task.title + " — " + reason,
         () => openTaskCard(task),

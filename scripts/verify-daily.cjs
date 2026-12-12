@@ -220,6 +220,13 @@ const helpers = `
           drag('#daily-side','cards','reviews','before');
           await wait(()=>ids('#daily-side')==='summary,cards,reviews,prs','dragging in the side panel reorders it: '+ids('#daily-side'));
           assert((await rpc('daily_read')).notes.map(n=>n.id).join()==='cards,summary,reviews,prs','and leaves the page order alone');
+          const sideWidth=q('#daily-pane').getBoundingClientRect().width;
+          $('document-resizer').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+          await wait(()=>{const now=q('#daily-pane').getBoundingClientRect().width;return now<sideWidth&&now>sideWidth-60},'the border key narrows the daily side panel a step from its own width: '+sideWidth+' -> '+q('#daily-pane').getBoundingClientRect().width);
+          await openWorkBoard(${JSON.stringify(settle)});
+          await wait(()=>taskBoardWork===${JSON.stringify(settle)},'another Work opens');
+          assert($('document-split').dataset.view==='both'&&$('document-split').dataset.pane==='daily'&&notes('#daily-side').length===4,'opening another Work keeps the daily side panel open');
+          await selectSession(${JSON.stringify(session)});
         `);
         jipsa(session, "task", "send", String(mine), "정산 자동화");
         await js(`

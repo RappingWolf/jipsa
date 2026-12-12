@@ -283,6 +283,7 @@ const helpers = `
           tab('conversation').click();
           await wait(()=>document.querySelectorAll('#memos-dialog .memo-note').length===2,'the conversation tab lists the notes');
           assert(document.querySelectorAll('#memos-dialog .memo-group').length===1&&!document.querySelector('#memos-dialog .memo-group[data-group]'),'they are grouped by conversation and the group is no drop place');
+          assert(!document.querySelector('#memos-dialog .memo-note .memo-grip'),'a note stuck on a conversation has no grip to drag it elsewhere');
           document.querySelector('#memos-dialog .memo-close').click();
           const again=(await rpc('memo_save',{content:'다시 볼 메모',session_id:selected,remind_on:'2026-12-10'})).note;
           await refreshMemos();
@@ -313,7 +314,7 @@ const helpers = `
               "the fold button folds and counts, and a right-click hides or shows it",
               "front, back and a press reorder overlapping notes, and fold puts one note into the fold button",
               "done takes a note off the conversation, delete removes it",
-              "the notepad lists conversation notes in their own tab",
+              "the notepad lists conversation notes in their own tab, with no grip to drag them elsewhere",
               "Escape drops a note being written after asking, a real double click on an edge puts a note back to its usual size, and the reminder of a conversation note opens the notepad on that note",
               "Escape puts back the stored text of a note being edited, a note stuck or changed meanwhile shows without redrawing the one being edited, and a refused save shows the text changed meanwhile with the typed text kept after it",
               "the setting turns the feature off",

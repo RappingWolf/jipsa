@@ -104,6 +104,13 @@ process.stdin.on('data',data=>process.stdout.write(data));
           {const typing=document.createElement('textarea');typing.className='xterm-helper-textarea';document.body.append(typing);key('z',true,typing);typing.remove();}
           assert(badges()==='1,2,3','with the tool off, the same keys typed in the conversation stay with the conversation');
           key('z',true);assert(badges()==='1,3','redo also works with the tool off');
+          {const due=(await rpc('memo_save',{content:'그림 옆 리마인더',remind_on:'2026-12-10'})).note,row=()=>$('reminders-list').querySelector('[data-memo="'+due.id+'"]');
+            await until(()=>row(),'a reminder shows on the left');
+            row().querySelector('.reminder-check').click();
+            await until(()=>!row(),'the reminder is ticked');
+            key('z');
+            await until(()=>row(),'the undo shortcut brings the ticked reminder back');
+            assert(badges()==='1,3','undoing a ticked reminder leaves the drawing as it was: '+badges());}
           host().querySelector('.draw-start').click();
           assert(host().classList.contains('drawing'),'the drawing tool is on again');
           tool('select');

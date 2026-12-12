@@ -43,6 +43,12 @@ export function isTerminalPlaceholder(line, cursorX, agent) {
   return hasText;
 }
 
+export function compositionRest(line, cursorX, agent) {
+  return line && !isTerminalPlaceholder(line, cursorX, agent)
+    ? line.translateToString(true, cursorX)
+    : "";
+}
+
 export function attachInputPresentation(term, agent) {
   const kind = typeof agent === "function" ? agent : () => agent;
   const screen = term.element.querySelector(".xterm-screen");
@@ -142,6 +148,7 @@ export function attachInputPresentation(term, agent) {
       "ime-placeholder",
       !!line && isTerminalPlaceholder(line, buffer.cursorX, kind()),
     );
+    composition.dataset.rest = compositionRest(line, buffer.cursorX, kind());
   });
   term.textarea.addEventListener("compositionend", () =>
     composition.classList.remove("ime-placeholder"),

@@ -58,6 +58,18 @@ export const taskListRank: Record<TaskStatus, number> = {
 export function taskClosed(task: { status: TaskStatus }) {
   return taskStatusRules[task.status].closed;
 }
+export function sendNeedsConfirmation(
+  task: { number: number; important: boolean },
+  tasks: { parent: number | null; important: boolean; status: TaskStatus }[],
+) {
+  return (
+    task.important ||
+    tasks.some(
+      (child) =>
+        child.parent === task.number && !taskClosed(child) && child.important,
+    )
+  );
+}
 export function taskBlockedOpen(task: {
   status: TaskStatus;
   blocked: string | null;

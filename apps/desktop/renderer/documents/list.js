@@ -30,6 +30,7 @@ import {
   refreshDocuments,
   selectedDocument,
 } from "./index.js";
+import { paneClosedKey } from "./picker.js";
 import { sendDocumentDialog } from "./send.js";
 import { date } from "../time.js";
 const expandedHiddenDocuments = new Set();
@@ -272,7 +273,7 @@ export function drawDocumentList(kinds) {
       const next = await askFolderName(t("폴더 이름 바꾸기"), name);
       if (!next || next === name) return;
       await moveDocuments(work, await folderDocuments(name), next);
-      for (const stored of [folderKey, closedKey])
+      for (const stored of [folderKey, closedKey, paneClosedKey(work)])
         localStorage.setItem(
           stored,
           JSON.stringify(

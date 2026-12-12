@@ -1,6 +1,16 @@
 export const imageMaxBytes = 20 * 1024 * 1024;
 export const conversationTitleMaxLength = 120;
-export function imageType(bytes: Uint8Array) {
+export const imageMimeTypes = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  webp: "image/webp",
+} as const;
+export function imageFile(file: { type: string }) {
+  return Object.values<string>(imageMimeTypes).includes(file.type);
+}
+export function imageType(
+  bytes: Uint8Array,
+): keyof typeof imageMimeTypes | undefined {
   const text = (start: number, end: number) =>
     String.fromCharCode(...bytes.subarray(start, end));
   return [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => bytes[i] === byte)
@@ -1079,8 +1089,8 @@ export const translations: Record<string, string> = {
   "새 판을 받지 못했습니다": "Could not get the new build",
   "새 판을 받지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 해 보세요.":
     "Could not get the new build. Check your connection and try again in a moment.",
-  "새 판을 받았습니다. Jipsa를 완전히 끄고 다시 열면 바뀝니다.":
-    "The new build is ready. Quit Jipsa completely and open it again to switch.",
+  "새 판을 받았습니다. Jipsa를 끄면 잠시 뒤 새 판으로 저절로 다시 켜집니다. 직접 열지 말고 기다려 주세요.":
+    "The new build is ready. After you quit Jipsa, it reopens on the new build by itself in a moment. Wait for it instead of opening it yourself.",
   무제한: "Unlimited",
   "실시간 기보 기록": "Record step boards live",
   "기보 보관 기간은 1일 이상으로 쓰세요": "Keep step boards for at least 1 day",
@@ -1141,6 +1151,13 @@ export const translations: Record<string, string> = {
   "Codex 통신 응답이 너무 큽니다": "Codex response is too large",
   "Codex 대화 ID를 확인하지 못했습니다":
     "Could not confirm the Codex conversation ID",
+  "Codex 기록을 읽지 못했습니다": "Could not read the Codex history",
+  "Codex 쓰기 허용 폴더 설정이 올바르지 않습니다":
+    "The Codex writable folder setting is invalid",
+  "Codex 데이터 폴더 권한 설정을 읽지 못했습니다":
+    "Could not read the Codex data folder permission setting",
+  "Codex 권한 설정 응답이 없습니다":
+    "Codex did not answer the permission setting",
   "지원하지 않는 모델 또는 effort입니다": "Unsupported model or effort",
   "지원하지 않는 AI": "Unsupported AI",
   "처음 실행이 끝나지 않아 이어갈 대화가 없습니다. 대화를 다시 열면 처음부터 시작합니다":

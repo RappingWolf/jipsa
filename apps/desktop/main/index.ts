@@ -37,7 +37,7 @@ import {
   documentKinds,
   composeMacroPrompt,
   macroCatalog,
-  seedMacroExamples,
+  seedMacroExamplesFile,
   macroPrompt,
   readUserMacro,
   saveUserMacro,
@@ -287,13 +287,11 @@ async function start() {
       ),
     }),
     macro_list: (data) => {
-      const file = join(dataDir, "macro-examples.json"),
-        seeded = existsSync(file)
-          ? JSON.parse(readFileSync(file, "utf8"))
-          : null,
-        now = seedMacroExamples(repo, data.language, seeded);
-      if (seeded?.ids?.length !== now.ids.length)
-        writeFileSync(file, JSON.stringify(now));
+      seedMacroExamplesFile(
+        repo,
+        data.language,
+        join(dataDir, "macro-examples.json"),
+      );
       return { macros: macroCatalog(data.language, repo) };
     },
     macro_compose: (data) => ({
@@ -825,7 +823,8 @@ async function start() {
         window?.focus();
         return;
       }
-      valid(event);
+      if (!stepBoardWindow(event) || !/^https?:\/\//i.test(String(uri)))
+        valid(event);
       const target = terminalLinkTarget(
         uri,
         sid ? service.session(sid).cwd : undefined,

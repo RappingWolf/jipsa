@@ -6,6 +6,7 @@ import {
 } from "../contracts";
 import {
   moveTask,
+  sendNeedsConfirmation,
   storiesOf,
   taskClosed,
   TaskFound,
@@ -215,10 +216,7 @@ export class WorkTasks extends TaskNotes {
       const children = this.list(work).filter(
         (c) => c.parent === t.number && !taskClosed(c),
       );
-      if (
-        (t.important || children.some((c) => c.important)) &&
-        confirmed === undefined
-      )
+      if (sendNeedsConfirmation(t, children) && confirmed === undefined)
         fail(
           `★ Task는 대화에서 사람에게 넘겨도 되는지 묻고, 받은 답을 넣어 다시 넘기세요: jipsa task send ${t.number} "${target.title}" ${commandOption("taskSend", "--confirmed")} ${confirmedValue}`,
           "IMPORTANT_TASK",

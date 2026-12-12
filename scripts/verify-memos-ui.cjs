@@ -357,6 +357,24 @@ app.once("browser-window-created", (_event, win) => {
         await wait(()=>!paper(),'a deleted memo leaves the notepad');
         assert((await rpc('memo_images')).images.length===0,'deleting a memo removes its picture files');
       `);
+      await pictureStep(`
+        const gif=Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'),c=>c.charCodeAt(0));
+        const pasteAs=(type)=>{const data=new DataTransfer();data.items.add(new File([gif],'moving.gif',{type}));document.querySelector('#new-memo-content').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));};
+        const frames=()=>document.querySelectorAll('.memo-compose .memo-picture').length;
+        const named=()=>[...document.querySelectorAll('#memos-dialog .memo-note')].filter(n=>n.textContent.includes('움직이는 그림 메모'));
+        [...document.querySelectorAll('#memos-dialog button')].find(b=>['＋ 메모','+ Note'].includes(b.textContent)).click();
+        await wait(()=>document.querySelector('#new-memo-content'),'the new memo form');
+        document.querySelector('#new-memo-content').value='움직이는 그림 메모';
+        pasteAs('image/gif');
+        await new Promise(r=>setTimeout(r,300));
+        assert(frames()===0,'a GIF pasted into a new memo is not taken into the form');
+        pasteAs('image/png');
+        await wait(()=>frames()===1,'a file that only claims to be PNG is taken into the form');
+        [...document.querySelectorAll('.memo-compose button')].find(b=>['붙이기','Stick'].includes(b.textContent)).click();
+        await wait(()=>document.querySelector('#memos-dialog .dialog-error')&&!document.querySelector('.memo-compose')&&named().length===1,'a picture the app refuses shows an error, and the memo is saved once with the form closed');
+        assert((await rpc('memo_images')).images.length===0,'the refused picture is not kept');
+        document.querySelector('#memos-dialog .dialog-error').remove();
+      `);
       const step = (code) =>
         win.webContents.executeJavaScript(`(async () => {
         const wait=async(p,label)=>{for(let i=0;i<900;i++){if(await p())return;await new Promise(r=>setTimeout(r,30));}throw Error('Timed out: '+label);};
@@ -681,6 +699,19 @@ app.once("browser-window-created", (_event, win) => {
         assert(document.querySelector('#alert').hidden,'and the next blur raises no conflict: '+document.querySelector('#alert').textContent);
         await new Promise(resolve=>{$('task-dialog').addEventListener('close',resolve,{once:true});$('task-dialog').close();});
       `);
+      await step(`
+        const due=(await rpc('memo_save',{content:'다시 볼 리마인더',remind_on:'2026-12-10'})).note;
+        const seen=(await rpc('memo_save',{content:'다 본 리마인더',remind_on:'2026-12-11'})).note;
+        await rpc('memo_state',{id:seen.id,version:seen.version,status:'done'});
+        if(document.querySelector('#memos-dialog').open)document.querySelector('#memos-dialog').close();
+        document.querySelector('#open-memos').click();
+        await wait(()=>document.querySelector('#memos-dialog').open&&document.querySelector('#reminders-list [data-memo="'+due.id+'"]'),'the notepad opens again with the open reminder on the left');
+        document.querySelector('#memos-dialog [data-filter="remind"]').click();
+        await wait(()=>document.querySelector('#memos-dialog [data-filter="remind"]').getAttribute('aria-selected')==='true','the reminder tab');
+        const inTab=(id)=>!!document.querySelector('#memos-dialog .memo-note[data-note="'+id+'"]'),onLeft=(id)=>!!document.querySelector('#reminders-list [data-memo="'+id+'"]');
+        assert(inTab(due.id)&&inTab(seen.id)&&onLeft(due.id)&&!onLeft(seen.id),'a ticked memo with a date stays in the reminder tab of the notepad but leaves the reminders on the left');
+        document.querySelector('#memos-dialog [data-filter="all"]').click();
+      `);
       writeFileSync(
         join(dataDir, "memos.png"),
         (await win.webContents.capturePage()).toPNG(),
@@ -713,8 +744,10 @@ app.once("browser-window-created", (_event, win) => {
             "a memo the AI adds with jipsa memo shows when the notepad opens",
             "a memo's link is copied with its name and opens that memo in the notepad",
             "pictures pasted into a new memo or onto a memo are kept and shown, one can be removed, sending offers the pictures, and deleting the memo removes its picture files",
+            "a GIF pasted into a new memo is left out, and a picture the app refuses shows an error with the memo saved once",
             "a new memo with no text and no picture is not saved, the form being written is drawn once on the conversation tab, and the bottom line says what was saved",
             "the link of an archived memo opens the tab that holds it",
+            "a ticked memo with a date stays in the reminder tab of the notepad but leaves the reminders on the left",
             "a date typed with the keyboard is saved whole on Enter, and a real double click on the rotate handle or a corner puts the angle or size back",
             "the open notepad follows memos the AI adds, edits, finishes or deletes, but not under a memo being typed in or held by its grip, and a refused save keeps the typed text",
             "pressing 붙이기 again before the new memo form closes makes one memo and no error",

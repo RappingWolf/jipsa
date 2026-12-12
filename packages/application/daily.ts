@@ -14,6 +14,21 @@ import { namedWork } from "./work-tasks";
 
 type Kind = (typeof reportKinds)[number];
 type Place = { after?: string; first?: boolean };
+type ListBody = {
+  rows: string[][];
+  checked?: (number | null)[];
+  done?: Record<string, number>;
+};
+
+const checks = (body: ListBody) =>
+  body.checked ??
+  body.rows.map((cells) => body.done?.[cells.join("|")] ?? null);
+
+const withChecks = (body: ListBody, checked: (number | null)[]) => ({
+  ...body,
+  done: undefined,
+  checked,
+});
 
 export class DailyReport {
   constructor(private repo: Repository) {}
@@ -62,11 +77,11 @@ export class DailyReport {
           ...body,
           ...(row.kind === "list"
             ? {
+                checked: undefined,
                 done: Object.fromEntries(
-                  body.rows.flatMap((cells: string[], index: number) => {
-                    const at = body.done?.[cells.join("|")];
-                    return at ? [[index + 1, at]] : [];
-                  }),
+                  checks(body).flatMap((at, index) =>
+                    at ? [[index + 1, at]] : [],
+                  ),
                 ),
               }
             : {}),
@@ -146,7 +161,7 @@ export class DailyReport {
           width: input.width ?? old?.width ?? "normal",
           body_json: JSON.stringify(
             kind === "list" && old?.shown && old.kind === "list"
-              ? { ...input.body, done: JSON.parse(old.body_json).done }
+              ? this.carry(JSON.parse(old.body_json), input.body)
               : input.body,
           ),
           shown: 1,
@@ -163,6 +178,20 @@ export class DailyReport {
       this.place(id, place);
       return { id, kind };
     });
+  }
+  private carry(old: ListBody, next: ListBody) {
+    const kept = checks(old),
+      left = old.rows.map((cells, i) => ({
+        text: cells.join("|"),
+        at: kept[i],
+      }));
+    return withChecks(
+      next,
+      next.rows.map((cells) => {
+        const i = left.findIndex(({ text }) => text === cells.join("|"));
+        return i < 0 ? null : left.splice(i, 1)[0].at;
+      }),
+    );
   }
   list(columns: string[], rows: string[], show: unknown, doc: unknown) {
     const parsed = columns.map((column) => {
@@ -294,6 +323,7 @@ export class DailyReport {
         body = JSON.parse(note.body_json);
       if (note.kind !== "list")
         fail("리스트 포스트잇에만 줄을 고칠 수 있습니다");
+      const checked = checks(body);
       const at = (value: string) => {
         const index = Number(value) - 1;
         if (!Number.isInteger(index) || !body.rows[index])
@@ -305,14 +335,21 @@ export class DailyReport {
           change.set![i + 1],
           body.columns.length,
         );
-      for (const index of (change.remove ?? []).map(at).sort((a, b) => b - a))
+      for (const index of (change.remove ?? []).map(at).sort((a, b) => b - a)) {
         body.rows.splice(index, 1);
-      for (const row of change.add ?? [])
+        checked.splice(index, 1);
+      }
+      for (const row of change.add ?? []) {
         body.rows.push(this.cells(row, body.columns.length));
+        checked.push(null);
+      }
       this.repo.update(
         "daily_notes",
         { id },
-        { body_json: JSON.stringify(body), updated: Date.now() / 1000 },
+        {
+          body_json: JSON.stringify(withChecks(body, checked)),
+          updated: Date.now() / 1000,
+        },
       );
       return { id, rows: body.rows.length };
     });
@@ -321,17 +358,15 @@ export class DailyReport {
     return this.repo.transaction(() => {
       const note = this.note(id),
         body = JSON.parse(note.body_json),
-        cells =
-          (note.kind === "list" && body.rows[Number(number) - 1]) ||
-          fail("그 번호의 줄이 없습니다. 줄 번호는 1부터 셉니다");
-      body.done = {
-        ...body.done,
-        [cells.join("|")]: done ? Date.now() / 1000 : undefined,
-      };
+        index = Number(number) - 1;
+      if (note.kind !== "list" || !body.rows[index])
+        fail("그 번호의 줄이 없습니다. 줄 번호는 1부터 셉니다");
+      const checked = checks(body);
+      checked[index] = done ? Date.now() / 1000 : null;
       this.repo.update(
         "daily_notes",
         { id },
-        { body_json: JSON.stringify(body) },
+        { body_json: JSON.stringify(withChecks(body, checked)) },
       );
       return this.read();
     });

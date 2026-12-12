@@ -549,7 +549,12 @@ test("the Work CLI reads each service as name, the services it comes after and m
         "--confirmed",
         "사용자 11-12: 지워도 됨",
       ).out,
-      { deploy: "11-04 배포", removed: 1 },
+      {
+        deploy: "11-04 배포",
+        removed: 1,
+        confirmed: "사용자 11-12: 지워도 됨",
+      },
+      "the answer that allowed the delete comes back with it",
     );
     assert.equal(repo.rows("deploys", { name: "11-04 배포" }).length, 0);
     assert.equal(repo.rows("deploy_services").length, 0);
@@ -579,6 +584,11 @@ test("the Work CLI reads each service as name, the services it comes after and m
       "사용자 11-03: 이 카드는 다음 배포로",
     );
     assert.deepEqual([confirmed.exit, confirmed.out.pending], [0, 1]);
+    assert.match(
+      repo.rows("deploys", { name: "11-05 배포" })[0].note,
+      /사용자 11-03: 이 카드는 다음 배포로/,
+      "the closed deploy keeps the person's answer",
+    );
     assert.deepEqual(run("deploy", "list").out.deploys, []);
     assert.equal(run("deploy", "tag", "maybe").exit, 2);
     assert.equal(run("deploy", "tag", "off").out.show_deploy_tag, false);

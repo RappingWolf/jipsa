@@ -39,6 +39,7 @@ import {
   documentLinkPattern,
   memoLink,
   memoLinkPattern,
+  memoReminder,
   openMemo,
 } from "../../packages/application";
 import { SqliteRepository } from "../../packages/persistence";
@@ -106,8 +107,8 @@ function memoPlaced(memo: Data) {
           : "in the memo panel only, not on any screen";
   return withNext({ ...memoView(memo), link, place }, [
     `In your answer, tell the person where the memo is and give its link: it is ${place}, ${link}.`,
-    memo.remind_on &&
-      `It also shows under 'Note reminders' (in the Korean app '리마인더(메모)') on the left until ${memo.remind_on}.`,
+    memoReminder(memo) &&
+      `It also shows under 'Note reminders' (in the Korean app '리마인더(메모)') on the left with the days left until ${memo.remind_on}, and stays there until the person checks it off or you run memo done.`,
   ]);
 }
 function withNext(result: Data, notes: unknown[]) {
@@ -218,7 +219,8 @@ try {
       : row
         ? row.work_id || ""
         : given;
-    if (!work && !("workless" in commands[id]))
+    const foreign = id === "read" && !!repo.locateDocument(args[0]);
+    if (!work && !foreign && !("workless" in commands[id]))
       fail(
         'This conversation has no Work. Create one with jipsa work new "Work name" --brief "what it is about" and this conversation joins it.',
       );
@@ -893,7 +895,7 @@ try {
     } else if (id === "deployClose")
       result = deploys.close(deploys.named(args[0]), {
         note: o.get("--note")?.[0],
-        confirmed: !!o.get("--confirmed")?.[0]?.trim(),
+        confirmed: o.get("--confirmed")?.[0],
       });
     else if (id === "deployReopen") result = deploys.reopen(args[0]);
     else if (id === "deployWhy") {
@@ -923,7 +925,7 @@ try {
           `${left.waited.join(", ")}, written as services that ship first, left this deploy. The services set to ship after them keep the written order but now show as free to ship at any time. If the order is still needed, add the cards of those services to this deploy again; then the arrows connect.`,
       ]);
     } else if (id === "deployDelete")
-      result = deploys.remove(args[0], !!o.get("--confirmed")?.[0]?.trim());
+      result = deploys.remove(args[0], o.get("--confirmed")?.[0]);
     else if (id === "deployRename")
       result = deploys.rename(deploys.named(args[0]), args[1]);
     else if (id === "deployTag") {

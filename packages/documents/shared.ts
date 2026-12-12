@@ -47,11 +47,15 @@ export const documentLinkPattern = /^jipsa:\/\/doc\/([0-9a-f-]+)$/i;
 export function linkInText(run: string) {
   const card = /^jipsa:\/\/[a-z]+\/[0-9a-f/-]*[0-9a-f]/i.exec(run)?.[0];
   if (card) return card;
-  let link = /^[\w\-.~:/?#[\]@!$&'()*+,;=%\p{L}\p{N}]+/u.exec(run)?.[0] ?? run;
+  return linkEnd(
+    /^[\w\-.~:/?#[\]@!$&'()*+,;=%\p{L}\p{N}]+/u.exec(run)?.[0] ?? run,
+  );
+}
+export function linkEnd(link: string) {
   for (let before = ""; before !== link;) {
     before = link;
     link = link
-      .replace(/[.,;:!?'*]+$/, "")
+      .replace(/[.,;:!?'*。，；！]+$/, "")
       .replace(/([A-Za-z0-9)\]}])[가-힣]+$/, "$1");
     const close = link.at(-1),
       open = close && "([{"[")]}".indexOf(close)];

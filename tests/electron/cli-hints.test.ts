@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { SqliteRepository } from "../../packages/persistence";
-import { Workspace } from "../../packages/application";
+import { Workspace, workGuide } from "../../packages/application";
 import {
   commands,
   dailyWidths,
@@ -14,6 +14,7 @@ import {
   reportKinds,
   reportStates,
   resultOptions,
+  translations,
 } from "../../packages/contracts";
 import {
   resultStates,
@@ -378,4 +379,33 @@ test("help and errors that spell out a definition's members name every member", 
     );
   for (const [agent, { cli }] of Object.entries(agents))
     if (cli) has(refused, agent);
+});
+
+test("every screen name quoted in help and the guide is a name the screen shows", () => {
+  const shown = new Set([
+      ...Object.keys(translations),
+      ...Object.values(translations),
+    ]),
+    texts = [
+      workGuide(),
+      ...Object.values(groups).map((group) => group.intro),
+      ...Object.values(commands).flatMap((command) => [
+        command.about,
+        ...Object.values(
+          command.options as Record<string, { help: string }>,
+        ).map((option) => option.help),
+      ]),
+    ],
+    quoted = texts.flatMap((text) =>
+      [
+        ...(text ?? "").matchAll(
+          /(?<!\p{L})'([\p{Lu}\p{Script=Hangul}][^']*)'(?!\p{L})/gu,
+        ),
+      ].map((match) => match[1]),
+    );
+  assert.ok(quoted.length > 0);
+  assert.deepEqual(
+    quoted.filter((name) => !shown.has(name)),
+    [],
+  );
 });

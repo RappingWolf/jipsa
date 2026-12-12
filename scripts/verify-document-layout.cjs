@@ -162,6 +162,9 @@ const timeout = setTimeout(() => {
       chooseWork(${JSON.stringify(other.id)});await refreshDocuments();
       await selectSession(${JSON.stringify(session.id)});await refreshDocuments();
       await wait(()=>selectedDocument?.document_id===${JSON.stringify(first.document_id)}&&document.getElementById('document-split').dataset.view==='both');
+      stepBoardOpen();await wait(()=>document.getElementById('document-split').dataset.pane==='step-board');
+      document.getElementById('step-board-close').click();
+      assert(document.getElementById('document-split').dataset.view==='conversation','the step board collapse button collapses the side panel instead of switching to the open document');
       document.getElementById('document-close').click();
       chooseWork(${JSON.stringify(other.id)});await refreshDocuments();
       await selectSession(${JSON.stringify(session.id)});await refreshDocuments();

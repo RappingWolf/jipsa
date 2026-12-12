@@ -276,6 +276,60 @@ test("a note keeps its name, colour, place, size and tilt, sticks only to a Work
   }
 });
 
+test("a note dragged to a spot on a card goes back to the stack when it is put on another card, the Work or nowhere, and keeps its spot otherwise", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-note-spot-"));
+  const repo = new SqliteRepository(join(dir, "db"));
+  try {
+    const app = new Workspace(repo);
+    const work = (
+      await app.dispatch("create_work", {
+        title: "업무",
+        brief: "b",
+        references: [],
+      })
+    ).work;
+    const tasks = new WorkTasks(repo),
+      one = tasks.add(work.id, { title: "하나" }).number,
+      two = tasks.add(work.id, { title: "둘" }).number;
+    let note = (
+      await app.dispatch("memo_save", {
+        content: "옮길 메모",
+        work_id: work.id,
+        task: one,
+      })
+    ).note;
+    const save = async (fields: object) =>
+      (note = (
+        await app.dispatch("memo_save", {
+          id: note.id,
+          version: note.version,
+          content: note.content,
+          ...fields,
+        })
+      ).note);
+    const spot = { card_x: 0.4, card_y: 0.6 };
+    await save(spot);
+    await save({ work_id: work.id, task: one, name: "그대로" });
+    assert.deepEqual([note.card_x, note.card_y], [0.4, 0.6]);
+    for (const place of [
+      { work_id: work.id, task: two },
+      { work_id: work.id, task: null },
+      { work_id: null },
+    ]) {
+      await save(spot);
+      await save(place);
+      assert.deepEqual(
+        [note.card_x, note.card_y],
+        [null, null],
+        JSON.stringify(place),
+      );
+    }
+  } finally {
+    repo.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("the AI adds, lists, attaches and finishes memos through the Work CLI, also in a conversation without a Work, and reads another Work's memos with --work", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-memo-cli-"));
   const db = join(dir, "work.db");

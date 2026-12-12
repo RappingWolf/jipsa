@@ -1,10 +1,7 @@
 import { $ } from "../common.js";
+import { sidePanel, sidePanels } from "../side.js";
 import { fit } from "../terminal/index.js";
 const documentResizer = $("document-resizer");
-const sidePanes = { "step-board": "step-board-pane", terminal: "dock-pane" };
-function sidePane() {
-  return $(sidePanes[$("document-split").dataset.pane] || "documents-pane");
-}
 function sideWidth(width) {
   $("document-split").style.setProperty("--side-width", width + "px");
 }
@@ -37,5 +34,7 @@ documentResizer.onpointerup = (e) => {
 documentResizer.onkeydown = (e) => {
   if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
   e.preventDefault();
-  documentWidth(sidePane().clientWidth + (e.key === "ArrowLeft" ? 20 : -20));
+  documentWidth(
+    $(sidePanels[sidePanel()]).clientWidth + (e.key === "ArrowLeft" ? 20 : -20),
+  );
 };

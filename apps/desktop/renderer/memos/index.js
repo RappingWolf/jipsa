@@ -21,11 +21,16 @@ import {
   memoBlank,
   memoLink,
   memoMaxLength,
+  memoReminder,
   memoStatuses,
   memoStatusNames,
   openMemo,
 } from "../packages/memos/shared.js";
-import { noteColorNames, noteColors } from "../packages/contracts/shared.js";
+import {
+  imageFile,
+  noteColorNames,
+  noteColors,
+} from "../packages/contracts/shared.js";
 import { linkInText } from "../packages/documents/shared.js";
 import { taskLink, taskLinkPattern } from "../packages/tasks/shared.js";
 import { withTyping } from "../tasks/typing.mjs";
@@ -138,7 +143,7 @@ export function memoNote(id) {
 }
 export function memoReminders() {
   return memoNotes
-    .filter((note) => openMemo(note) && note.remind_on)
+    .filter(memoReminder)
     .sort((a, b) => a.remind_on.localeCompare(b.remind_on));
 }
 export function conversationMemos(session) {
@@ -270,9 +275,7 @@ function addPictures(id, files) {
 }
 export function takePictures(paper, note, before) {
   paper.addEventListener("paste", (event) => {
-    const files = [...(event.clipboardData?.files ?? [])].filter((file) =>
-      file.type.startsWith("image/"),
-    );
+    const files = [...(event.clipboardData?.files ?? [])].filter(imageFile);
     if (!files.length) return;
     event.preventDefault();
     addPictures(note.id, files)
@@ -616,7 +619,7 @@ function paper(note) {
   );
   link.title = t("링크 복사");
   link.setAttribute("aria-label", link.title);
-  top.append(grip, name, link, more);
+  top.append(...(note.session_id ? [] : [grip]), name, link, more);
   const text = element("p", undefined, "memo-text");
   fillMarkdown(text, note.content, memoWork(note));
   text.onclick = (event) =>
@@ -784,6 +787,7 @@ function composer() {
     if (memoBlank(content.value, composing.pictures.length))
       return content.focus();
     saving = true;
+    let failed = null;
     try {
       const { note } = await rpc("memo_save", {
         content: content.value,
@@ -794,17 +798,21 @@ function composer() {
           : {}),
         ...memoPlace(target.value),
       });
-      for (const file of composing.pictures)
+      const files = composing.pictures;
+      composing = null;
+      for (const file of files)
         await rpc("memo_image_add", {
           id: note.id,
           bytes: new Uint8Array(await file.arrayBuffer()),
         });
-      composing = null;
       status(t("저장했습니다."));
+    } catch (e) {
+      failed = e;
     } finally {
       saving = false;
       await reload();
     }
+    if (failed) error(failed);
   };
   setTimeout(() => content.focus());
   return form;
@@ -1052,9 +1060,7 @@ function memoDrag(note, event) {
   addEventListener("pointercancel", up);
 }
 $("memos-dialog").addEventListener("paste", (event) => {
-  const files = [...(event.clipboardData?.files ?? [])].filter((file) =>
-      file.type.startsWith("image/"),
-    ),
+  const files = [...(event.clipboardData?.files ?? [])].filter(imageFile),
     id = event.target.closest?.("[data-note]")?.dataset.note ?? selected;
   if (!files.length) return;
   event.preventDefault();

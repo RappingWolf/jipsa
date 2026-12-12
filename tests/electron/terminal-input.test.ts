@@ -97,6 +97,17 @@ test("Korean preedit hides a dim CLI placeholder, never ordinary text or mid-lin
   );
   assert.equal(api.isTerminalPlaceholder(line("› ", 2), 2, "codex"), false);
 });
+test("Korean preedit in the middle of a line shows the text right of the cursor after it, never a placeholder", () => {
+  assert.equal(
+    api.compositionRest(line("❯ flow chart", 99), 7, "claude"),
+    "chart",
+  );
+  assert.equal(
+    api.compositionRest(line("❯ Try a question", 2), 2, "claude"),
+    "",
+  );
+  assert.equal(api.compositionRest(undefined, 2, "claude"), "");
+});
 test("preedit presentation ends on composition commit and blur without writing terminal data", () => {
   const classes = new Set(),
     handlers: any = {},

@@ -9,7 +9,7 @@ import { terminalLinkTarget } from "../../apps/desktop/main/links";
 import { fileLocations } from "./link-locations";
 import { loadRendererModule } from "./renderer-module";
 import { fileLocation } from "../../packages/terminal/shared";
-import { linkInText } from "../../packages/documents/shared";
+import { linkEnd, linkInText } from "../../packages/documents/shared";
 
 test("terminal links accept web URLs and local files with source locations", () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-link-target-"));
@@ -151,13 +151,13 @@ test("file links open the file behind every location form the terminal underline
   }
 });
 
-test("a Windows drive-letter path is a file link, not a URL scheme", () => {
+test("a Windows drive-letter path is a file link, not a URL scheme, and a terminal link drops a trailing ? or * as document text does", () => {
   const { terminalLinkMatches } = loadRendererModule("terminal/links.js", {
     "../common.js": { exposeToScripts: () => {} },
     "../documents/index.js": {},
     "../tasks/decisions.js": {},
     "../packages/terminal/shared.js": { fileLocation },
-    "../packages/documents/shared.js": {},
+    "../packages/documents/shared.js": { linkEnd },
     "../packages/tasks/shared.js": {},
     "../packages/memos/shared.js": {},
     "../memos/index.js": {},
@@ -167,6 +167,26 @@ test("a Windows drive-letter path is a file link, not a URL scheme", () => {
     "../menu-at.js": {},
     "../navigation.js": {},
   });
+  for (const [line, target] of [
+    ["먼저 찾습니다(terminal/search.js:122). 화면에", "terminal/search.js:122"],
+    ["열어 보세요(docs/plan.md)", "docs/plan.md"],
+    ["열어 보세요(docs/plan.md)?", "docs/plan.md"],
+  ])
+    assert.deepEqual(
+      [...terminalLinkMatches(line)].map((m: { text: string }) => m.text),
+      [target],
+      "a path in brackets right after a word is the path alone",
+    );
+  for (const [line, target] of [
+    ["src/app.ts? 를 보세요", "src/app.ts"],
+    ["src/app.ts* 참고", "src/app.ts"],
+    ["https://example.com/a?", "https://example.com/a"],
+  ])
+    assert.deepEqual(
+      [...terminalLinkMatches(line)].map((m: { text: string }) => m.text),
+      [target],
+      "a trailing ? or * is not part of the link, as in document text",
+    );
   for (const target of ["C:\\Users\\me\\plan.md", "d:/work/a.ts:12"])
     assert.deepEqual(
       [...terminalLinkMatches("열기 " + target)].map(
@@ -192,7 +212,7 @@ test("a jipsa link at the end of a quoted phrase is the link alone, without the 
     "../documents/index.js": {},
     "../tasks/decisions.js": {},
     "../packages/terminal/shared.js": { fileLocation },
-    "../packages/documents/shared.js": {},
+    "../packages/documents/shared.js": { linkEnd },
     "../packages/tasks/shared.js": {},
     "../packages/memos/shared.js": {},
     "../memos/index.js": {},
@@ -273,7 +293,7 @@ test("a web link the CLI broke across rows is one link on every row, even when t
     "../documents/index.js": {},
     "../tasks/decisions.js": {},
     "../packages/terminal/shared.js": { fileLocation },
-    "../packages/documents/shared.js": {},
+    "../packages/documents/shared.js": { linkEnd },
     "../packages/tasks/shared.js": {},
     "../packages/memos/shared.js": {},
     "../memos/index.js": {},
@@ -327,7 +347,7 @@ test("a web link the CLI broke across three rows is one link on every row", () =
     "../documents/index.js": {},
     "../tasks/decisions.js": {},
     "../packages/terminal/shared.js": { fileLocation },
-    "../packages/documents/shared.js": {},
+    "../packages/documents/shared.js": { linkEnd },
     "../packages/tasks/shared.js": {},
     "../packages/memos/shared.js": {},
     "../memos/index.js": {},

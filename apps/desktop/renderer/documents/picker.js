@@ -90,6 +90,7 @@ function chipRow(doc, pick) {
   row.prepend(...documentOrigins(doc));
   return row.children.length ? [row] : [];
 }
+export const paneClosedKey = (work) => "jipsa.documents.paneClosed." + work;
 export async function drawDocumentPicker() {
   const sequence = ++pickSequence,
     work = documentWork,
@@ -149,7 +150,7 @@ export async function drawDocumentPicker() {
   ].filter(([, members]) => members.length);
   const ordered = groups.flatMap(([, members]) => members);
   const title = listing.works?.find((w) => w.id === work)?.title || "";
-  const closedKey = "jipsa.documents.paneClosed." + work,
+  const closedKey = paneClosedKey(work),
     closed = navigationStored(closedKey);
   let tasks = [],
     texts = [];

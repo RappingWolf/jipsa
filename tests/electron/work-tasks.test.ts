@@ -1467,6 +1467,12 @@ test("a wrong option, a wrong number of arguments or --help right after the comm
         "Usage: jipsa status DOCUMENT_ID VERSION STATE --reason TEXT --revision N [--confirmed TEXT]",
       ],
     );
+    assert.match(
+      run("status", "doc-1", "2", "--reason", "r", "--revision", "0").error
+        .message,
+      /jipsa status DOCUMENT_ID VERSION STATE /,
+      "an option only status record takes still shows the record usage",
+    );
     const family = run("deploy", "bogus").error.message.split("\n");
     assert.equal(
       family[0],

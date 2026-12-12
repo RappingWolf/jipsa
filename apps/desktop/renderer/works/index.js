@@ -11,7 +11,7 @@ import {
 } from "../common.js";
 import { hasOpenDeploy, workDeployTags } from "../deploys/index.js";
 import { agents, defaultAgent } from "../packages/agents/shared.js";
-import { taskClosed } from "../packages/tasks/shared.js";
+import { sendNeedsConfirmation, taskClosed } from "../packages/tasks/shared.js";
 import { workStatusNames, workStatuses } from "../packages/works/shared.js";
 import {
   activeDocumentWork,
@@ -736,6 +736,7 @@ export async function openContinueWork(session) {
       rpc("task_list", { work_id: session.work_id }),
     ]),
     open = tasks.filter((task) => task.kind !== "story" && !taskClosed(task)),
+    picks = open.filter((task) => !open.some((p) => p.number === task.parent)),
     choices = (host, items) => {
       host.hidden = !items.length;
       host.replaceChildren(
@@ -761,7 +762,7 @@ export async function openContinueWork(session) {
   );
   choices(
     $("continue-work-tasks"),
-    open.map((task) => [
+    picks.map((task) => [
       task.number,
       (task.important ? "★ " : "") + "#" + task.number + " " + task.title,
     ]),
@@ -780,8 +781,10 @@ export async function openContinueWork(session) {
           "--summary FILE",
           ...ticked("continue-work-documents").map((id) => "--doc " + id),
           ...numbers.map((number) => "--task " + number),
-          ...(open.some(
-            (task) => task.important && numbers.includes(String(task.number)),
+          ...(picks.some(
+            (task) =>
+              numbers.includes(String(task.number)) &&
+              sendNeedsConfirmation(task, tasks),
           )
             ? [
                 "--confirmed " +

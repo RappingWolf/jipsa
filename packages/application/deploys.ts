@@ -39,6 +39,9 @@ export function forgetUnusedDeployParts(repo: Repository, deploy_id: string) {
     if (!items.some((item) => item.work_id === work_id))
       repo.delete("deploy_orders", { deploy_id, work_id });
 }
+const answer = (confirmed: unknown) =>
+  typeof confirmed === "string" ? taskText(confirmed, "사람 확인") : "";
+
 export class WorkDeploys {
   constructor(private repo: Repository & DocumentRepository) {}
   private open() {
@@ -514,13 +517,17 @@ export class WorkDeploys {
       state,
     );
   }
-  close(deploy: string, input: { confirmed?: boolean; note?: unknown } = {}) {
-    const note =
-      input.note === undefined ? undefined : taskText(input.note, "메모");
+  close(deploy: string, input: { confirmed?: unknown; note?: unknown } = {}) {
+    const asked = answer(input.confirmed),
+      written =
+        input.note === undefined ? undefined : taskText(input.note, "메모");
     return this.repo.transaction(() => {
-      const { id, name } = this.read(deploy),
-        pending = this.items({ deploy_id: id }).filter(deployWaiting).length;
-      if (pending && !input.confirmed)
+      const { id, name, note: kept } = this.read(deploy),
+        pending = this.items({ deploy_id: id }).filter(deployWaiting).length,
+        note = asked
+          ? [written ?? kept, "사람 확인: " + asked].filter(Boolean).join(" · ")
+          : written;
+      if (pending && input.confirmed !== true && !asked)
         fail(
           `서비스가 다 나가지 않은 항목 ${pending}개가 있습니다. 나간 서비스는 jipsa deploy mark "${name}" 서비스 deployed로 표시하고, 이번에 안 나가는 항목이 있으면 사람에게 확인받은 답을 --confirmed에 적어 닫으세요`,
           "DEPLOY_PENDING",
@@ -827,8 +834,9 @@ export class WorkDeploys {
       };
     });
   }
-  remove(deploy: string, confirmed: boolean) {
-    if (!confirmed)
+  remove(deploy: string, confirmed: unknown) {
+    const asked = answer(confirmed);
+    if (confirmed !== true && !asked)
       fail(
         "배포를 지우는 것은 사람에게 확인받은 답이 있어야 합니다. 대화에서 물어 받은 답을 --confirmed에 적으세요",
         "DEPLOY_CONFIRM",
@@ -852,7 +860,11 @@ export class WorkDeploys {
       ] as const)
         this.repo.delete(table, { deploy_id: found.id });
       this.repo.delete("deploys", { id: found.id });
-      return { deploy: found.name, removed: items };
+      return {
+        deploy: found.name,
+        removed: items,
+        ...(asked ? { confirmed: asked } : {}),
+      };
     });
   }
   tag(work: string, show: boolean) {

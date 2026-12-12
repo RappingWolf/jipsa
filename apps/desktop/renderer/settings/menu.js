@@ -273,7 +273,7 @@ export function drawSettings() {
         t(
           result.update === "latest"
             ? "최신 판입니다."
-            : "새 판을 받았습니다. Jipsa를 완전히 끄고 다시 열면 바뀝니다.",
+            : "새 판을 받았습니다. Jipsa를 끄면 잠시 뒤 새 판으로 저절로 다시 켜집니다. 직접 열지 말고 기다려 주세요.",
         ),
       );
     } catch (e) {

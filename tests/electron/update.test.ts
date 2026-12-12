@@ -208,7 +208,6 @@ test(
       );
       const result = JSON.parse(out.stdout);
       assert.deepEqual([result.update, result.build], ["ready", "new"]);
-      assert.match(result.next, /quit Jipsa and open it again/);
       assert.match(
         result.next,
         /Do not quit Jipsa or end the Jipsa process yourself/,

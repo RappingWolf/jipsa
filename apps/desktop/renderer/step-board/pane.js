@@ -10,7 +10,7 @@ export function stepBoardClose() {
   if (selectedDocument) sideShow("documents");
   else documentView("conversation");
 }
-$("step-board-close").onclick = stepBoardClose;
+$("step-board-close").onclick = () => documentView("conversation");
 $("step-board-expand").onclick = () =>
   documentView(
     $("document-split").dataset.view === "document" ? "both" : "document",

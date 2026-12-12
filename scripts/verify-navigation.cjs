@@ -310,6 +310,9 @@ const timer = setTimeout(() => {
           folder().querySelector('.folder-item').click();
           if(folder().querySelector('.document-folder-items'))throw Error('folder did not collapse');
           folder().querySelector('.folder-item').click();
+          const pickFolder=(name)=>[...document.querySelectorAll('#document-picks .document-pick-folder')].find(h=>h.querySelector('.folder-name').textContent===name);
+          pickFolder('묶음').click();
+          await wait(()=>pickFolder('묶음')?.getAttribute('aria-expanded')==='false');
           folder().querySelector('.navigation-more').click();
           [...document.querySelector('.navigation-menu:popover-open').querySelectorAll('button')].find(b=>b.textContent==='폴더 이름 바꾸기').click();
           await wait(()=>$('folder-dialog').open);
@@ -317,6 +320,8 @@ const timer = setTimeout(() => {
           await rpc('document_folder',{work_id:'${w.id}',document_id:docs[2].document_id,folder:'묶음'});
           $('folder-form').requestSubmit();
           await wait(()=>!$('folder-dialog').open&&latestDocuments(documentVersions).filter(d=>d.folder==='새 묶음').length===3&&!latestDocuments(documentVersions).some(d=>d.folder==='묶음'));
+          await refreshDocuments();
+          if(pickFolder('새 묶음')?.getAttribute('aria-expanded')!=='false')throw Error('renaming a folder folded in the documents panel unfolded it there');
           await rpc('document_folder',{work_id:'${w.id}',document_id:docs[3].document_id,folder:'폴'.repeat(40)});
           await refreshDocuments();
           document.querySelector('.document-row[data-document="'+docs[0].document_id+'"] .navigation-more').click();

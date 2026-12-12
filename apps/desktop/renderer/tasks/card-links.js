@@ -40,7 +40,7 @@ export function cardLinks(task, work, versions, state, navigate) {
   const handover = task?.record.sent || task?.record.received;
   const handoverLink = () =>
     button(
-      handoverText(task, null),
+      handoverText(task, task.record.sent ? "sent" : "received", null),
       () => navigate(() => openWorkTask(handover.work_id, handover.number)),
       "paper-handover origin-chip",
     );

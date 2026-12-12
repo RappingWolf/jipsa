@@ -19,6 +19,7 @@ import {
   documentSendable,
   isHtmlDocument,
 } from "../packages/documents/shared.js";
+import { sidePanel } from "../side.js";
 import { knownTags, tagEditor } from "../tags.js";
 import { drawTaskGoal } from "../tasks/goal.js";
 import { fit, saveLayout } from "../terminal/index.js";
@@ -129,9 +130,7 @@ export async function refreshDocuments() {
     own = listing.sessions.find((s) => s.id === selected)?.work_id ?? null,
     place = selectedWork && selectedWork !== own ? selectedWork : selected;
   if (work !== documentWork || place !== documentPlace) {
-    const documents = !["step-board", "terminal"].includes(
-      $("document-split").dataset.pane,
-    );
+    const documents = sidePanel() === "documents";
     if (documents) rememberOpenDocument();
     documentWork = work;
     documentPlace = place;

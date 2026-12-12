@@ -526,7 +526,11 @@ export class Workspace {
         this.repo.insert("memos", created);
         return { note: created };
       }
+      const moved = (["work_id", "task"] as const).some(
+        (key) => Object.hasOwn(fields, key) && fields[key] !== note[key],
+      );
       const patch = {
+        ...(moved ? { card_x: null, card_y: null } : {}),
         ...fields,
         content: input.content,
         version: note.version + 1,
@@ -949,12 +953,19 @@ export class Workspace {
         }),
       ),
     }),
-    activity_boards: this.withSession((s, data) => ({
-      boards: this.activity?.boards(s, data.subagent, this.alive(s)) ?? [],
-      agent: data.subagent
-        ? (this.activity?.agent(s, data.subagent, this.alive(s)) ?? null)
-        : null,
-    })),
+    activity_boards: this.withSession((s, data) => {
+      const alive = this.alive(s);
+      return {
+        boards: this.activity?.boards(s, data.subagent, alive) ?? [],
+        agent: data.subagent
+          ? (this.activity?.agent(s, data.subagent, alive) ?? null)
+          : null,
+        state:
+          alive === null
+            ? null
+            : (this.activity?.summary(s, alive)?.state ?? null),
+      };
+    }),
     activity_find: this.withSession(
       (s, data) =>
         this.activity?.find(s, data.query, data.before ?? null) ?? {
@@ -1074,13 +1085,14 @@ export {
   taskLinksOf,
   taskReviewsPr,
 } from "../tasks";
-export { memoLink, memoLinkPattern, openMemo } from "../memos";
+export { memoLink, memoLinkPattern, memoReminder, openMemo } from "../memos";
 export { stepBoardAsk, stepBoardAskPrompt } from "./ask";
 
 export {
   composeMacroPrompt,
   macroCatalog,
   seedMacroExamples,
+  seedMacroExamplesFile,
   macroPrompt,
   readUserMacro,
   saveUserMacro,

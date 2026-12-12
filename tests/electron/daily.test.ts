@@ -342,6 +342,59 @@ test("the daily report holds post-its of three kinds in the order written, the A
   }
 });
 
+test("a list check belongs to one row: identical rows check apart, removing a row moves the checks below it up, and checks saved by row text still read", () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-daily-rows-")),
+    repo = new SqliteRepository(join(dir, "work.db")),
+    daily = new DailyReport(repo),
+    done = () => daily.read().notes[0].done;
+  try {
+    daily.put(
+      "claude",
+      "list",
+      "todo",
+      {
+        title: "Today",
+        body: daily.list(
+          ["Task:text"],
+          ["Call back", "Call back", "Deploy"],
+          undefined,
+          null,
+        ),
+      },
+      {},
+    );
+    const at = daily.check("todo", 2, true).notes[0].done[2];
+    assert.deepEqual(done(), { 2: at }, "only the checked copy is checked");
+    daily.check("todo", 3, true);
+    daily.row("todo", { remove: ["1"] });
+    assert.deepEqual(Object.keys(done()), ["1", "2"]);
+    assert.equal(done()[1], at);
+    repo.update(
+      "daily_notes",
+      { id: "todo" },
+      {
+        body_json: JSON.stringify({
+          columns: [{ name: "Task", type: "text" }],
+          rows: [["Call back"], ["Deploy"]],
+          show: null,
+          doc: null,
+          done: { Deploy: at },
+        }),
+      },
+    );
+    assert.deepEqual(
+      done(),
+      { 2: at },
+      "a check saved by row text still shows",
+    );
+    daily.check("todo", 1, true);
+    assert.equal(done()[2], at, "and survives the next check");
+  } finally {
+    repo.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("the person checks a list row off with its time, the check survives reading again and rewriting the same row, shows in jipsa daily, and undo clears it", () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-daily-check-")),
     db = join(dir, "work.db"),
@@ -384,8 +437,7 @@ test("the person checks a list row off with its time, the check survives reading
       "rewriting the list keeps the check on the row whose text stayed",
     );
     daily.row("todo", { set: ["1", "PROJ-12 deploy|Jira, approved"] });
-    assert.deepEqual(done(), {}, "a row whose text changed is a new row");
-    daily.row("todo", { set: ["1", "PROJ-12 deploy|Jira"] });
+    assert.deepEqual(done(), { 1: at }, "editing a row keeps its check");
     daily.check("todo", 2, true);
     daily.check("todo", 1, false);
     assert.deepEqual(Object.keys(done()), ["2"], "undo clears only that row");

@@ -61,6 +61,62 @@ test("the session list reads transcript activity only for running sessions", asy
   }
 });
 
+test("the step board gets the turn state the activity package decides from when the running conversation started, and none for a stopped one", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-activity-"));
+  const repo = new SqliteRepository(join(dir, "db"));
+  try {
+    let running = "";
+    const asked: (number | null | undefined)[] = [];
+    const app = new Workspace(
+      repo,
+      {
+        launch: async () => {},
+        input: () => {},
+        resize: () => {},
+        stop: async () => {},
+        status: (id) => (id === running ? "running" : "not_running"),
+        startedAt: () => 50,
+      },
+      {
+        boards: () => [
+          { asked: 10, answered: null, question: "q", answer: null, steps: [] },
+        ],
+        detail: () => null,
+        find: () => ({ hits: [], next: null }),
+        agent: () => null,
+        effort: () => null,
+        turns: () => [],
+        unstarted: () => null,
+        moved: () => {},
+        forget: () => {},
+        continued: () => null,
+        summary: (_, alive) => {
+          asked.push(alive);
+          return { state: "waiting", step: null, since: 10 };
+        },
+      },
+    );
+    const { session } = await app.dispatch("session", {
+      agent: "claude",
+      cwd: dir,
+    });
+    running = session.id;
+    assert.equal(
+      (await app.dispatch("activity_boards", { session: session.id })).state,
+      "waiting",
+    );
+    assert.deepEqual(asked, [50]);
+    running = "";
+    assert.equal(
+      (await app.dispatch("activity_boards", { session: session.id })).state,
+      null,
+    );
+  } finally {
+    repo.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a conversation whose Claude transcript continued under a new id is resumed and listed under that id, and its step records move with it", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-activity-"));
   const repo = new SqliteRepository(join(dir, "db"));

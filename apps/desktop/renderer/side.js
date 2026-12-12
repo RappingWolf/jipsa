@@ -3,6 +3,16 @@ import { refreshDaily } from "./daily.js";
 import { dockOpen } from "./dock.js";
 import { documentView } from "./documents/index.js";
 import { stepBoardOpen } from "./step-board/pane.js";
+export const sidePanels = {
+  documents: "documents-pane",
+  terminal: "dock-pane",
+  "step-board": "step-board-pane",
+  daily: "daily-pane",
+};
+export function sidePanel() {
+  const pane = $("document-split").dataset.pane;
+  return Object.hasOwn(sidePanels, pane) ? pane : "documents";
+}
 export function sideShow(pane) {
   $("document-split").dataset.pane = pane;
   documentView("both");

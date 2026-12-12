@@ -175,6 +175,24 @@ test(
         ["# Spec\n실제 본문", "CLI", false],
       );
       assert.match(borrowed.read_only, /Only read it/);
+      const workless = JSON.parse(
+        spawnSync(
+          process.execPath,
+          [
+            resolve("dist/apps/cli/index.js"),
+            database,
+            "",
+            "read",
+            spec.document_id,
+          ],
+          { encoding: "utf8", env: { ...process.env, JIPSA_SESSION: "" } },
+        ).stdout,
+      );
+      assert.equal(
+        workless.content,
+        borrowed.content,
+        "a conversation without a Work reads another Work's document too",
+      );
       const plan = JSON.parse(cli("list").stdout).find(
         (d: { kind: string }) => d.kind === "plan",
       ).document_id;

@@ -237,9 +237,9 @@ test("every error message the app can show has an English translation", () => {
       if (file.endsWith(".ts")) {
         const visit = (node: ts.Node) => {
           if (
-            ts.isCallExpression(node) &&
-            node.expression.getText() === "fail" &&
-            node.arguments[0]
+            (ts.isCallExpression(node) || ts.isNewExpression(node)) &&
+            ["fail", "Error"].includes(node.expression.getText()) &&
+            node.arguments?.[0]
           )
             for (const parts of messages(node.arguments[0])) {
               const filled = (sample: string) =>

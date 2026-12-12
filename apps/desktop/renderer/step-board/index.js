@@ -108,6 +108,7 @@ export async function stepBoardRefresh() {
     Object.assign(stepBoardState, {
       session: selected,
       agent: null,
+      state: null,
       boards: [],
       signature: "",
       index: -1,
@@ -122,13 +123,16 @@ export async function stepBoardRefresh() {
   if (selected) {
     const sid = selected,
       subagent = stepBoardState.agent?.id;
-    const { boards, agent } = await rpc("activity_boards", { subagent });
+    const { boards, agent, state } = await rpc("activity_boards", {
+      subagent,
+    });
     if (
       sid !== selected ||
       stepBoardState.session !== sid ||
       stepBoardState.agent?.id !== subagent
     )
       return;
+    stepBoardState.state = state;
     if (agent)
       stepBoardState.agent = { ...agent, name: stepBoardState.agent.name };
     await stepBoardNotesLoad();

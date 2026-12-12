@@ -1723,6 +1723,30 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
           await wait(()=>$('task-dialog').querySelector('[data-linked-task="${w.id}:${dated.late}"]'));
           $('task-dialog').close();
         })()`);
+        const sentBack = JSON.parse(
+          execFileSync(
+            process.execPath,
+            [
+              path.resolve("dist/apps/cli/index.js"),
+              path.join(dir, "work.db"),
+              other.id,
+              "task",
+              "send",
+              String(destination),
+              w.id,
+            ],
+            {
+              encoding: "utf8",
+              env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+            },
+          ),
+        ).sent.number;
+        await js(`(async()=>{${wait}
+          await openWorkBoard(${JSON.stringify(other.id)});
+          const chips=()=>[...(document.querySelector('.task-card[data-task="${destination}"]')?.querySelectorAll('.origin-chip')||[])].map(chip=>chip.textContent);
+          await wait(()=>chips().length===2);
+          assert(chips().filter(text=>text.startsWith('↗ ')&&text.includes('#${sentBack}')).length===1&&chips().filter(text=>text.startsWith('↙ ')&&text.includes('#${handed}')).length===1,'a received card sent on shows one chip for where it came from and one for where it went: '+chips().join(' | '));
+        })()`);
         console.log(
           JSON.stringify({
             result: "pass",
@@ -1739,6 +1763,7 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
               "activity groups AI questions with answers and review requests with follow-up threads",
               "activity links are available only with a session",
               "handover status, automatic related cards and source/destination navigation",
+              "a received card sent on shows both where it came from and where it went",
               "a card linked to a card in another Work shows on both cards and opens the other one",
               "a long plan heading wraps in its column, and the card window width the person sets is kept",
               "board/map/list filters, sorting, folds, pointer placement and locate",

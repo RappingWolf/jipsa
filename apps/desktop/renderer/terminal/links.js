@@ -5,7 +5,7 @@ import { navigationAction } from "../navigation.js";
 import { openDocument } from "../documents/index.js";
 import { openWorkTask } from "../tasks/decisions.js";
 import { fileLocation } from "../packages/terminal/shared.js";
-import { documentLinkPattern } from "../packages/documents/shared.js";
+import { documentLinkPattern, linkEnd } from "../packages/documents/shared.js";
 import { taskLinkPattern } from "../packages/tasks/shared.js";
 import { memoLinkPattern } from "../packages/memos/shared.js";
 import { deployLinkPattern } from "../packages/deploys/shared.js";
@@ -89,6 +89,11 @@ export function terminalLinkMatches(text) {
       index += prefix.length;
       target = target.slice(prefix.length);
     }
+    const glued = /^([^(/\\.]+)\((.+)\)$/.exec(linkEnd(target));
+    if (glued) {
+      index += glued[1].length + 1;
+      target = glued[2];
+    }
     const scheme = target.search(/[a-z][a-z0-9+.-]*:\/\//i);
     if (scheme > 0) {
       index += scheme;
@@ -101,20 +106,7 @@ export function terminalLinkMatches(text) {
         break;
       }
     }
-    target = target
-      .replace(/[.,;:!。。，；！]+$/, "")
-      .replace(/([A-Za-z0-9)\]}])[가-힣]+$/, "$1");
-    for (const [open, close] of [
-      ["(", ")"],
-      ["[", "]"],
-      ["{", "}"],
-    ])
-      while (
-        target.endsWith(close) &&
-        target.split(close).length > target.split(open).length
-      )
-        target = target.slice(0, -1);
-    add(index, target);
+    add(index, linkEnd(target));
   }
   return matches.sort((a, b) => a.index - b.index);
 }

@@ -17,6 +17,7 @@ export {
   memoBlank,
   memoLink,
   memoLinkPattern,
+  memoReminder,
   memoStatuses,
   openMemo,
   type MemoAuthor,

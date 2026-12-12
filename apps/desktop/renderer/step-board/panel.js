@@ -22,6 +22,8 @@ import {
   stepBoardCurrent,
   stepBoardDuration,
   stepBoardEnd,
+  stepBoardFailColor,
+  stepBoardFailed,
   stepBoardIcon,
   stepBoardIndex,
   stepBoardKinds,
@@ -125,10 +127,9 @@ export function stepBoardStrip(b) {
       ...b.steps.map((step, i) => {
         const seg = button("", () => stepBoardSeek(i), "");
         seg.title = stepBoardSentence(step, step.ended === null);
-        seg.style.background =
-          step.kind === "command" && step.ok === false
-            ? "#e0574f"
-            : stepBoardKinds[step.kind].color;
+        seg.style.background = stepBoardFailed(step)
+          ? stepBoardFailColor
+          : stepBoardKinds[step.kind].color;
         return seg;
       }),
     );
@@ -303,7 +304,7 @@ function stepBoardStepCard(b, step) {
   const card = [];
   const running = step.ended === null && stepBoardTime(b) >= step.started;
   const span = stepBoardSpan(step),
-    failed = !running && step.kind === "command" && step.ok === false,
+    failed = !running && stepBoardFailed(step),
     [what, whatEn] = stepBoardKinds[step.kind].what,
     [verb, verbEn] = running
       ? stepBoardKinds[step.kind].doing
@@ -649,10 +650,7 @@ export function stepBoardPanel(b) {
       const li = element(
         "li",
         undefined,
-        [
-          T < step.started && "future",
-          step.kind === "command" && step.ok === false && "bad",
-        ]
+        [T < step.started && "future", stepBoardFailed(step) && "bad"]
           .filter(Boolean)
           .join(" ") || undefined,
       );

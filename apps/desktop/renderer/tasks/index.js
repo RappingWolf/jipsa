@@ -365,13 +365,17 @@ const taskDrag = installTaskDrag($("task-columns"), {
   draw: () => drawTaskColumns(),
   start: hideTaskPreview,
 });
-export function handoverText(task, status = task.sent_status) {
-  const link = task.record.sent || task.record.received,
+export function handoverText(
+  task,
+  side,
+  status = side === "sent" && task.sent_status,
+) {
+  const link = task.record[side],
     work = (listing.works || []).find((item) => item.id === link.work_id),
     where = (work?.title ?? "") + " #" + link.number,
     to = /[036]$/.test(String(link.number)) ? "으로" : "로";
   return (
-    (task.record.sent
+    (side === "sent"
       ? "↗ " +
         (uiLanguage === "en" ? "Went to " + where : where + to + " 넘어감")
       : "↙ " +
@@ -379,9 +383,9 @@ export function handoverText(task, status = task.sent_status) {
     (status ? " · " + taskStatusName(status) : "")
   );
 }
-function handoverChip(task) {
-  const link = task.record.sent || task.record.received;
-  return originChip(handoverText(task), () =>
+function handoverChip(task, side) {
+  const link = task.record[side];
+  return originChip(handoverText(task, side), () =>
     openWorkTask(link.work_id, link.number).catch(error),
   );
 }
@@ -494,7 +498,7 @@ export function taskCard(task) {
         ? []
         : [element("span", task.evidence, "task-evidence")]),
       task.record.sent
-        ? handoverChip(task)
+        ? handoverChip(task, "sent")
         : element(
             "span",
             taskStatusName("cancelled") + " · " + shortTime(task.done_at),
@@ -502,7 +506,7 @@ export function taskCard(task) {
           ),
     );
   }
-  if (task.record.received) card.append(handoverChip(task));
+  if (task.record.received) card.append(handoverChip(task, "received"));
   const chip = task.kind === "task" && deployChip(task.work_id, task.number);
   if (chip) card.append(chip, deployServices(task.work_id, task.number));
   return card;

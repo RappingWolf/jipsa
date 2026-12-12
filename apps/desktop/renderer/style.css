@@ -1777,6 +1777,10 @@ dialog p {
   background: var(--terminal-input-bg);
   color: var(--ink);
 }
+.xterm .composition-view::after {
+  content: attr(data-rest);
+  white-space: pre;
+}
 .xterm .composition-view.ime-placeholder::before {
   content: "";
   position: absolute;
@@ -5705,7 +5709,7 @@ dialog p {
 }
 .step-board-talk {
   padding: 6px 18px 4px;
-  border-top: 1px solid color-mix(in srgb, var(--paper) 85%, var(--ink));
+  border-bottom: 1px solid color-mix(in srgb, var(--paper) 85%, var(--ink));
 }
 .step-board-talk small {
   display: block;

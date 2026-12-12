@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, readdirSync } from "node:fs";
+import {
+  mkdtempSync,
+  rmSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -10,6 +16,7 @@ import {
   composeMacroPrompt,
   macroCatalog,
   seedMacroExamples,
+  seedMacroExamplesFile,
   macroPrompt,
   saveUserMacro,
   readUserMacro,
@@ -652,6 +659,34 @@ test("the PR review macro never posts to GitHub and records the reviewed commits
       );
       assert.match(guide, /base[·/]head/);
     }
+  } finally {
+    repo.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a built-in macro deleted after a release swapped one example for another stays deleted on the next start", () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-macro-seed-"));
+  const repo = new SqliteRepository(join(dir, "work.db")),
+    file = join(dir, "macro-examples.json");
+  try {
+    seedMacroExamplesFile(repo, "ko", file);
+    const { ids } = JSON.parse(readFileSync(file, "utf8"));
+    writeFileSync(
+      file,
+      JSON.stringify({
+        ids: ids.map((id: string) => (id === "daily" ? "retired" : id)),
+      }),
+    );
+    repo.deleteMacro("daily");
+    seedMacroExamplesFile(repo, "ko", file);
+    assert.ok(readUserMacro(repo, "daily"), "the new example is added once");
+    repo.deleteMacro("daily");
+    seedMacroExamplesFile(repo, "ko", file);
+    assert.ok(
+      !macroCatalog("ko", repo).some((m) => m.id === "daily"),
+      "the deleted example came back",
+    );
   } finally {
     repo.close();
     rmSync(dir, { recursive: true, force: true });

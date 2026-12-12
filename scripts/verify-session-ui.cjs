@@ -683,10 +683,15 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           const line=document.querySelector('.work-sessions[data-work="${work.id}"] .session-move')?.textContent||'';
           assert(line.startsWith('ABC-195 배포 → ')&&line.includes('옮길 업무'),'old Work shows no move line');
           const {work:third}=await rpc('create_work',{title:'이어 갈 업무',brief:'b',references:[]});
+          const parentCard=(await rpc('task_add',{work_id:target.id,title:'넘길 부모 카드',criteria:'c'})).task.number;
+          const childCard=(await rpc('task_add',{work_id:target.id,title:'중요한 하위 카드',criteria:'c',important:true,parent:parentCard})).task.number;
           await refresh();
           menu('다른 업무로 이어 가기…');
           await until(()=>$('continue-work-dialog').open&&[...$('continue-work-select').options].some(o=>o.value===third.id),'continue dialog did not open with the other Works');
           assert(![...$('continue-work-select').options].some(o=>o.value===target.id),'continue dialog offers the current Work');
+          const cardChoices=[...$('continue-work-tasks').querySelectorAll('input')].map(b=>b.value);
+          assert(cardChoices.includes(String(parentCard))&&!cardChoices.includes(String(childCard)),'the continue dialog offers a child card apart from its parent: '+cardChoices);
+          $('continue-work-tasks').querySelector('input[value="'+parentCard+'"]').click();
           $('continue-work-select').value=third.id;
           $('attachment-status').textContent='';$('continue-work-form').requestSubmit();
           await until(()=>!$('continue-work-dialog').open&&$('attachment-status').textContent.includes('Enter'),'continue instruction not put in the input');
@@ -701,6 +706,14 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
         const sent = fs.readFileSync(path.join(dir, "commands.jsonl"), "utf8");
         if (!/jipsa continue [0-9a-f-]{36} --summary/.test(sent))
           throw Error("the continue instruction did not carry jipsa continue");
+        if (
+          !/jipsa continue [0-9a-f-]{36} --summary FILE --task [0-9]+ --confirmed /.test(
+            sent,
+          )
+        )
+          throw Error(
+            "handing over a card whose child is important did not ask for --confirmed",
+          );
         if (
           !sent.includes("show that summary in this conversation") ||
           !sent.includes(
@@ -993,6 +1006,12 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           await until(()=>!dockSessions().length&&$('document-split').dataset.view==='both'&&!$('dock-empty').hidden,'closing the side conversation did not leave an empty side panel');
           assert(!$('alert').hidden&&$('alert').textContent.includes(t('계속 실행 중'))&&[...$('alert').querySelectorAll('button')].some(b=>b.textContent===t('대화 종료')),'closing a running side conversation did not say it keeps running');
           assert(listing.sessions.find(item=>item.id===sideId).runtime==='running','closing the side view stopped the conversation');
+          [...$('alert').querySelectorAll('button')].find(b=>b.textContent===t('대화 종료')).click();
+          await until(()=>$('notice-dialog').open&&$('notice-text').textContent.includes('/exit')&&!$('confirm-notice').hidden,'ending from the keeps-running notice asks the same question as the stop button');
+          $('close-notice').click();
+          await until(()=>!$('notice-dialog').open,'closing the notice question');
+          await refresh();
+          assert(listing.sessions.find(item=>item.id===sideId).runtime==='running','closing the notice question ended the conversation');
           await dockOpenSession(sideId);
           await until(()=>dock.sid===sideId&&dock.term,'a running conversation did not reopen in the side pane');
           await until(()=>dock.input,'the side conversation did not take the input');await until(()=>dockScreen().includes('대화 ID: '),'the side conversation was not ready');
