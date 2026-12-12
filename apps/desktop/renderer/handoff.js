@@ -31,7 +31,7 @@ export function configureSessionHandoff(source) {
   $("session-handoff")?.remove();
   const previousPreview = $("handoff-full-prompt");
   if (previousPreview) {
-    previousPreview.before($("prompt-label"), $("copy-prompt"));
+    previousPreview.before($("prompt-label"));
     previousPreview.remove();
   }
   $("session-settings").open = !source;
@@ -178,7 +178,7 @@ export function configureSessionHandoff(source) {
     ),
   );
   $("prompt-label").before(preview);
-  preview.append($("prompt-label"), $("copy-prompt"));
+  preview.append($("prompt-label"));
   void refreshHandoffPrompt();
   if (source.work_id) void loadHandoffDocuments(state);
 }
@@ -285,8 +285,8 @@ export async function refreshHandoffPrompt() {
   state.content = content;
   $("work-prompt").disabled = true;
   state.preview = "";
-  $("start").disabled = $("copy-prompt").disabled = true;
-  $("prompt-label").hidden = $("copy-prompt").hidden = false;
+  $("start").disabled = true;
+  $("prompt-label").hidden = false;
   $("work-prompt").value = "";
   $("handoff-count").textContent =
     content.length.toLocaleString() +
@@ -313,7 +313,6 @@ export async function refreshHandoffPrompt() {
     $("work-prompt").value = result.prompt;
     showWorkGuide(result.guide);
     $("work-prompt").disabled = sessionSubmitting;
-    $("copy-prompt").disabled = sessionSubmitting;
     $("start").disabled =
       sessionSubmitting || !$("handoff-reviewed").checked || state.loading;
   } catch (e) {

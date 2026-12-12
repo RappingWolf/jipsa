@@ -8,7 +8,6 @@ export let firstPromptEdited = false;
 let promptWork = "";
 $("work-prompt").oninput = () => {
   firstPromptEdited = true;
-  $("copy-prompt").textContent = t("첫 메시지 복사");
   if (sessionHandoff) {
     sessionHandoff.preview = $("work-prompt").value;
     $("handoff-reviewed").checked = false;
@@ -45,10 +44,8 @@ async function updateWorkPrompt() {
   $("work-prompt").disabled = !!id;
   $("work-prompt").value = "";
   showWorkGuide("");
-  $("copy-prompt").textContent = t("첫 메시지 복사");
-  $("prompt-label").hidden = $("copy-prompt").hidden = !id;
+  $("prompt-label").hidden = !id;
   $("start").disabled = !!id;
-  $("copy-prompt").disabled = !!id;
   if (!id) return;
   try {
     const result = await rpc("work_prompt", {
@@ -58,7 +55,6 @@ async function updateWorkPrompt() {
     $("work-prompt").value = result.prompt;
     showWorkGuide(result.guide);
     $("work-prompt").disabled = false;
-    $("copy-prompt").disabled = false;
     $("start").disabled = false;
   } catch (e) {
     error(e);
@@ -74,16 +70,4 @@ $("session-work").onchange = () => {
   }
   applySessionDefaults($("session-work").value);
   updateWorkPrompt();
-};
-$("copy-prompt").onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(
-      [$("work-prompt").value, $("work-guide").textContent]
-        .filter(Boolean)
-        .join("\n\n"),
-    );
-    $("copy-prompt").textContent = t("복사됨");
-  } catch (e) {
-    error(e);
-  }
 };

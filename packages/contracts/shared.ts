@@ -869,7 +869,6 @@ export const translations: Record<string, string> = {
   "작업 폴더": "Working directory",
   "연결할 업무": "Linked work",
   "AI에게 전달할 첫 메시지": "First message sent to the AI",
-  "첫 메시지 복사": "Copy first message",
   "jipsa 사용법 · 대화를 시작할 때 AI에게 함께 보냅니다":
     "jipsa usage · sent to the AI when the conversation starts",
   취소: "Cancel",
