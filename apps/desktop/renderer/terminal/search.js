@@ -16,19 +16,6 @@ function findOptions() {
     },
   };
 }
-function findParts(text, needle) {
-  const line =
-      text
-        .trim()
-        .split("\n")
-        .find((line) => line.toLowerCase().includes(needle))
-        ?.trim() ?? "",
-    at = line.toLowerCase().indexOf(needle);
-  return [
-    line.slice(at, at + needle.length + 24),
-    line.slice(Math.max(0, at - 24), at + needle.length),
-  ].filter((part) => part.length > needle.length);
-}
 
 export function attachTerminalSearch(term, send, agent, session) {
   const kind = typeof agent === "function" ? agent : () => agent;
@@ -120,16 +107,6 @@ export function attachTerminalSearch(term, send, agent, session) {
   }
   term.textarea.addEventListener("paste", (event) => event.preventDefault());
   term.element.after(bar);
-  function reveal(text, needle = "") {
-    for (const part of findParts(text, needle)) {
-      term.clearSelection();
-      if (!mark(search.findPrevious(part, findOptions()))) continue;
-      input.value = part;
-      show();
-      return true;
-    }
-    return false;
-  }
   const record = conversationFind(term, session);
   term.loadAddon({
     activate() {},
@@ -138,5 +115,4 @@ export function attachTerminalSearch(term, send, agent, session) {
       record.dispose();
     },
   });
-  return reveal;
 }

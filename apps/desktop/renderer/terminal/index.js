@@ -25,7 +25,6 @@ import {
 } from "../packages/terminal/shared.js";
 import { viewChoice } from "../settings/choices.js";
 import { stepBoardRefresh, stepBoardStart } from "../step-board/index.js";
-import { stepBoardState } from "../step-board/model.js";
 import { chooseWork, selectedWork } from "../works/index.js";
 import {
   clearSelection,
@@ -50,16 +49,6 @@ import { attachTerminalScroll } from "./scroll.js";
 import { attachTerminalSearch } from "./search.js";
 import { permissionFor, permissionWide } from "./permission.js";
 export const terminalSessions = new Map();
-stepBoardState.terminal = (sid) => {
-  const reveal = sid === selected && terminalSessions.get(sid)?.reveal;
-  return (
-    reveal &&
-    ((text) => {
-      if ($("document-split").dataset.view === "document") documentView("both");
-      return reveal(text);
-    })
-  );
-};
 export let terminal = null,
   outputController = null;
 let fitTimer = 0;
@@ -316,7 +305,7 @@ export async function selectSession(sid) {
   if ($("terminal").firstChild !== state.host)
     $("terminal").replaceChildren(state.host);
   if (!terminal.element) {
-    state.reveal = openTerminal(
+    openTerminal(
       terminal,
       state.host,
       sid,
@@ -387,7 +376,7 @@ export function openTerminal(term, host, sid, input, send = input) {
   const agent = () =>
     listing.sessions.find((session) => session.id === sid)?.agent;
   attachInputPresentation(term, agent);
-  return attachTerminalSearch(term, send, agent, () => sid);
+  attachTerminalSearch(term, send, agent, () => sid);
 }
 function showTerminalStatus(state) {
   if (state.ready)

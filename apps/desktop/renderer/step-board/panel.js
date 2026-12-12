@@ -489,18 +489,6 @@ function stepBoardTalk(b) {
       stepBoardState.agent
         ? languageText("받은 지시", "Instructions received")
         : languageText("내 질문", "My question"),
-    ),
-    reveal =
-      !stepBoardState.agent &&
-      b.question &&
-      stepBoardState.terminal?.(stepBoardState.session);
-  if (reveal)
-    label.append(
-      button(
-        languageText("터미널에서 보기", "Show in terminal"),
-        () => reveal(b.question),
-        "step-board-terminal",
-      ),
     );
   const agent = stepBoardState.agent,
     asked = b.question || languageText("(질문 없음)", "(no question)"),
@@ -586,7 +574,6 @@ export function stepBoardPanel(b) {
     b.steps.filter((s) => s.ended !== null && T >= s.ended).length,
     live ? Math.floor(stepBoardNow()) : 0,
     stepBoardState.details.size,
-    !!stepBoardState.terminal?.(stepBoardState.session),
   ]);
   if (key === stepBoardState.panel) return;
   stepBoardState.panel = key;

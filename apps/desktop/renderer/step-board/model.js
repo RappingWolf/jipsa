@@ -86,7 +86,6 @@ export const stepBoardState = {
   panel: "",
   last: 0,
   looping: false,
-  terminal: null,
 };
 
 export function stepBoardSvg(tag, attrs, parent) {

@@ -5752,14 +5752,6 @@ dialog p {
 .step-board-from + small {
   margin-top: 2px;
 }
-.step-board-terminal {
-  margin-left: 8px;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--accent);
-  font-size: 12px;
-}
 .step-board-question,
 .step-board-said {
   line-height: 1.5;

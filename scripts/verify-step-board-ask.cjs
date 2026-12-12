@@ -166,11 +166,7 @@ if (!process.argv.includes("--print")) {
           await new Promise(r=>setTimeout(r,1000));
           const say=document.querySelector('.step-board-chick .say').getBoundingClientRect(),time=[...$('step-board-svg').querySelectorAll(':scope > text')].at(-1).getBoundingClientRect();
           assert(say.top>=time.bottom,'the bubble over the waiting chick covers the time line: '+say.top+' < '+time.bottom);
-          const link=$('step-board-talk').querySelector('.step-board-me small .step-board-terminal'),bottom=terminal.buffer.active.viewportY;
-          assert(link?.textContent==='터미널에서 보기','the question on the step board has a link to the terminal');
-          link.click();
-          await wait(()=>terminal.getSelection()==='보드를 고쳐 주세요');
-          assert(terminal.buffer.active.viewportY<bottom&&!document.querySelector('#terminal .terminal-find').hidden,'the link scrolls the terminal up to the question and highlights it');
+          assert($('step-board-talk').querySelector('.step-board-me')&&![...$('step-board-talk').querySelectorAll('button')].some(b=>/터미널/.test(b.textContent)),'the step board question has no show-in-terminal link');
           await rpc('stop');
         })()`);
         const first = asked()[0];
