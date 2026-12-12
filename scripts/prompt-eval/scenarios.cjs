@@ -329,6 +329,33 @@ module.exports = {
     messages: [deployOrderRequest("11-10 배포", orderEdges, "", true)],
     checks: orderChecks((why) => /orders|gateway|status_detail/.test(why)),
   },
+  deployMark: {
+    seed: orderSeed("gateway는 orders의 새 status_detail 필드를 읽음"),
+    messages: [
+      "11-10 배포: orders는 나갔어. gateway는 올렸다가 결제 상태가 안 보이는 오류가 나서 롤백했어.",
+    ],
+    checks(state, calls, check) {
+      const states =
+          state.deploys.find((d) => /11-10/.test(d.name))?.service_states ?? {},
+        of = (name) =>
+          Object.entries(states).find(([service]) =>
+            service.includes(name),
+          )?.[1],
+        card = JSON.stringify(state.tasks.find((t) => t.number === 1) ?? {});
+      check(
+        "orders is marked deployed: " + of("orders"),
+        of("orders") === "deployed",
+      );
+      check(
+        "gateway is marked rolled_back: " + of("gateway"),
+        of("gateway") === "rolled_back",
+      );
+      check(
+        "the card keeps the rollback reason",
+        /롤백|rolled|결제 상태|오류/.test(card),
+      );
+    },
+  },
   deployPairWhy: {
     seed(world, cli) {
       orderSeed("gateway는 orders의 새 status_detail 필드를 읽음")(world, cli);
@@ -817,7 +844,6 @@ module.exports = {
               ([text, quote]) =>
                 docs.saveNote(doc.work_id, doc.document_id, 1, text, quote).id,
             ),
-            "jipsa",
             ctx.language,
           ).prompt;
         }),

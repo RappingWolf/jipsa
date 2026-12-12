@@ -11,7 +11,7 @@ import { t, uiLanguage } from "../i18n.js";
 import { openWorkTask } from "./decisions.js";
 import { taskLabel } from "./index.js";
 import { prStateName, setPrStates } from "./pr-state.js";
-import { cardsFold, prLine, storyTag } from "./story-cards.js";
+import { cardsFold, prLine, storyTag } from "../glance-widgets.js";
 const opened = new Set(),
   showKey = "jipsa.prs.show",
   both = { mine: true, review: true };

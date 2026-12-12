@@ -1,5 +1,5 @@
-import { exposeToScripts } from "./common.js";
-import { t, uiLanguage } from "./i18n.js";
+import { element, exposeToScripts } from "./common.js";
+import { languageText, t, uiLanguage } from "./i18n.js";
 const two = (number) => String(number).padStart(2, "0");
 export function localDate(at = new Date()) {
   return [at.getFullYear(), two(at.getMonth() + 1), two(at.getDate())].join(
@@ -53,17 +53,23 @@ export function shortTime(value) {
     },
   );
 }
+export function duration(seconds, units = 2) {
+  if (seconds < 1) return languageText("1초 미만", "<1s");
+  const s = Math.round(seconds),
+    parts = [
+      [Math.floor(s / 3600), "시간", "h"],
+      [Math.floor(s / 60) % 60, "분", "m"],
+      [s % 60, "초", "s"],
+    ],
+    first = parts.findIndex(([n]) => n);
+  return parts
+    .slice(first, first + units)
+    .filter(([n]) => n)
+    .map(([n, ko, en]) => languageText(`${n}${ko}`, `${n}${en}`))
+    .join(" ");
+}
 export function elapsed(since) {
-  const s = Math.max(0, Math.floor(Date.now() / 1000 - since));
-  const [n, unit] =
-    s < 60
-      ? [s, "초"]
-      : s < 3600
-        ? [Math.floor(s / 60), "분"]
-        : [Math.floor(s / 3600), "시간"];
-  return uiLanguage === "ko"
-    ? n + unit
-    : n + { 초: "s", 분: "m", 시간: "h" }[unit];
+  return duration(Date.now() / 1000 - since, 1);
 }
 export function ago(value) {
   const seconds = Math.max(0, Date.now() / 1000 - value),
@@ -77,5 +83,33 @@ export function ago(value) {
         ? [Math.floor(seconds / 3600), "시간 전", " h ago"]
         : [Math.floor(seconds / 86400), "일 전", " d ago"];
   return n + (en ? english : ko);
+}
+export function changedTime(updated) {
+  const day = localDate(new Date(updated * 1000)),
+    today = localDate(),
+    name = dayName(updated);
+  return day === today
+    ? name + " " + documentTime(updated).slice(-5)
+    : name || (day.slice(0, 4) === today.slice(0, 4) ? day.slice(5) : day);
+}
+export function dueDays(due) {
+  const [y, m, d] = due.split("-").map(Number),
+    now = new Date();
+  return Math.round(
+    (new Date(y, m - 1, d).getTime() -
+      new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
+      864e5,
+  );
+}
+export function dueChip(due) {
+  const days = dueDays(due),
+    chip = element(
+      "span",
+      days > 0 ? "D-" + days : days === 0 ? t("오늘") : "D+" + -days,
+      "task-due",
+    );
+  if (days <= 2) chip.dataset.due = days < 0 ? "late" : "soon";
+  chip.title = t("마감일") + " " + due;
+  return chip;
 }
 exposeToScripts({ ago, shortTime });

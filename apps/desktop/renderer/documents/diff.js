@@ -1,5 +1,12 @@
 import { $, element, exposeToScripts, rpc } from "../common.js";
 import { languageText } from "../i18n.js";
+import {
+  documentDiffLineMaxLength,
+  documentDiffMaxCharacters,
+  documentDiffMaxLines,
+  documentDiffMaxRows,
+} from "../packages/documents/shared.js";
+const count = (n) => n.toLocaleString("en-US");
 import { resetDocumentFind } from "./find.js";
 import {
   activeDocumentWork,
@@ -135,12 +142,12 @@ export async function showDocumentDiff(baseVersion) {
           "p",
           comparison.limited === "line-limit"
             ? languageText(
-                "10만 줄을 넘는 문서는 화면 비교를 생략합니다. 원문 보기에서 각 버전을 확인하세요.",
-                "Documents over 100,000 lines are not compared in the panel. Use View original to inspect each version.",
+                `${count(documentDiffMaxLines)}줄을 넘는 문서는 화면 비교를 생략합니다. 원문 보기에서 각 버전을 확인하세요.`,
+                `Documents over ${count(documentDiffMaxLines)} lines are not compared in the panel. Use View original to inspect each version.`,
               )
             : languageText(
-                "큰 비교의 미리보기 일부만 표시합니다(최대 2,000행·256,000자, 한 줄 4,000자). 원문 보기에서 각 버전 전체를 확인하세요.",
-                "This large preview is limited to 2,000 rows, 256,000 characters and 4,000 characters per line. View original to inspect each complete version.",
+                `큰 비교의 미리보기 일부만 표시합니다(최대 ${count(documentDiffMaxRows)}행·${count(documentDiffMaxCharacters)}자, 한 줄 ${count(documentDiffLineMaxLength)}자). 원문 보기에서 각 버전 전체를 확인하세요.`,
+                `This large preview is limited to ${count(documentDiffMaxRows)} rows, ${count(documentDiffMaxCharacters)} characters and ${count(documentDiffLineMaxLength)} characters per line. View original to inspect each complete version.`,
               ),
           "document-diff-warning",
         ),

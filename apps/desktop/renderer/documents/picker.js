@@ -9,6 +9,7 @@ import {
   documentKinds,
   documentRetired,
   documentStates,
+  documentUnrecorded,
   isHtmlDocument,
 } from "../packages/documents/shared.js";
 import { tagChips } from "../tags.js";
@@ -126,7 +127,7 @@ export async function drawDocumentPicker() {
   const state = documentFilter(
     $("document-filter-status"),
     t("상태"),
-    ["unrecorded", ...Object.keys(documentStates)]
+    [documentUnrecorded, ...Object.keys(documentStates)]
       .filter((value) => all.some((doc) => status(doc) === value))
       .map((value) => [value, progressLabel(value)]),
   );

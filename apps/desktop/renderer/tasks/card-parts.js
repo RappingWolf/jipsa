@@ -1,6 +1,6 @@
 import { button, element } from "../common.js";
 import { t } from "../i18n.js";
-import { taskStatusText } from "./index.js";
+import { taskShownStatus, taskStatusText } from "./index.js";
 import {
   taskTextMaxLength,
   taskTitleMaxLength,
@@ -33,10 +33,10 @@ export function taskField(label, control) {
 export function statusChip(item) {
   const chip = element(
     "span",
-    item.record.sent ? "↗ " + t("넘어감") : taskStatusText(item.status),
+    taskStatusText(taskShownStatus(item)),
     "paper-status",
   );
-  chip.dataset.status = item.record.sent ? "sent" : item.status;
+  chip.dataset.status = taskShownStatus(item);
   return chip;
 }
 export function section(name, content, cls = "") {

@@ -5,8 +5,16 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { SqliteRepository } from "../../packages/persistence";
-import { Workspace, workGuide } from "../../packages/application";
+import { checkStatus } from "../../packages/tasks";
 import {
+  WorkDocuments,
+  WorkTasks,
+  Workspace,
+  workGuide,
+} from "../../packages/application";
+import {
+  Data,
+  english,
   commands,
   dailyWidths,
   groups,
@@ -33,6 +41,7 @@ import {
   documentStates,
 } from "../../packages/documents/shared";
 import { workStatuses } from "../../packages/works/shared";
+import { deployStates } from "../../packages/deploys/shared";
 import { sessionMarks } from "../../packages/conversations/shared";
 import { agents } from "../../packages/agents/shared";
 
@@ -298,6 +307,9 @@ test("help and errors that spell out a definition's members name every member", 
     assert.ok(text.includes(part), `${part} is missing from: ${text}`);
   assert.equal(commands.workStatus.args[0], workStatuses.join("|"));
   for (const status of workStatuses) has(commands.workStatus.about, status);
+  assert.equal(commands.deployMark.args[2], deployStates.join("|"));
+  for (const state of deployStates.filter((state) => state !== "pending"))
+    has(commands.deployMark.about, state);
   assert.deepEqual(
     commands.conversationMark.args[0].split("|").sort(),
     [...sessionMarks].sort(),
@@ -408,4 +420,84 @@ test("every screen name quoted in help and the guide is a name the screen shows"
     quoted.filter((name) => !shown.has(name)),
     [],
   );
+});
+
+test("the AI-only rules for Work status, new documents and the person's memos hold in the application, not only in the CLI", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-ai-rules-"));
+  const repo = new SqliteRepository(join(dir, "work.db"));
+  try {
+    const space = new Workspace(repo),
+      work = (
+        await space.dispatch("create_work", {
+          title: "W",
+          brief: "b",
+          references: [],
+        })
+      ).work.id;
+    new WorkTasks(repo).add(work, { title: "열린 카드", criteria: "c" });
+    assert.throws(
+      () => space.setWorkStatus(work, "done", undefined, "cli"),
+      (e: any) => e.code === "OPEN_TASKS",
+    );
+    assert.equal(space.setWorkStatus(work, "done").status, "done");
+    const file = join(dir, "plan.md");
+    writeFileSync(file, "# plan");
+    const docs = new WorkDocuments(repo);
+    assert.throws(() =>
+      docs.register(work, "plan", file, [], "", "", "", "cli"),
+    );
+    assert.ok(docs.register(work, "goal", file, [], "", "", "", "cli"));
+    assert.ok(docs.register(work, "plan", file));
+    const person = space.saveMemo({ content: "사람 메모" }).note as Data,
+      own = space.saveMemo({ content: "AI 메모" }, "ai").note as Data;
+    assert.throws(() =>
+      space.saveMemo(
+        { id: person.id, version: person.version, content: "고침" },
+        "ai",
+      ),
+    );
+    assert.throws(() => space.deleteMemo(person.id, dir, "ai"));
+    assert.equal(
+      space.saveMemo(
+        { id: own.id, version: own.version, content: "고침" },
+        "ai",
+      ).note.content,
+      "고침",
+    );
+    assert.equal(space.deleteMemo(own.id, dir, "ai").deleted, true);
+    assert.equal(space.deleteMemo(person.id, dir).deleted, true);
+  } finally {
+    repo.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the Task status gate messages name exactly the statuses that count as finished, in both languages", () => {
+  const finished = taskStatuses.filter((s) => taskStatusRules[s].finished),
+    refused = (subtasks: unknown[], children: unknown[], status: string) => {
+      try {
+        checkStatus(
+          { kind: "task", status, criteria: "c", record: { subtasks } } as any,
+          "doing",
+          children as any,
+        );
+        return "";
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+  assert.ok(finished.length);
+  for (const status of finished)
+    for (const message of [
+      refused([{ title: "a", done: false }], [], status),
+      refused([], [{ number: 2, status: "todo" }], status),
+    ]) {
+      for (const named of taskStatuses)
+        assert.equal(
+          message.includes(`(${named})`),
+          finished.includes(named),
+          `${named}: ${message}`,
+        );
+      assert.doesNotMatch(english(message), /[가-힣]/, message);
+    }
 });

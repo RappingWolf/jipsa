@@ -7,6 +7,8 @@ export const agents = {
   { cli: boolean; exit: string; prompt: string | null; undo: string | null }
 >;
 export type Agent = keyof typeof agents;
+export const conversationId =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const permissions: Record<string, readonly string[]> = {
   claude: [
     "manual",
@@ -28,6 +30,14 @@ export const widePermissions = [
   "never · danger-full-access",
 ];
 export const defaultAgent: Agent = "claude";
+export function claudeModelName(model: string) {
+  const named = /^(?:claude-)?([a-z]+)(?:-(\d+)-(\d+))?/.exec(model);
+  return named
+    ? named[1][0].toUpperCase() +
+        named[1].slice(1) +
+        (named[2] ? " " + named[2] + "." + named[3] : "")
+    : model;
+}
 export function isAgent(value: unknown): value is Agent {
   return typeof value === "string" && Object.hasOwn(agents, value);
 }

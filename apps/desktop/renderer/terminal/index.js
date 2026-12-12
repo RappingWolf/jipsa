@@ -7,8 +7,8 @@ import {
   listing,
   rpc,
   selected,
-  sessionTitle,
 } from "../common.js";
+import { sessionTitle } from "../conversations/names.js";
 import { dock, dockHide, dockSync, keepRunningNotice } from "../dock.js";
 import { documentView } from "../documents/index.js";
 import { t } from "../i18n.js";
@@ -41,11 +41,11 @@ import { terminalColors, terminalTheme } from "./appearance.js";
 import { showGlance } from "../glance.js";
 import { attachInputPresentation, attachTerminalInput } from "./input.js";
 import {
-  activateTerminalLink,
   attachTerminalLinks,
   terminalLinkAt,
   terminalLinkMenu,
 } from "./links.js";
+import { openLink } from "../links.js";
 import { attachTerminalScroll } from "./scroll.js";
 import { attachTerminalSearch } from "./search.js";
 import { permissionFor, permissionWide } from "./permission.js";
@@ -285,45 +285,9 @@ export async function selectSession(sid) {
   $("terminal-status").textContent = t("터미널 연결 중");
   let state = terminalSessions.get(sid);
   if (!state) {
-    const term = new Terminal({
-      ...defaultTerminalSize,
-      ...terminalView(),
-      lineHeight: 1.25,
-      scrollback: 8000,
-      allowProposedApi: true,
-      linkHandler: {
-        allowNonHttpProtocols: true,
-        activate: (event, uri) => activateTerminalLink(event, uri, sid),
-      },
-    });
-    attachTerminalLinks(term, sid);
     const host = element("div");
-    host.style.height = "100%";
     host.style.visibility = "hidden";
-    host.addEventListener("mousedown", () =>
-      document.addEventListener(
-        "mouseup",
-        () => {
-          if (viewChoice("jipsa.view.dragCopy") === "on" && term.hasSelection())
-            navigator.clipboard.writeText(term.getSelection()).catch(error);
-        },
-        { once: true },
-      ),
-    );
-    host.addEventListener(
-      "mousedown",
-      (event) => {
-        if (event.button !== 2 || !terminalLinkAt(term, sid, event)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        term.focus();
-      },
-      true,
-    );
-    host.addEventListener("contextmenu", terminalLinkMenu(term, sid), true);
-    const addon = new FitAddon.FitAddon();
-    term.loadAddon(addon);
-    term.loadAddon(new UnicodeGraphemesAddon.UnicodeGraphemesAddon());
+    const { term, addon } = createTerminal(sid, host);
     state = {
       sid,
       runtimeId: listing.sessions.find((s) => s.id === sid)?.terminal_id,
@@ -352,20 +316,16 @@ export async function selectSession(sid) {
   if ($("terminal").firstChild !== state.host)
     $("terminal").replaceChildren(state.host);
   if (!terminal.element) {
-    terminal.open(state.host);
-    attachTerminalInput(terminal, (data) => {
-      state.scroll.bottom();
-      if (data === "\r") $("attachment-status").textContent = "";
-      sendInput(state, data);
-    });
-    const agent = () =>
-      listing.sessions.find((session) => session.id === sid)?.agent;
-    attachInputPresentation(terminal, agent);
-    state.reveal = attachTerminalSearch(
+    state.reveal = openTerminal(
       terminal,
+      state.host,
+      sid,
+      (data) => {
+        state.scroll.bottom();
+        if (data === "\r") $("attachment-status").textContent = "";
+        sendInput(state, data);
+      },
       (data) => sendInput(state, data),
-      agent,
-      () => sid,
     );
   }
   terminal.refresh(0, terminal.rows - 1);
@@ -380,6 +340,54 @@ export async function selectSession(sid) {
   terminal.focus();
   outputController = new AbortController();
   output(state, g, outputController.signal);
+}
+export function createTerminal(sid, host) {
+  const term = new Terminal({
+    ...defaultTerminalSize,
+    ...terminalView(),
+    lineHeight: 1.25,
+    scrollback: 8000,
+    allowProposedApi: true,
+    linkHandler: {
+      allowNonHttpProtocols: true,
+      activate: (event, uri) => openLink(event, uri, sid),
+    },
+  });
+  attachTerminalLinks(term, sid);
+  host.style.height = "100%";
+  host.addEventListener("mousedown", () =>
+    document.addEventListener(
+      "mouseup",
+      () => {
+        if (viewChoice("jipsa.view.dragCopy") === "on" && term.hasSelection())
+          navigator.clipboard.writeText(term.getSelection()).catch(error);
+      },
+      { once: true },
+    ),
+  );
+  host.addEventListener(
+    "mousedown",
+    (event) => {
+      if (event.button !== 2 || !terminalLinkAt(term, sid, event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      term.focus();
+    },
+    true,
+  );
+  host.addEventListener("contextmenu", terminalLinkMenu(term, sid), true);
+  const addon = new FitAddon.FitAddon();
+  term.loadAddon(addon);
+  term.loadAddon(new UnicodeGraphemesAddon.UnicodeGraphemesAddon());
+  return { term, addon };
+}
+export function openTerminal(term, host, sid, input, send = input) {
+  term.open(host);
+  attachTerminalInput(term, input);
+  const agent = () =>
+    listing.sessions.find((session) => session.id === sid)?.agent;
+  attachInputPresentation(term, agent);
+  return attachTerminalSearch(term, send, agent, () => sid);
 }
 function showTerminalStatus(state) {
   if (state.ready)

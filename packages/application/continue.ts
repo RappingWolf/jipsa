@@ -1,10 +1,11 @@
 import { Data, fail } from "../contracts";
 import { sendDocument } from "./document-send";
-import { validateMacroText } from "./macros";
+import { validatePromptText } from "./prompt-text";
 import { DocumentRepository, Repository } from "./ports";
-import { WorkTasks, namedWork } from "./work-tasks";
+import { WorkTasks } from "./work-tasks";
+import { namedWork } from "./works";
 import { taskLink } from "../tasks";
-import { Workspace } from "./index";
+import { Workspace } from "./workspace";
 
 export function continueInWork(
   repo: Repository & DocumentRepository,
@@ -15,7 +16,7 @@ export function continueInWork(
   tasks: number[],
   confirmed?: unknown,
 ) {
-  validateMacroText(summary);
+  validatePromptText(summary);
   const target = namedWork(repo, to);
   if (target.id === source.work_id) fail("이 업무가 아닌 다른 업무를 고르세요");
   return repo.transaction(() => {

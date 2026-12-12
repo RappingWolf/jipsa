@@ -8,7 +8,8 @@ import {
   changeConversationId,
   conversationUsing,
   workContext,
-  withGuide,
+  guideDue,
+  withFirstGuide,
 } from "../../../packages/application";
 import { Data, fail } from "../../../packages/contracts";
 import { defaultTerminalSize } from "../../../packages/terminal/shared";
@@ -84,6 +85,7 @@ export class AgentRuntime implements Runtime {
     private dataDirectory?: string,
     private endBackground: (session: Data) => Promise<boolean> = async () =>
       false,
+    private workspace: () => Workspace = () => new Workspace(repo),
   ) {}
   private row(entry: Entry) {
     return this.repo.rows("sessions", { id: entry.session })[0];
@@ -109,7 +111,7 @@ export class AgentRuntime implements Runtime {
       identity.id,
     );
     entry.job = claudeJob(identity.id);
-    return new Workspace(this.repo).connectSession(entry.session, identity);
+    return this.workspace().connectSession(entry.session, identity);
   }
   private async left(entry: Entry) {
     const row = this.row(entry);
@@ -131,7 +133,7 @@ export class AgentRuntime implements Runtime {
     }
     if (entry.job) {
       await this.endJob(entry);
-      new Workspace(this.repo).jipsaNotice(entry.session, "closed");
+      this.workspace().jipsaNotice(entry.session, "closed");
       this.changed();
       return;
     }
@@ -246,7 +248,7 @@ export class AgentRuntime implements Runtime {
         this.follow(entry, identity);
         setTimeout(() => {
           if (entry.terminal?.exited) return;
-          new Workspace(this.repo).jipsaNotice(entry.session, "moved");
+          this.workspace().jipsaNotice(entry.session, "moved");
           this.changed();
         }, backgroundTimes.notice).unref();
         this.changed();
@@ -261,7 +263,7 @@ export class AgentRuntime implements Runtime {
         fail("이 대화는 다른 Jipsa 터미널에서 실행 중입니다");
       if (identity.foreground) this.saveUse(entry);
       entry.reported = true;
-      const connected = new Workspace(this.repo).connectSession(
+      const connected = this.workspace().connectSession(
         entry.session,
         identity,
       );
@@ -288,13 +290,9 @@ export class AgentRuntime implements Runtime {
       this.changed();
       if (
         connected.work_id &&
-        (identity.source === "clear" ||
-          identity.source === "compact" ||
-          (identity.source === "startup" && !resume && !session.initial_prompt))
+        guideDue(identity.source, resume, session.initial_prompt)
       )
-        return workContext(
-          new Workspace(this.repo).work(connected.work_id).title,
-        );
+        return workContext(this.workspace().work(connected.work_id).title);
     };
     const failed = (error: Error) => {
       entry.error = error.message;
@@ -338,7 +336,7 @@ export class AgentRuntime implements Runtime {
                   id: entry.session,
                 })[0]?.work_id;
                 return work
-                  ? workContext(new Workspace(this.repo).work(work).title)
+                  ? workContext(this.workspace().work(work).title)
                   : undefined;
               },
               this.dataDirectory,
@@ -356,18 +354,7 @@ export class AgentRuntime implements Runtime {
       if (this.closing) fail("앱 종료 중에는 대화를 시작할 수 없습니다");
       const [file, args] = launchCommand(binary, [
         ...(entry.bridge?.args ?? []),
-        ...launchArguments(
-          !resume &&
-            session.work_id &&
-            session.initial_prompt &&
-            session.agent === "claude"
-            ? {
-                ...session,
-                initial_prompt: withGuide(session.initial_prompt),
-              }
-            : session,
-          resume,
-        ),
+        ...launchArguments(withFirstGuide(session, resume), resume),
       ]);
       entry.terminal = new TerminalSession(
         file,
@@ -385,7 +372,7 @@ export class AgentRuntime implements Runtime {
           stray: () =>
             void this.stop(entry.session)
               .then(() => {
-                new Workspace(this.repo).jipsaNotice(entry.session, "strayed");
+                this.workspace().jipsaNotice(entry.session, "strayed");
                 this.changed();
               })
               .catch(() => {}),

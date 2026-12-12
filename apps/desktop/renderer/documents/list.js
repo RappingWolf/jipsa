@@ -10,9 +10,12 @@ import {
   toggleStored,
 } from "../navigation.js";
 import {
+  documentFolderMaxLength,
+  documentKinds,
   documentLink,
   documentRetired,
   documentSendable,
+  documentStateRules,
 } from "../packages/documents/shared.js";
 import { tagChips } from "../tags.js";
 import {
@@ -56,6 +59,7 @@ function documentBadge(doc) {
   badge.title = title(date);
   return badge;
 }
+$("folder-name").maxLength = documentFolderMaxLength;
 function askFolderName(title, initial) {
   const dialog = $("folder-dialog");
   $("folder-title").textContent = title;
@@ -82,7 +86,7 @@ async function folderDocuments(name) {
     .filter((doc) => doc.folder === name)
     .map((doc) => doc.document_id);
 }
-export function drawDocumentList(kinds) {
+export function drawDocumentList() {
   const host = $("work-document-list");
   if (!host || navigationBusy()) return;
   const work = documentWork;
@@ -117,14 +121,16 @@ export function drawDocumentList(kinds) {
   );
   const out = (doc) =>
     documentRetired(documentState(doc, documentVersions).status);
-  const present = Object.keys(kinds).filter((kind) =>
+  const present = Object.keys(documentKinds).filter((kind) =>
     docs.some((doc) => doc.kind === kind && !out(doc)),
   );
-  const adopted = (doc) =>
-    documentState(doc, documentVersions).status === "adopted";
+  const stateOf = (doc) => documentState(doc, documentVersions).status;
+  const quick = Object.keys(documentStateRules).filter(
+    (state) => documentStateRules[state].quickFilter,
+  );
   const choices = [
     ...(docs.some((doc) => doc.favorite && !out(doc)) ? ["favorite"] : []),
-    ...(docs.some(adopted) ? ["adopted"] : []),
+    ...quick.filter((state) => docs.some((doc) => stateOf(doc) === state)),
     ...(present.length > 1 ? present : []),
   ];
   const chosen =
@@ -133,8 +139,8 @@ export function drawDocumentList(kinds) {
     !kind ||
     (kind === "favorite"
       ? !!doc.favorite
-      : kind === "adopted"
-        ? adopted(doc)
+      : quick.includes(kind)
+        ? stateOf(doc) === kind
         : doc.kind === kind);
   const shown = (doc) => matches(doc, chosen);
   if (choices.length) {
@@ -145,7 +151,7 @@ export function drawDocumentList(kinds) {
         new Option(
           (kind === "favorite"
             ? "★ " + t("즐겨찾기")
-            : kind === "adopted"
+            : quick.includes(kind)
               ? "✓ " + progressLabel(kind)
               : kind
                 ? documentKindLabel(kind)
@@ -161,7 +167,7 @@ export function drawDocumentList(kinds) {
         kindKey,
         JSON.stringify(filter.value ? [filter.value] : []),
       );
-      drawDocumentList(kinds);
+      drawDocumentList();
     };
     host.append(filter);
   }
@@ -258,7 +264,7 @@ export function drawDocumentList(kinds) {
       "",
       () => {
         toggleStored(closedKey, name);
-        drawDocumentList(kinds);
+        drawDocumentList();
       },
       "item folder-item",
     );
@@ -282,7 +288,7 @@ export function drawDocumentList(kinds) {
             ),
           ),
         );
-      drawDocumentList(kinds);
+      drawDocumentList();
     });
     navigationAction(menu, t("폴더 풀기"), async () =>
       moveDocuments(work, await folderDocuments(name), ""),

@@ -167,7 +167,7 @@ test("deleting a conversation or a Work is refused while it runs, shows what goe
       mkdirSync(join(file, ".."), { recursive: true });
       writeFileSync(file, "x");
     }
-    const remove = (sure?: boolean) => app.deleteWork(gone, sure, dir, 1);
+    const remove = (sure?: boolean) => app.deleteWork(gone, sure, dir, repo);
 
     running.add(alone);
     assert.throws(() => app.deleteSession(alone, dir), /종료한 뒤/);

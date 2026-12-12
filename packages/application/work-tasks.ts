@@ -15,27 +15,9 @@ import {
   WorkTask,
 } from "../tasks";
 import { documentLink } from "../documents";
-import { Repository } from "./ports";
+import { namedWork } from "./works";
 import { TaskNotes } from "./task-notes";
 
-export function namedWork(repo: Repository, value: unknown) {
-  const name = typeof value === "string" ? value.trim() : "",
-    works = repo.rows("works"),
-    found = works.filter((w) => w.id === name || w.title === name);
-  if (found.length !== 1)
-    fail(
-      found.length
-        ? "이름이 같은 업무가 여럿입니다. 업무 ID로 적으세요: " +
-            found.map((w) => w.id).join(", ")
-        : `업무를 찾을 수 없습니다: ${name}. 진행 중인 업무: ` +
-            works
-              .filter((w) => w.status !== "done")
-              .map((w) => w.title)
-              .join(", "),
-      "WORK_NOT_FOUND",
-    );
-  return found[0];
-}
 export class WorkTasks extends TaskNotes {
   linked(work: string, number: number) {
     return [

@@ -10,6 +10,7 @@ import {
   taskReviewsPr,
 } from "../tasks";
 import { openMemo } from "../memos";
+import { workStatusRules, type WorkStatus } from "../works";
 import { DocumentRepository, Repository } from "./ports";
 
 function task(row: Data): WorkTask {
@@ -25,7 +26,7 @@ export function awayWorks(repo: Repository) {
   return new Set(
     repo
       .rows("works")
-      .filter((w) => w.status === "done" || w.status === "paused")
+      .filter((w) => workStatusRules[w.status as WorkStatus].away)
       .map((w) => w.id),
   );
 }
@@ -165,27 +166,6 @@ export class TaskBoard {
             : {}),
         }),
       );
-  }
-  favorites() {
-    return this.repo.rows("works").flatMap((work) => {
-      const all = this.repo.listDocuments(work.id);
-      return all
-        .filter(
-          (d) =>
-            d.favorite &&
-            !all.some(
-              (o) => o.document_id === d.document_id && o.version > d.version,
-            ),
-        )
-        .map(({ work_id, document_id, version, name, folder, created }) => ({
-          work_id,
-          document_id,
-          version,
-          name,
-          folder: folder ?? null,
-          created,
-        }));
-    });
   }
   read(work: string, number: unknown) {
     if (!Number.isSafeInteger(number) || (number as number) < 1)

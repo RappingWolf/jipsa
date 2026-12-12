@@ -10,6 +10,7 @@ import {
   deployOrderLoop,
   edgesOf,
   deployServices,
+  deployNoteMaxLength,
   deployOrderReasonMaxLength,
   deployState,
   DeployState,
@@ -393,8 +394,8 @@ export class WorkDeploys {
       typeof input.note === "string" && input.note.trim()
         ? taskText(input.note, "설명")
         : fail("카드 없이 넣을 때는 --note로 한 줄 설명을 적으세요");
-    if (note.length > 200 || note.includes("\n"))
-      fail("설명은 한 줄, 200자 이내로 적으세요");
+    if (note.length > deployNoteMaxLength || note.includes("\n"))
+      fail(`설명은 한 줄, ${deployNoteMaxLength}자 이내로 적으세요`);
     const link = deployLink(input.link);
     return this.repo.transaction(() => {
       const { deploy_id, created } = this.openDeploy(name, planned_on);

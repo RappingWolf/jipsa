@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import ts from "typescript";
 
 test("renderer rename payload mistakes fail type checking against the feature contract", () => {
@@ -28,5 +29,22 @@ test("renderer rename payload mistakes fail type checking against the feature co
       (d) => d.file && resolve(d.file.fileName) === target && d.code === 2322,
     ),
     "a numeric title must fail at the caller, before reaching IPC",
+  );
+});
+
+test("every screen that renames a conversation sends it through saveConversationName", () => {
+  const files = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory()
+        ? files(join(dir, entry.name))
+        : /\.m?js$/.test(entry.name)
+          ? [join(dir, entry.name)]
+          : [],
+    );
+  assert.deepEqual(
+    files(resolve("apps/desktop/renderer")).filter((file) =>
+      readFileSync(file, "utf8").includes('"rename_session",'),
+    ),
+    [],
   );
 });

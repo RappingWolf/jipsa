@@ -2,7 +2,11 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { AppError, Data } from "../../../packages/contracts";
+import {
+  AppError,
+  Data,
+  stepBoardAskMinutes,
+} from "../../../packages/contracts";
 import {
   executable,
   forkArguments,
@@ -29,7 +33,7 @@ export function askFork(session: Data, prompt: string): Promise<string> {
     child.stderr.on("data", (data) => (err += data));
     const timer = setTimeout(
       () => stopGroup(child.pid!, "SIGTERM", () => child.kill()),
-      240000,
+      stepBoardAskMinutes * 60000,
     );
     child.on("error", (e) => {
       clearTimeout(timer);

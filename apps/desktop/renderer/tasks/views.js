@@ -9,7 +9,8 @@ import {
   placeTask,
   taskBoardTasks,
   taskCard,
-  taskCaution,
+  taskChildren,
+  taskMarks,
   taskDue,
   taskPr,
   taskStatusName,
@@ -22,9 +23,10 @@ import {
   taskClosed,
   taskCount,
   taskListRank,
+  taskResultNames,
   taskStatuses,
 } from "../packages/tasks/shared.js";
-import { linkedText, taskResultNames } from "./reply.js";
+import { linkedText } from "./reply.js";
 import { memoBadge, memoStuck, memosFor } from "../memos/index.js";
 import { shortTime } from "../time.js";
 
@@ -77,9 +79,7 @@ function storyHead(story, tasks, lane, context) {
       t("스토리") + " #" + story.number + " · " + taskStatusName(story.status),
     ),
   );
-  if (story.important) top.append(element("span", "★", "task-important"));
-  if (story.record.note) top.append(taskCaution(story));
-  top.append(...taskDue(story), ...taskPr(story));
+  top.append(...taskMarks(story), ...taskDue(story), ...taskPr(story));
   const title = button(
       story.title,
       () => openTaskCard(story),
@@ -379,10 +379,7 @@ function taskRow(task) {
   row.setAttribute("role", "row");
   row.tabIndex = 0;
   if (task.status === "cancelled") row.classList.add("cancelled");
-  if (task.important) copy.append(element("span", "★", "task-important"));
-  if (task.record.note) copy.append(taskCaution(task));
-  if (task.blocked) copy.append(element("span", "🚩", "task-flag"));
-  copy.append(...taskDue(task), ...taskPr(task));
+  copy.append(...taskMarks(task), ...taskDue(task), ...taskPr(task));
   if (task.record.type !== "general")
     copy.append(element("span", taskTypeName(task.record.type), "task-type"));
   copy.append(element("span", task.title, "task-title"));
@@ -449,7 +446,7 @@ function taskRow(task) {
       subtasks.length
         ? taskCount(subtasks).done + "/" + taskCount(subtasks).total
         : "",
-      "task-subtask",
+      "task-children",
     ),
     element("span", shortTime(task.updated), "task-row-time"),
   );
@@ -586,26 +583,10 @@ function taskChip(task) {
   );
   if (task.record.type !== "general")
     marks.append(element("span", taskTypeName(task.record.type), "task-type"));
-  if (task.important) marks.append(element("span", "★", "task-important"));
-  if (task.record.note) marks.append(taskCaution(task));
-  if (task.blocked) marks.append(element("span", "🚩", "task-flag"));
+  marks.append(...taskMarks(task));
   if (task.parent)
     copy.append(element("span", " ↳ #" + task.parent, "task-parent"));
-  const children = (taskBoardTasks || []).filter(
-    (item) => item.parent === task.number,
-  );
-  if (children.length)
-    copy.append(
-      element(
-        "span",
-        t("하위 Task") +
-          " " +
-          taskCount(children).done +
-          "/" +
-          taskCount(children).total,
-        "task-subtask",
-      ),
-    );
+  copy.append(...taskChildren(task));
   const chipMemos = memosFor(task.work_id, task.number);
   if (chipMemos.length) marks.append(memoBadge(chipMemos));
   chip.append(copy, marks);
@@ -614,7 +595,10 @@ function taskChip(task) {
     if (document.body.classList.contains("task-dragging")) return;
     clearTimeout(previewTimer);
     const card = taskCard(task);
-    for (const node of card.querySelectorAll(".task-subtask")) node.remove();
+    for (const node of card.querySelectorAll(
+      ".task-children, .task-check-item",
+    ))
+      node.remove();
     const meta = element(
       "div",
       taskStatusText(task.status) +

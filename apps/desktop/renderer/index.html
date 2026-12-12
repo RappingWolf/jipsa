@@ -237,7 +237,7 @@
                   <summary id="work-reference-summary"></summary>
                   <div class="work-references">
                     <span id="work-references"></span>
-                    <input id="work-reference-link" type="url" maxlength="2000" />
+                    <input id="work-reference-link" type="url" />
                     <button id="work-reference-files" type="button">＋ 파일</button>
                   </div>
                 </details>
@@ -435,7 +435,7 @@
             <div id="step-board-detail" class="step-board-detail"></div>
             <section id="step-board-ask" class="step-board-ask" hidden>
             <label for="step-board-ask-text" id="step-board-ask-label"></label>
-            <textarea id="step-board-ask-text" rows="2" maxlength="2000"></textarea>
+            <textarea id="step-board-ask-text" rows="2"></textarea>
             <div class="step-board-ask-actions">
               <button id="step-board-ask-send" type="button">다른 AI에게 묻기</button>
               <small class="muted">원래 대화는 그대로 두고, 대화를 복제한 AI가 답합니다. 같은 단계에 다시 물으면 앞의 질답을 함께 넘깁니다. 물을 때마다 AI 사용량(구독 한도나 API 요금)이 듭니다.</small>
@@ -520,10 +520,7 @@
         <details id="session-settings" open>
           <summary>시작 설정</summary>
           <label
-            >함께 작업할 AI<select id="agent">
-              <option value="claude">Claude</option>
-              <option value="codex">Codex</option>
-            </select></label
+            >함께 작업할 AI<select id="agent"></select></label
           >
           <div class="session-options">
             <label>모델<select id="model"></select></label>
@@ -569,7 +566,7 @@
       <form id="attach-form">
         <h2 id="attach-title">기존 대화 연결</h2>
         <p id="attach-work"></p>
-        <label>함께 작업할 AI<select id="attach-agent"><option value="claude">Claude</option><option value="codex">Codex</option></select></label>
+        <label>함께 작업할 AI<select id="attach-agent"></select></label>
         <label>CLI 세션 ID<input id="attach-provider-id" required spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></label>
         <div id="attach-recent" class="attach-recent"></div>
         <label>작업 폴더<input id="attach-cwd" required /></label>
@@ -584,13 +581,12 @@
       <form id="work-form">
         <h2>새 업무</h2>
         <label
-          >업무 이름<input id="work-title" required maxlength="120"
+          >업무 이름<input id="work-title" required
         /></label>
         <label
           >요청과 배경<textarea
             id="work-request"
             required
-            maxlength="20000"
             rows="5"
           ></textarea>
         </label>
@@ -630,7 +626,7 @@
     <dialog id="work-rename-dialog">
       <form id="work-rename-form">
         <h2>업무 이름 바꾸기</h2>
-        <label>업무 이름<input id="work-rename-name" maxlength="120" required /></label>
+        <label>업무 이름<input id="work-rename-name" required /></label>
         <div class="dialog-actions">
           <button type="button" id="work-rename-cancel">취소</button
           ><button type="submit" class="primary">저장</button>
@@ -642,11 +638,10 @@
         <h2 id="link-work-heading">업무에 연결</h2>
         <label>업무<select id="link-work-select"></select></label>
         <div id="link-work-new">
-          <label>업무 이름<input id="link-work-title" maxlength="120" /></label>
+          <label>업무 이름<input id="link-work-title" /></label>
           <label
             >요청과 배경<textarea
               id="link-work-brief"
-              maxlength="20000"
               rows="3"
             ></textarea>
           </label>
@@ -663,7 +658,7 @@
     <dialog id="folder-dialog">
       <form id="folder-form">
         <h2 id="folder-title">새 폴더</h2>
-        <label>이름<input id="folder-name" maxlength="40" required /></label>
+        <label>이름<input id="folder-name" required /></label>
         <div class="dialog-actions">
           <button type="button" id="folder-cancel">취소</button
           ><button type="submit" class="primary">저장</button>
@@ -675,10 +670,7 @@
         <h2>다른 업무로 보내기</h2>
         <p id="send-name"></p>
         <label>받을 업무<select id="send-work" required></select></label>
-        <fieldset>
-          <label><input type="radio" name="send-mode" value="copy" checked />사본 · 최신 판만 보냅니다</label>
-          <label><input type="radio" name="send-mode" value="move" />옮기기 · 모든 판·상태·메모를 옮깁니다</label>
-        </fieldset>
+        <fieldset id="send-modes"></fieldset>
         <div class="dialog-actions">
           <button type="button" id="send-cancel">취소</button
           ><button type="submit" class="primary">보내기</button>
@@ -728,6 +720,7 @@
     <script src="vendor/addon-unicode-graphemes.js"></script>
     <script src="vendor/addon-search.js"></script>
     <script src="build.js"></script>
+    <script type="module" src="document-window.js"></script>
     <script type="module" src="common.js"></script>
     <script type="module" src="settings/choices.js"></script>
     <script type="module" src="i18n.js"></script>

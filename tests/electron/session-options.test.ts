@@ -83,7 +83,6 @@ test("version 3 migration preserves work, links and prompts, creates a backup an
             ...work,
             status: "active",
             version: 1,
-            kind: "dev",
             show_deploy_tag: 1,
           },
         ]);

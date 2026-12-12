@@ -7,19 +7,19 @@ import {
   listing,
   rpc,
   selected,
-  sessionTitle,
 } from "../common.js";
+import { sessionTitle } from "../conversations/names.js";
 import { hasOpenDeploy, workDeployTags } from "../deploys/index.js";
-import { agents, defaultAgent } from "../packages/agents/shared.js";
 import { sendNeedsConfirmation, taskClosed } from "../packages/tasks/shared.js";
-import { workStatusNames, workStatuses } from "../packages/works/shared.js";
 import {
-  activeDocumentWork,
-  documentWork,
-  refreshDocuments,
-} from "../documents/index.js";
+  workBriefMaxLength,
+  workStatusNames,
+  workStatusRules,
+  workStatuses,
+  workTitleMaxLength,
+} from "../packages/works/shared.js";
+import { documentWork, refreshDocuments } from "../documents/index.js";
 import { latestDocuments } from "../documents/status.js";
-import { refreshHandoffPrompt, sessionHandoff } from "../handoff.js";
 import { t, uiLanguage } from "../i18n.js";
 import {
   insertIntoConversation,
@@ -35,39 +35,25 @@ import {
   toggleStored,
 } from "../navigation.js";
 import { showTaskBoard } from "../tasks/index.js";
-import { dockOpenSession } from "../dock.js";
-import { launch, savedInSide, selectSession } from "../terminal/index.js";
+import { selectSession } from "../terminal/index.js";
 import {
   appendHiddenSessions,
-  applySessionDefaults,
   clearSelection,
   draw,
   listedSessions,
   openNew,
-  recentConversation,
   refresh,
   sessionButton,
-  startFolder,
 } from "../workspace.js";
 import { ago, date, shortTime } from "../time.js";
+import { drawConversationCounts } from "../conversations/running.js";
+import { openAttachSession } from "../conversations/attach.js";
 export let selectedWork = null;
 export function chooseWork(workId) {
   selectedWork = workId;
   draw();
 }
 let workFiles = [];
-export let promptRequest = 0;
-export let firstPromptEdited = false;
-let promptWork = "";
-$("work-prompt").oninput = () => {
-  firstPromptEdited = true;
-  $("copy-prompt").textContent = t("첫 메시지 복사");
-  if (sessionHandoff) {
-    sessionHandoff.preview = $("work-prompt").value;
-    $("handoff-reviewed").checked = false;
-    $("start").disabled = true;
-  }
-};
 export const collapsedWorks = new Set(
   navigationStored("jipsa.works.collapsed"),
 );
@@ -77,8 +63,7 @@ let pausedWorksExpanded = false;
 $("work-search").placeholder = t("업무·이슈 검색");
 $("work-search").setAttribute("aria-label", $("work-search").placeholder);
 $("work-search").oninput = () => drawWorks();
-export const workStatusText = (status) =>
-  t(workStatusNames[status || "active"]);
+export const workStatusText = (status) => t(workStatusNames[status]);
 function workStatusMenu(work, trigger = "⋯") {
   const controls = navigationMenu(t("업무 상태") + " · " + work.title, trigger);
   controls.menu.dataset.work = work.id;
@@ -100,10 +85,7 @@ function workStatusMenu(work, trigger = "⋯") {
       },
     );
     action.setAttribute("role", "menuitemradio");
-    action.setAttribute(
-      "aria-checked",
-      String((work.status || "active") === status),
-    );
+    action.setAttribute("aria-checked", String(work.status === status));
   }
   return controls;
 }
@@ -204,8 +186,7 @@ export function drawWorks() {
     );
     item.title = work.title;
     const status = workStatusMenu(work, workStatusText(work.status));
-    status.more.className =
-      "state-badge work-state " + (work.status || "active");
+    status.more.className = "state-badge work-state " + work.status;
     const add = button("＋", () => openNew(work.id), "work-add");
     add.title = t("이 업무로 새 대화");
     add.setAttribute("aria-label", add.title + " · " + work.title);
@@ -296,11 +277,9 @@ export function drawWorks() {
     if (!query)
       navigationAttach(row, menu, {
         key: "jipsa.works.order",
-        group: "works." + (work.status || "active"),
+        group: "works." + work.status,
         id: work.id,
-        ids: works
-          .filter((w) => (w.status || "active") === (work.status || "active"))
-          .map((w) => w.id),
+        ids: works.filter((w) => w.status === work.status).map((w) => w.id),
       });
     const card = element(
       "div",
@@ -374,216 +353,16 @@ export function drawWorks() {
   }
   if (paused.length) $("work-list").append(shelf);
   if (completed.length) $("work-list").append(archive);
-  const running = listing.sessions.filter((s) => s.runtime === "running"),
-    conversations = running.filter((s) => agents[s.agent]?.cli),
-    turns = running.filter((s) => s.activity?.state === "waiting").length;
-  $("navigation-counts").replaceChildren(
-    ...(conversations.length
-      ? [
-          countLink(
-            runningMenu,
-            t("실행 중") + " " + conversations.length,
-            conversations,
-            "",
-          ),
-        ]
-      : [element("span", t("실행 중") + " 0")]),
-    ...(turns
-      ? [
-          countLink(
-            turnMenu,
-            t("내 차례") + " " + turns,
-            running
-              .filter((s) => s.activity?.state === "waiting")
-              .sort((a, b) => a.activity.since - b.activity.since),
-            "turn",
-          ),
-        ]
-      : []),
-    ...lastOpenLink(running),
-  );
+  drawConversationCounts();
   showTaskBoard((listing.works || []).find((w) => w.id === selectedWork));
   refreshDocuments().catch(error);
 }
-const lastOpenMenu = navigationMenu(t("앱을 끄기 전에 열려 있던 대화"), "");
-lastOpenMenu.more.className = "last-open";
-lastOpenMenu.menu.classList.add("last-open-menu");
-document.querySelector(".navigation-foot").append(lastOpenMenu.menu);
-let lastOpen = [],
-  lastStates = {};
-export function setLastOpen(ids) {
-  lastOpen = ids;
-  if (ids.length)
-    rpc("activity_summaries", { ids })
-      .then(({ summaries }) => {
-        lastStates = summaries;
-        drawWorks();
-      })
-      .catch(error);
-}
-const runningMenu = navigationMenu(t("실행 중인 대화"), ""),
-  turnMenu = navigationMenu(t("내 차례인 대화"), "");
-for (const { menu } of [runningMenu, turnMenu]) {
-  menu.classList.add("last-open-menu");
-  document.querySelector(".navigation-foot").append(menu);
-}
-async function showSession(s) {
-  if (!savedInSide(s.id)) return selectSession(s.id);
-  if ((s.work_id || null) !== (activeDocumentWork() || null))
-    chooseWork(s.work_id || null);
-  await dockOpenSession(s.id);
-}
-function countLink({ menu, more }, label, sessions, cls) {
-  more.textContent = label;
-  more.className = "count-link " + cls;
-  menu.replaceChildren();
-  for (const s of sessions) {
-    const waiting = s.activity?.state === "waiting",
-      row = navigationAction(menu, sessionTitle(s), () =>
-        showSession(s).catch(error),
-      );
-    row.prepend(
-      element("span", undefined, "status-dot " + (waiting ? "turn" : "work")),
-    );
-    row.append(
-      element(
-        "small",
-        [
-          listing.works?.find((w) => w.id === s.work_id)?.title ??
-            t("업무 없는 대화"),
-          waiting && t("내 차례"),
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      ),
-    );
-  }
-  return more;
-}
-function lastOpenLink(running) {
-  lastOpen = lastOpen.filter((id) => !running.some((s) => s.id === id));
-  const sessions = listing.sessions.filter(
-    (s) => lastOpen.includes(s.id) && agents[s.agent]?.cli,
-  );
-  if (!sessions.length) return [];
-  const { menu, more } = lastOpenMenu;
-  more.textContent = t("지난번") + " " + sessions.length;
-  menu.replaceChildren(
-    element("small", t("앱을 끄기 전에 열려 있던 대화"), "menu-group"),
-  );
-  for (const s of sessions) {
-    const row = navigationAction(menu, sessionTitle(s), () => reopen([s]));
-    row.prepend(element("span", undefined, "status-dot off"));
-    const was = lastStates[s.id];
-    row.append(
-      element(
-        "small",
-        [
-          listing.works?.find((w) => w.id === s.work_id)?.title ??
-            t("업무 없는 대화"),
-          was === "working" && t("일하던 중에 꺼짐"),
-          was === "waiting" && t("내 차례였음"),
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      ),
-    );
-  }
-  menu.append(element("hr"));
-  navigationAction(menu, t("모두 다시 열기"), () =>
-    reopen(sessions),
-  ).classList.add("reopen-all");
-  navigationAction(menu, t("목록 지우기"), async () => {
-    await window.jipsa.forgetLastOpen();
-    lastOpen = [];
-    drawWorks();
-  });
-  return [more];
-}
-async function reopen(sessions) {
-  const side = sessions.filter((s) => savedInSide(s.id));
-  for (const s of sessions.filter((s) => !side.includes(s))) {
-    await selectSession(s.id);
-    await launch();
-  }
-  for (const s of side) {
-    if ((s.work_id || null) !== (activeDocumentWork() || null))
-      chooseWork(s.work_id || null);
-    await dockOpenSession(s.id, true);
-  }
-}
-export function chooseSessionWork(id) {
-  const select = $("session-work");
-  select.replaceChildren(new Option(t("업무 없이 시작"), ""));
-  for (const work of listing.works || [])
-    select.add(
-      new Option(
-        work.title +
-          (work.status === "done" ? " · " + workStatusText(work.status) : ""),
-        work.id,
-      ),
-    );
-  select.value = id;
-  updateWorkPrompt();
-}
-export function showWorkGuide(guide) {
-  $("work-guide").textContent = guide || "";
-  $("work-guide-box").hidden = !guide;
-}
-export function nextPromptRequest() {
-  firstPromptEdited = false;
-  return ++promptRequest;
-}
-async function updateWorkPrompt() {
-  if (sessionHandoff) return refreshHandoffPrompt();
-  const request = nextPromptRequest();
-  const id = $("session-work").value;
-  promptWork = id;
-  $("work-prompt").disabled = !!id;
-  $("work-prompt").value = "";
-  showWorkGuide("");
-  $("copy-prompt").textContent = t("첫 메시지 복사");
-  $("prompt-label").hidden = $("copy-prompt").hidden = !id;
-  $("start").disabled = !!id;
-  $("copy-prompt").disabled = !!id;
-  if (!id) return;
-  try {
-    const result = await rpc("work_prompt", {
-      work_id: id,
-    });
-    if (request !== promptRequest) return;
-    $("work-prompt").value = result.prompt;
-    showWorkGuide(result.guide);
-    $("work-prompt").disabled = false;
-    $("copy-prompt").disabled = false;
-    $("start").disabled = false;
-  } catch (e) {
-    error(e);
-  }
-}
-$("session-work").onchange = () => {
-  if (
-    firstPromptEdited &&
-    !confirm(t("수정한 첫 메시지를 새 업무 안내로 바꿀까요?"))
-  ) {
-    $("session-work").value = promptWork;
-    return;
-  }
-  applySessionDefaults($("session-work").value);
-  updateWorkPrompt();
-};
-$("copy-prompt").onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(
-      [$("work-prompt").value, $("work-guide").textContent]
-        .filter(Boolean)
-        .join("\n\n"),
-    );
-    $("copy-prompt").textContent = t("복사됨");
-  } catch (e) {
-    error(e);
-  }
-};
+$("work-title").maxLength =
+  $("work-rename-name").maxLength =
+  $("link-work-title").maxLength =
+    workTitleMaxLength;
+$("work-request").maxLength = $("link-work-brief").maxLength =
+  workBriefMaxLength;
 $("new-work").onclick = () => {
   $("work-form").reset();
   workFiles = [];
@@ -685,7 +464,10 @@ export function openLinkWork(session, make = false) {
   $("link-work-submit").textContent = t(moving ? "옮기기" : "연결");
   select.replaceChildren(
     ...(listing.works || [])
-      .filter((work) => work.status !== "done" && work.id !== session.work_id)
+      .filter(
+        (work) =>
+          workStatusRules[work.status].pickable && work.id !== session.work_id,
+      )
       .map((work) => new Option(work.title, work.id)),
     new Option(t("새 업무 만들기"), ""),
   );
@@ -753,7 +535,10 @@ export async function openContinueWork(session) {
     };
   $("continue-work-select").replaceChildren(
     ...(listing.works || [])
-      .filter((work) => work.status !== "done" && work.id !== session.work_id)
+      .filter(
+        (work) =>
+          workStatusRules[work.status].pickable && work.id !== session.work_id,
+      )
       .map((work) => new Option(work.title, work.id)),
   );
   choices(
@@ -814,137 +599,9 @@ export async function openContinueWork(session) {
 }
 $("continue-work-cancel").onclick = () => $("continue-work-dialog").close();
 
-let attachingWork = null;
-export let attachingSession = false;
-$("conversation-attach").onclick = (event) => {
-  event.preventDefault();
-  event.stopPropagation();
-  openAttachSession(activeDocumentWork());
-};
-function openAttachSession(workId) {
-  const work = listing.works.find((w) => w.id === workId);
-  if (!work) return;
-  attachingWork = work.id;
-  $("attach-form").reset();
-  $("attach-work").textContent = work.title;
-  $("attach-agent").value = recentConversation(work.id)?.agent || defaultAgent;
-  $("attach-cwd").value = startFolder(work.id);
-  $("attach-error").hidden = true;
-  $("attach-dialog").showModal();
-  $("attach-provider-id").focus();
-  drawAttachRecent().catch(error);
-}
-async function drawAttachRecent() {
-  const agent = $("attach-agent").value,
-    cwd = $("attach-cwd").value;
-  $("attach-recent").replaceChildren();
-  if (!cwd.trim()) return;
-  const { conversations } = await rpc("recent_conversations", { agent, cwd });
-  if (agent !== $("attach-agent").value || cwd !== $("attach-cwd").value)
-    return;
-  $("attach-recent").replaceChildren(
-    element(
-      "small",
-      conversations.length
-        ? t("이 폴더의 최근 대화 · 누르면 ID가 채워집니다")
-        : t("이 폴더에서 찾은 대화가 없습니다"),
-    ),
-    ...conversations.map((c) => {
-      const pick = button(date(c.at) + " · " + (c.first || c.id), () => {
-        $("attach-provider-id").value = c.id;
-      });
-      pick.title = c.id;
-      return pick;
-    }),
-  );
-}
-$("attach-agent").addEventListener("change", () =>
-  drawAttachRecent().catch(error),
-);
-$("attach-cwd").addEventListener("change", () =>
-  drawAttachRecent().catch(error),
-);
-function closeAttachDialog() {
-  if (!attachingSession) $("attach-dialog").close();
-}
-$("attach-cancel").onclick = closeAttachDialog;
-$("attach-dialog").oncancel = (event) => {
-  if (attachingSession) event.preventDefault();
-};
-$("attach-directory").onclick = async () => {
-  try {
-    const path = await window.jipsa.chooseDirectory($("attach-cwd").value);
-    if (path) {
-      $("attach-cwd").value = path;
-      await drawAttachRecent();
-    }
-  } catch (e) {
-    $("attach-error").textContent = t(e.message);
-    $("attach-error").hidden = false;
-  }
-};
-$("attach-form").onsubmit = async (event) => {
-  event.preventDefault();
-  if (attachingSession) return;
-  attachingSession = true;
-  const controls = [
-    ...$("attach-form").querySelectorAll("input,select,button"),
-  ];
-  for (const control of controls) control.disabled = true;
-  $("attach-error").hidden = true;
-  try {
-    const agent = $("attach-agent").value;
-    const providerId = $("attach-provider-id").value.trim().toLowerCase();
-    const latest = await rpc("list");
-    const existing = latest.sessions.find(
-      (s) =>
-        s.agent === agent &&
-        s.provider_session_id?.toLowerCase() === providerId,
-    );
-    if (existing?.work_id && existing.work_id !== attachingWork) {
-      const from =
-        latest.works.find((w) => w.id === existing.work_id)?.title ||
-        existing.work_id;
-      if (
-        !confirm(
-          from +
-            " → " +
-            $("attach-work").textContent +
-            "\n" +
-            t(
-              "이 대화를 선택한 업무로 이동할까요? 기존 업무의 문서는 이동하지 않습니다.",
-            ),
-        )
-      )
-        return;
-    }
-    const result = await rpc("attach_session", {
-      agent,
-      provider_session_id: providerId,
-      cwd: $("attach-cwd").value,
-      work_id: attachingWork,
-      ...(existing
-        ? {
-            session_version: existing.version,
-            previous_work_id: existing.work_id ?? null,
-          }
-        : {}),
-    });
-    $("attach-dialog").close();
-    await refresh();
-    await selectSession(result.session.id);
-  } catch (e) {
-    $("attach-error").textContent = t(e.message);
-    $("attach-error").hidden = false;
-  } finally {
-    attachingSession = false;
-    for (const control of controls) control.disabled = false;
-  }
-};
 exposeToScripts(
   { chooseWork },
   {
-    attachingSession: () => attachingSession,
     collapsedWorks: () => collapsedWorks,
     selectedWork: () => selectedWork,
   },

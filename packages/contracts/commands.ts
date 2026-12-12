@@ -792,7 +792,7 @@ export const commands = {
     workless: true,
     about:
       "Mark as deployed only services that actually went out. A card follows as deployed when all its services are out, and as deploying (partial) when only some are; a Story shows together with those cards. Mark delayed services as delayed and rolled-back services as rolled_back, and leave the reason for the rollback on the card. Do not leave cards that are not going out this time (not merged, etc.) as delayed; take them out with deploy remove. Write card number N in place of the service for all of that card's services, and for items without a service use the key you got (L1, etc.). all changes everything, other Works' items included, so use it only when everything actually went out.",
-    args: ["NAME", "SERVICE|N|L1|all", "STATE"],
+    args: ["NAME", "SERVICE|N|L1|all", "pending|deployed|delayed|rolled_back"],
     options: {},
   },
   deployClose: {
@@ -1229,6 +1229,7 @@ export function usage() {
     .map(syntax)
     .join(" | ");
 }
+export const cliName = "jipsa";
 export function commandExample<C extends CommandId>(
   id: C,
   target: string | number,
@@ -1240,9 +1241,6 @@ export function commandExample<C extends CommandId>(
     target,
     ...(option ? [String(option), value] : []),
   ].join(" ");
-}
-export function commandHelp(id: CommandId) {
-  return help(commands[id]);
 }
 export function parseCommand(argv: string[]):
   | {
@@ -1301,7 +1299,7 @@ export function parseCommand(argv: string[]):
   }
   const refused: string[] = [],
     listed = (group: Command[]) =>
-      group.map((command) => "jipsa " + syntax(command)).join("\n"),
+      group.map((command) => cliName + " " + syntax(command)).join("\n"),
     others = family.filter((command) => command.words.length > longest),
     more = others.length
       ? `\nOther ${argv[0]} commands:\n` + listed(others)

@@ -8,7 +8,11 @@ import {
   rpc,
   selected,
 } from "../common.js";
-import { deployChip, deployMarks, deployServices } from "../deploys/index.js";
+import {
+  deployChip,
+  deployMarks,
+  deployServiceLine,
+} from "../deploys/index.js";
 import { documentVersions } from "../documents/index.js";
 import { t, uiLanguage } from "../i18n.js";
 import {
@@ -41,7 +45,7 @@ import {
   revealTask,
   taskSort,
 } from "./views.js";
-import { shortTime } from "../time.js";
+import { dueChip, shortTime } from "../time.js";
 export let taskBoardWork = null,
   taskBoardTasks = [];
 let taskBoardRequest = 0,
@@ -82,12 +86,15 @@ const taskFilters = [
   },
 ];
 export function taskStatusName(status) {
-  return status === "sent"
-    ? t("넘어감")
-    : taskStatusNames[status][uiLanguage === "en" ? 1 : 0];
+  return taskStatusNames[status][uiLanguage === "en" ? 1 : 0];
+}
+export function taskShownStatus(task) {
+  return task.record.sent ? "sent" : task.status;
 }
 export function taskStatusText(status) {
-  return taskStatusSymbols[status] + " " + taskStatusName(status);
+  return status === "sent"
+    ? "↗ " + t("넘어감")
+    : taskStatusSymbols[status] + " " + taskStatusName(status);
 }
 export function taskTypeName(type) {
   return taskTypeNames[type][uiLanguage === "en" ? 1 : 0];
@@ -113,7 +120,7 @@ export function showTaskBoard(work) {
   area.dataset.work = work.id;
   $("task-board-title").textContent = work.title;
   $("task-work-status").textContent = workStatusText(work.status);
-  $("task-work-status").className = "state-badge " + (work.status || "active");
+  $("task-work-status").className = "state-badge " + work.status;
   $("task-work-tickets").textContent = work.tickets.join(" · ");
   $("work-brief").textContent = work.brief;
   drawWorkReferences(work);
@@ -159,6 +166,7 @@ async function changeWorkReference(action, reference) {
   await rpc(action, { work_id: taskBoardWork, reference });
   await refresh();
 }
+$("work-reference-link").maxLength = 2000;
 $("work-reference-link").placeholder = t("링크 붙여넣기 · Enter");
 $("work-reference-link").onkeydown = (event) => {
   const input = event.currentTarget;
@@ -389,30 +397,38 @@ function handoverChip(task, side) {
     openWorkTask(link.work_id, link.number).catch(error),
   );
 }
-export function taskCaution(task) {
-  const mark = element("span", "≡", "task-caution");
-  mark.title = task.record.note;
-  return mark;
+export function taskMarks(task) {
+  const marks = [];
+  if (task.important) {
+    const mark = element("span", "★", "task-important");
+    mark.title = t("★ AI는 닫기 전에 나에게 묻습니다");
+    marks.push(mark);
+  }
+  if (task.record.note) {
+    const mark = element("span", "≡", "task-caution");
+    mark.title = task.record.note;
+    marks.push(mark);
+  }
+  if (task.blocked) marks.push(element("span", "🚩", "task-flag"));
+  return marks;
 }
-export function dueDays(due) {
-  const [y, m, d] = due.split("-").map(Number),
-    now = new Date();
-  return Math.round(
-    (new Date(y, m - 1, d).getTime() -
-      new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
-      864e5,
+export function taskChildren(task) {
+  const children = (taskBoardTasks || []).filter(
+    (item) => item.parent === task.number,
   );
-}
-export function dueChip(due) {
-  const days = dueDays(due),
-    chip = element(
-      "span",
-      days > 0 ? "D-" + days : days === 0 ? t("오늘") : "D+" + -days,
-      "task-due",
-    );
-  if (days <= 2) chip.dataset.due = days < 0 ? "late" : "soon";
-  chip.title = t("마감일") + " " + due;
-  return chip;
+  return children.length
+    ? [
+        element(
+          "span",
+          t("하위 Task") +
+            " " +
+            taskCount(children).done +
+            "/" +
+            taskCount(children).total,
+          "task-children",
+        ),
+      ]
+    : [];
 }
 export function taskDue(task) {
   return task.record.due && !taskClosed(task) ? [dueChip(task.record.due)] : [];
@@ -431,33 +447,12 @@ export function taskCard(task) {
   top.append(element("span", "#" + task.number));
   if (task.record.type !== "general")
     top.append(element("span", taskTypeName(task.record.type), "task-type"));
-  if (task.important) {
-    const mark = element("span", "★", "task-important");
-    mark.title = t("★ AI는 닫기 전에 나에게 묻습니다");
-    top.append(mark);
-  }
-  if (task.record.note) top.append(taskCaution(task));
-  if (task.blocked) top.append(element("span", "🚩", "task-flag"));
-  top.append(...taskDue(task), ...taskPr(task));
+  top.append(...taskMarks(task), ...taskDue(task), ...taskPr(task));
   card.append(top, element("span", task.title, "task-title"));
   if (task.record.tags.length) card.append(tagChips(task.record.tags));
   if (task.parent)
     card.append(element("span", "↳ #" + task.parent, "task-parent"));
-  const children = (taskBoardTasks || []).filter(
-    (item) => item.parent === task.number,
-  );
-  if (children.length)
-    card.append(
-      element(
-        "span",
-        t("하위 Task") +
-          " " +
-          taskCount(children).done +
-          "/" +
-          taskCount(children).total,
-        "task-subtask",
-      ),
-    );
+  card.append(...taskChildren(task));
   const subtasks = task.record.subtasks;
   if (subtasks.length)
     card.append(
@@ -475,7 +470,7 @@ export function taskCard(task) {
     card.append(
       ...subtasks
         .filter((item) => !item.done)
-        .map((item) => element("span", "☐ " + item.title, "task-subtask")),
+        .map((item) => element("span", "☐ " + item.title, "task-check-item")),
     );
   if (task.blocked)
     card.append(element("span", "🚩 " + task.blocked, "task-blocked"));
@@ -508,7 +503,7 @@ export function taskCard(task) {
   }
   if (task.record.received) card.append(handoverChip(task, "received"));
   const chip = task.kind === "task" && deployChip(task.work_id, task.number);
-  if (chip) card.append(chip, deployServices(task.work_id, task.number));
+  if (chip) card.append(chip, deployServiceLine(task.work_id, task.number));
   return card;
 }
 $("task-new").onclick = () => openTaskCard(null);

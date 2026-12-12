@@ -46,17 +46,13 @@ test("drawings are kept per document version, an empty set removes them, and sen
     assert.deepEqual(drawings.read(work, first.document_id, 1).shapes, [shape]);
     assert.deepEqual(drawings.read(work, first.document_id, 2).shapes, []);
     assert.throws(() => drawings.save(work, first.document_id, 1, "x"));
-    const sent = drawings.prompt(
-      work,
-      first.document_id,
-      1,
-      [{ n: 1, line: 3, text: "줄여 주세요", image: "/tmp/a.png" }],
-      "jipsa",
-    );
+    const sent = drawings.prompt(work, first.document_id, 1, [
+      { n: 1, line: 3, text: "줄여 주세요", image: "/tmp/a.png" },
+    ]);
     assert.match(sent.prompt, /^1\. L3 \/tmp\/a\.png\n적은 말: 줄여 주세요$/m);
     assert.match(sent.prompt, new RegExp(`jipsa read ${first.document_id} 1`));
     assert.throws(() =>
-      drawings.prompt(work, first.document_id, 1, [{ n: 1 }], "jipsa"),
+      drawings.prompt(work, first.document_id, 1, [{ n: 1 }]),
     );
     drawings.save(work, first.document_id, 1, []);
     assert.equal(repo.rows("document_drawings").length, 0);

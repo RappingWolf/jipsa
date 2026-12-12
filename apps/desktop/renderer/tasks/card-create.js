@@ -28,7 +28,6 @@ export function taskCreateForm(card, plan, entries, draft) {
     event.preventDefault();
     create.disabled = true;
     try {
-      const parentTask = card.tasks.find((item) => item.number === parent);
       if (createdNumber === null) {
         const result = await rpc("task_add", {
           work_id: work,
@@ -37,8 +36,6 @@ export function taskCreateForm(card, plan, entries, draft) {
           criteria: draft.criteria.value,
           kind,
           parent,
-          story: parentTask?.story ?? null,
-          status: "todo",
         });
         createdNumber = result.task.number;
         for (const name of ["title", "why", "criteria"])

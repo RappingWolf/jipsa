@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { homedir, userInfo } from "node:os";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir, userInfo } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { fail, launcherArgumentsVariable } from "../contracts";
+import { cliName, fail, launcherArgumentsVariable } from "../contracts";
 
 export const windows = process.platform === "win32",
   mac = process.platform === "darwin";
@@ -180,20 +180,44 @@ export function missingCommand(name: string, install: string): never {
 
 const moved =
   "This terminal switched to a conversation of another Work. End this conversation normally and resume it in Jipsa to use jipsa commands again.";
+export function shellQuote(value: string) {
+  return "'" + value.replaceAll("'", "'\"'\"'") + "'";
+}
+export function nodeScriptCommand(run: string[]): {
+  command: string;
+  args?: string[];
+  dir: string | null;
+} {
+  if (!windows)
+    return {
+      command:
+        "exec /usr/bin/env ELECTRON_RUN_AS_NODE=1 " +
+        run.map(shellQuote).join(" "),
+      dir: null,
+    };
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-launcher-")),
+    launcher = join(dir, "launcher.cmd");
+  writeFileSync(
+    launcher,
+    "@echo off\r\nchcp 65001 >nul\r\nset ELECTRON_RUN_AS_NODE=1\r\n" +
+      run.map((value) => '"' + value + '"').join(" ") +
+      "\r\n",
+  );
+  return { command: "cmd.exe", args: ["/d", "/c", launcher], dir };
+}
 export function jipsaCommands(
   run: string[],
   session: string,
   contextChanged: boolean,
 ): [string, string][] {
-  const quote = (value: string) => "'" + value.replaceAll("'", "'\"'\"'") + "'";
   const shell = contextChanged
     ? `#!/bin/sh\nprintf '%s\\n' '${moved}' >&2\nexit 2\n`
     : "#!/bin/sh\nexec env ELECTRON_RUN_AS_NODE=1 " +
       (windows ? "MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' " : "") +
-      (session ? "JIPSA_SESSION=" + quote(session) + " " : "") +
-      run.map(quote).join(" ") +
+      (session ? "JIPSA_SESSION=" + shellQuote(session) + " " : "") +
+      run.map(shellQuote).join(" ") +
       ' "$@"\n';
-  if (!windows) return [["jipsa", shell]];
+  if (!windows) return [[cliName, shell]];
   const utf8 =
       '@echo off\r\nsetlocal\r\nfor /f "tokens=2 delims=:." %%p in (\'chcp\') do set "JIPSA_CODEPAGE=%%p"\r\nchcp 65001 >nul\r\n',
     restored =
@@ -226,9 +250,9 @@ export function jipsaCommands(
       launcherArgumentsVariable +
       " = $sent\r\n}\r\nexit $code\r\n";
   return [
-    ["jipsa", shell],
-    ["jipsa.cmd", batch],
-    ["jipsa.ps1", powershell],
+    [cliName, shell],
+    [cliName + ".cmd", batch],
+    [cliName + ".ps1", powershell],
   ];
 }
 export const installer = windows

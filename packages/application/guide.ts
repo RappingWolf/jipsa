@@ -1,13 +1,36 @@
+import { Data } from "../contracts";
 export const readWorkAgain =
   "Read jipsa guide, jipsa work and jipsa board, then continue.";
 export function workContext(title: string, guide = workGuide()) {
   return `This conversation belongs to the Work "${title}". Read jipsa work and jipsa board, then continue.\nReply in the language of the person's own latest message, not the language of the Work, cards, documents or this guide: if they wrote in English, reply in English.\n${guide}`;
 }
-const guideStart = () => "\n\n" + workGuide().slice(0, 40);
-export const withGuide = (prompt: string) => prompt + "\n\n" + workGuide();
-export const withoutGuide = (text: string) => text.split(guideStart())[0];
+const guideMarker = "1. Several conversations handle one Work";
+export const withoutGuide = (text: string) =>
+  text.split("\n\n" + guideMarker)[0];
+const guideAgainAfter = ["clear", "compact"];
+export function guideDue(
+  source: string,
+  resume: boolean,
+  firstPrompt: unknown,
+) {
+  return (
+    guideAgainAfter.includes(source) ||
+    (source === "startup" && !resume && !firstPrompt)
+  );
+}
+export function withFirstGuide(session: Data, resume: boolean): Data {
+  return !resume &&
+    session.work_id &&
+    session.initial_prompt &&
+    session.agent === "claude"
+    ? {
+        ...session,
+        initial_prompt: session.initial_prompt + "\n\n" + workGuide(),
+      }
+    : session;
+}
 export function workGuide() {
-  return `1. Several conversations handle one Work, in turn or together, and what earlier conversations did is on the board, cards and documents. Do not start over or suggest a new Work; read jipsa board first and continue. For a card you take on, read task N and its attachments first.
+  return `${guideMarker}, in turn or together, and what earlier conversations did is on the board, cards and documents. Do not start over or suggest a new Work; read jipsa board first and continue. For a card you take on, read task N and its attachments first.
 2. You manage the board, Tasks, documents, deploys and memos with jipsa commands, and you also do yourself what the person would otherwise do in the app. Before starting work that is not on the board, add it with task add.
 3. A Task is one result the person needs to know about on its own (answers, memos, notices, updates and board tidying are not Tasks). Steps on the way go in a checklist; several results go as Tasks under a Story.
 4. The conversation and the person in charge change. So the next conversation can continue from the card alone, write on the card why, what was decided, what to change and where to look, and attach every source you use (Jira, Slack, PR) as it comes up.

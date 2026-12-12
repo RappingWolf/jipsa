@@ -15,8 +15,10 @@ import {
 export {
   memoAuthors,
   memoBlank,
+  memoInReach,
   memoLink,
   memoLinkPattern,
+  memoOpen,
   memoReminder,
   memoStatuses,
   openMemo,

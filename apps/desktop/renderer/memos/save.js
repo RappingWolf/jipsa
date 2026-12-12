@@ -16,26 +16,35 @@ export function memoDeleteAsked() {
     t("이 메모를 지울까요? 붙인 그림도 함께 지워지고 되돌릴 수 없습니다."),
   );
 }
+export function memoColorDots(color, choose, dot = "memo-dot") {
+  return noteColors.map((c) => {
+    const pick = button(
+      "",
+      () => {
+        for (const other of pick.parentElement.querySelectorAll("[data-color]"))
+          other.setAttribute("aria-pressed", String(other === pick));
+        return choose(c);
+      },
+      dot,
+    );
+    pick.dataset.color = c;
+    pick.setAttribute("aria-label", t(noteColorNames[c]));
+    pick.setAttribute("aria-pressed", String(c === color));
+    return pick;
+  });
+}
 export function memoTools(row, paper, color, paint, end, dot) {
   row.onclick = (event) => event.stopPropagation();
   row.onmousedown = (event) => event.preventDefault();
   row.append(
-    ...noteColors.map((c) => {
-      const pick = button(
-        "",
-        () => {
-          paper.dataset.color = c;
-          for (const other of row.querySelectorAll("[data-color]"))
-            other.setAttribute("aria-pressed", String(other === pick));
-          return paint(c);
-        },
-        dot,
-      );
-      pick.dataset.color = c;
-      pick.setAttribute("aria-label", t(noteColorNames[c]));
-      pick.setAttribute("aria-pressed", String(c === color));
-      return pick;
-    }),
+    ...memoColorDots(
+      color,
+      (c) => {
+        paper.dataset.color = c;
+        return paint(c);
+      },
+      dot,
+    ),
     end,
   );
   for (const tool of row.children) tool.tabIndex = -1;

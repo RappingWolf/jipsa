@@ -855,9 +855,9 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
         })()`);
         await js(`(async()=>{${wait}
           const d=$('task-dialog'),shown=()=>[d.querySelector('.paper-number').textContent,d.querySelector('[data-field="title"] .paper-prose').textContent];
-          activateTerminalLink({metaKey:true},'jipsa://task/2',${JSON.stringify(session.id)});await wait(()=>d.open);
+          openLink({metaKey:true},'jipsa://task/2',${JSON.stringify(session.id)});await wait(()=>d.open);
           assert(JSON.stringify(shown())===JSON.stringify(['#2 ','Task 보드 화면']),'task link opens the card in the conversation Work: '+shown());d.close();
-          activateTerminalLink({metaKey:true},'jipsa://task/${other.id}/1',${JSON.stringify(session.id)});await wait(()=>d.open);
+          openLink({metaKey:true},'jipsa://task/${other.id}/1',${JSON.stringify(session.id)});await wait(()=>d.open);
           assert(JSON.stringify(shown())===JSON.stringify(['#1 ','다른 업무 질문']),'task link with a Work id opens that Work card: '+shown());d.close();
         })()`);
         cli("task", "flag", "4", "");

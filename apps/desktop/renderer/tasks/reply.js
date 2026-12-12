@@ -4,6 +4,7 @@ import {
   criteriaLines,
   taskBlockedOpen,
   taskClosed,
+  taskResultNames,
 } from "../packages/tasks/shared.js";
 import { linkInText } from "../packages/documents/shared.js";
 import { conversationPicker, sendToConversation } from "../macros/index.js";
@@ -60,19 +61,6 @@ export function taskLongText(tag, text) {
   taskTextOverflow(content, expand);
   return host;
 }
-export const taskReplyNames = {
-  answer: "내 답",
-  question: "내 질문",
-  return: "수정 요청 이유",
-  done: "완료 메모",
-  cancel: "취소 이유",
-};
-export const taskResultNames = {
-  met: "확인함",
-  unchecked: "미확인",
-  differs: "조건과 다름",
-  decide: "내 판단 필요",
-};
 export function taskReport(task) {
   const report = element("div", undefined, "task-report");
   const part = (name, content) => {

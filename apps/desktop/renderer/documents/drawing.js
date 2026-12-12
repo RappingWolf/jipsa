@@ -9,7 +9,9 @@ import {
   selected,
 } from "../common.js";
 import { t, uiLanguage } from "../i18n.js";
+import { commandKey } from "../packages/contracts/shared.js";
 import { openMacros } from "../macros/index.js";
+import { drawingSendMax } from "../packages/documents/shared.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const colors = [
@@ -755,7 +757,8 @@ export function attachDrawing(work, doc) {
     if (!sid) throw Error(t("그림을 보낼 대화를 먼저 고르세요."));
     const pane = $("documents-pane"),
       marks = [];
-    if (state.shapes.length > 40) throw Error(t("보낼 그림을 1~40개 고르세요"));
+    if (state.shapes.length > drawingSendMax)
+      throw Error(t(`보낼 그림을 1~${drawingSendMax}개 고르세요`));
     host.classList.add("capturing");
     try {
       for (const shape of [...state.shapes].sort((a, b) => a.n - b.n)) {
@@ -848,7 +851,7 @@ addEventListener(
       )
     )
       return;
-    const command = mac ? event.metaKey : event.ctrlKey;
+    const command = commandKey(event, mac);
     if (command && event.code === "KeyZ") {
       event.preventDefault();
       event.stopPropagation();

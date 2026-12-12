@@ -8,9 +8,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { fail, imageMaxBytes, imageType } from "../contracts";
+import { fail, imageMaxBytes, imageMimeTypes, imageType } from "../contracts";
 
-const named = /^([0-9a-f-]{36})-\d{13}-[0-9a-f]{8}\.(png|jpg|webp)$/;
+const named = new RegExp(
+  `^([0-9a-f-]{36})-\\d{13}-[0-9a-f]{8}\\.(${Object.keys(imageMimeTypes).join("|")})$`,
+);
 export function memoImages(dataDir: string) {
   const dir = join(dataDir, "memo-images"),
     all = () =>
@@ -25,7 +27,12 @@ export function memoImages(dataDir: string) {
       ? name
       : fail("그림을 찾을 수 없습니다", "NOT_FOUND");
   return {
-    all,
+    byMemo() {
+      const owners: Record<string, string[]> = {};
+      for (const name of all())
+        (owners[named.exec(name)![1]] ??= []).push(name);
+      return owners;
+    },
     add(id: string, bytes: unknown) {
       if (!(bytes instanceof Uint8Array) || bytes.length > imageMaxBytes)
         fail(`이미지는 ${imageMaxBytes / 1024 / 1024}MB 이내로 첨부하세요`);
@@ -47,7 +54,7 @@ export function memoImages(dataDir: string) {
         (typeof name === "string" && named.exec(name)) ||
         fail("그림을 찾을 수 없습니다", "NOT_FOUND");
       return (
-        `data:image/${ext === "jpg" ? "jpeg" : ext};base64,` +
+        `data:${imageMimeTypes[ext as keyof typeof imageMimeTypes]};base64,` +
         readFileSync(join(dir, file)).toString("base64")
       );
     },

@@ -8387,7 +8387,8 @@ dialog p {
   color: var(--muted);
 }
 .task-done,
-.task-subtask {
+.task-children,
+.task-check-item {
   color: var(--muted);
   font-size: 12.5px;
   overflow-wrap: anywhere;

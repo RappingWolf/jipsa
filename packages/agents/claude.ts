@@ -1,12 +1,11 @@
 import { createServer } from "node:http";
 import { AddressInfo } from "node:net";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { Data } from "../contracts";
 import { ProviderIdentity, IdentityBridge, conversationId } from "./identity";
-import { windows } from "../platform";
+import { nodeScriptCommand } from "../platform";
 
 export const claudeRecordedEvents = [
   "UserPromptSubmit",
@@ -125,24 +124,11 @@ export async function claudeBridge(
   });
   server.on("clientError", (_, socket) => socket.destroy());
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}${secret}`;
-  const script = join(__dirname, "claude-hook.js"),
-    dir = windows ? mkdtempSync(join(tmpdir(), "jipsa-claude-")) : null;
-  let command: string, args: string[] | undefined;
-  if (dir) {
-    const launcher = join(dir, "hook.cmd");
-    writeFileSync(
-      launcher,
-      `@echo off\r\nchcp 65001 >nul\r\nset ELECTRON_RUN_AS_NODE=1\r\n"${process.execPath}" "${script}" "${url}"\r\n`,
-    );
-    command = "cmd.exe";
-    args = ["/d", "/c", launcher];
-  } else {
-    const quote = (value: string) =>
-      "'" + value.replaceAll("'", "'\"'\"'") + "'";
-    command =
-      "exec /usr/bin/env ELECTRON_RUN_AS_NODE=1 " +
-      [process.execPath, script, url].map(quote).join(" ");
-  }
+  const { command, args, dir } = nodeScriptCommand([
+    process.execPath,
+    join(__dirname, "claude-hook.js"),
+    url,
+  ]);
   const session = [{ hooks: [{ type: "command", command, args, timeout: 5 }] }],
     http = [{ hooks: [{ type: "http", url, timeout: 2 }] }];
   return {

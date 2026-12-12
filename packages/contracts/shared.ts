@@ -1,5 +1,4 @@
 export const imageMaxBytes = 20 * 1024 * 1024;
-export const conversationTitleMaxLength = 120;
 export const imageMimeTypes = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -25,7 +24,32 @@ export function bracketedPaste(text: string) {
   return "\x1b[200~" + text + "\x1b[201~";
 }
 export const promptMaxLength = 16000;
+export const firstMessageMaxLength = 64000;
+export const stepBoardQuestionMaxLength = 2000;
+export const stepBoardAskMinutes = 4;
+export const jipsaLinkKinds = {
+  doc: "uuid",
+  task: "number",
+  memo: "uuid",
+  deploy: "uuid",
+} as const;
+export const jipsaLinkStart = new RegExp(
+  `^jipsa://(?:${Object.keys(jipsaLinkKinds).join("|")})/`,
+);
+export const jipsaLinkWhole = new RegExp(
+  `jipsa://(?:${Object.keys(jipsaLinkKinds)
+    .filter(
+      (kind) => jipsaLinkKinds[kind as keyof typeof jipsaLinkKinds] === "uuid",
+    )
+    .join("|")})/[0-9a-f-]{36}$`,
+);
 export const firstCalendarDate = "2000-01-01";
+export function commandKey(
+  event: Pick<KeyboardEvent, "metaKey" | "ctrlKey" | "altKey">,
+  mac: boolean,
+) {
+  return mac ? event.metaKey : event.ctrlKey && !event.altKey;
+}
 export function placeMove(event: KeyboardEvent, mac: boolean, moved = false) {
   const field = (event.target as Element | null)?.closest?.(
     "input, textarea, select",
@@ -43,6 +67,7 @@ export const dailyWidthNames: Record<(typeof dailyWidths)[number], string> = {
   normal: "보통",
   wide: "넓게",
 };
+export const noticeMaxLength = 300;
 export const noticeKeepDays = [1, 7, 14, 28] as const;
 export const noticeKeepNames: Record<(typeof noticeKeepDays)[number], string> =
   { 1: "하루", 7: "1주", 14: "2주", 28: "4주" };
@@ -56,6 +81,8 @@ export const reportKinds = [
 ] as const;
 export const reportCells = ["text", "state", "time", "number", "link"] as const;
 export const reportStates = ["ok", "warn", "bad"] as const;
+export const dailyTitleMaxLength = 80;
+export const dailyIdMaxLength = 40;
 export const reportListMaxColumns = 6;
 export const reportBoardMaxColumns = 5;
 export const reportCalendarWeekLines = 3;
@@ -77,16 +104,6 @@ export const noteColorNames: Record<NoteColor, string> = {
 };
 export const macroNameMaxLength = 60;
 export const macroDescriptionMaxLength = 160;
-export const activityKinds = [
-  "read",
-  "edit",
-  "search",
-  "command",
-  "web",
-  "agent",
-  "other",
-] as const;
-export const activityAgentStates = ["working", "done", "stopped"] as const;
 
 export const translations: Record<string, string> = {
   "AI가 일을 관리하고, 유저는 결정합니다.":
@@ -215,7 +232,7 @@ export const translations: Record<string, string> = {
   "더 이전 대화에서 찾기": "Search further back",
   "대화의 처음까지 찾았습니다":
     "Searched back to the start of the conversation",
-  "찾을 말을 200자 안으로 적으세요": "Enter up to 200 characters to find",
+  "찾을 말을 {n}자 안으로 적으세요": "Enter up to {n} characters to find",
   "찾기를 이어 갈 자리가 올바르지 않습니다":
     "The place to continue the search from is not valid",
   "이 서비스로 나가는 항목 보기": "See the items this service ships",
@@ -261,8 +278,7 @@ export const translations: Record<string, string> = {
     "Tasks that moved recently and favourites, from every Work",
   기간: "Period",
   "최근 1주": "Last week",
-  "최근 2주": "Last 2 weeks",
-  "최근 4주": "Last 4 weeks",
+  "최근 {n}주": "Last {n} weeks",
   "기본 기간은 설정 › 화면에서 바꿉니다":
     "Change the default period in Settings › Screen",
   "최근 Task": "Recent Tasks",
@@ -273,10 +289,8 @@ export const translations: Record<string, string> = {
     "No starred documents. Star a document while reading it and it shows here.",
   "주간 보고 화면의 기본 기간": "Default period of Weekly report",
   "1주": "1 week",
-  "2주": "2 weeks",
-  "3주": "3 weeks",
+  "{n}주": "{n} weeks",
   "리마인더(카드)에 미리 보여 줄 기간": "How far ahead Card reminders look",
-  "4주": "4 weeks",
   "기간의 시작 시각이 필요합니다": "The period needs a start time",
   "기간의 끝 시각이 올바르지 않습니다":
     "The end time of the period is not valid",
@@ -289,8 +303,8 @@ export const translations: Record<string, string> = {
     "A memo attached to a conversation cannot be moved or detached. If it is no longer needed, mark it with memo done",
   "메모를 붙일 대화가 올바르지 않습니다":
     "The conversation to stick the note on is not valid",
-  "메모 투명도는 0.2에서 1 사이로 보내세요":
-    "Send the note opacity as a number from 0.2 to 1",
+  "메모 투명도는 {n}에서 {n} 사이로 보내세요":
+    "Send the note opacity as a number from {n} to {n}",
   투명도: "Opacity",
   "이 대화 화면에 포스트잇을 붙입니다": "Stick a note on this conversation",
   접힘: "folded",
@@ -388,7 +402,7 @@ export const translations: Record<string, string> = {
   "그리기 닫기": "Close drawing",
   "그림을 보낼 대화를 먼저 고르세요.":
     "Select the conversation to send the drawings to first.",
-  "보낼 그림을 1~40개 고르세요": "Choose 1 to 40 drawings to send",
+  "보낼 그림을 {n}~{n}개 고르세요": "Choose {n} to {n} drawings to send",
   펼치기: "Expand",
   "검토 요청": "Review request",
   "완료 조건별 결과": "Results by criterion",
@@ -546,7 +560,7 @@ export const translations: Record<string, string> = {
     "There is no row with that number. Rows count from 1",
   "리스트 포스트잇에만 줄을 고칠 수 있습니다":
     "Only a list post-it has rows to change",
-  "리스트의 칸은 1~6개로 정하세요": "A list takes 1 to 6 columns",
+  "리스트의 칸은 {n}~{n}개로 정하세요": "A list takes {n} to {n} columns",
   "일정은 '16:00-17:00|파트너 회의'처럼 시작-끝 시각(24시간 HH:MM)과 내용을 |로 나눠 쓰고, 끝은 시작보다 뒤여야 합니다":
     "Write a slot as '16:00-17:00|Partner meeting': start-end (24-hour HH:MM), then | and the text. The end must be after the start",
   "시간표에는 --slot으로 일정을 하나 이상 쓰세요":
@@ -564,20 +578,20 @@ export const translations: Record<string, string> = {
     "The report has no post-it with that ID. Check the IDs with jipsa daily",
   "보드에 없는 칸입니다. --column으로 정한 이름을 쓰세요":
     "The board has no such column. Use a name given with --column",
-  "보드의 칸은 1~5개로 정하세요": "A board takes 1 to 5 columns",
+  "보드의 칸은 {n}~{n}개로 정하세요": "A board takes {n} to {n} columns",
   "--column에는 칸 이름을 쓰세요": "Give each --column a name",
   "줄의 칸 수가 리스트의 칸 수와 다릅니다. 칸은 |로 나눕니다":
     "The row does not have as many cells as the list has columns. Cells are split with |",
-  "포스트잇 ID는 영문 소문자·숫자·-로 1~40자입니다":
-    "A post-it ID is 1 to 40 lowercase letters, digits or -",
+  "포스트잇 ID는 영문 소문자·숫자·-로 {n}~{n}자입니다":
+    "A post-it ID is {n} to {n} lowercase letters, digits or -",
   "포스트잇 너비는 narrow·normal·wide 중 하나입니다":
     "A post-it width is narrow, normal or wide",
   "포스트잇 색은 yellow·pink·sky·green·purple 중 하나입니다":
     "A post-it colour is yellow, pink, sky, green or purple",
   "포스트잇 순서는 ID 목록으로 보내세요":
     "Send the post-it order as a list of IDs",
-  "포스트잇 제목은 80자 이내로 쓰세요":
-    "Keep a post-it title within 80 characters",
+  "포스트잇 제목은 {n}자 이내로 쓰세요":
+    "Keep a post-it title within {n} characters",
   "리스트의 칸은 '이름:종류'로 쓰고 종류는 text·state·time·number·link 중 하나입니다":
     "Write a list column as 'NAME:KIND', where KIND is text, state, time, number or link",
   "카드를 찾을 수 없습니다. 이 업무의 카드는 번호로, 다른 업무의 카드는 '업무 이름#번호'로 쓰세요":
@@ -602,10 +616,7 @@ export const translations: Record<string, string> = {
   "자동으로 남기기": "Leave automatically",
   "AI가 알림 남기기": "The AI may leave notices",
   보관: "Keep for",
-  "3분 이상 걸린 일": "Work that took 3 min or more",
-  "5분 이상 걸린 일": "Work that took 5 min or more",
-  "10분 이상 걸린 일": "Work that took 10 min or more",
-  "30분 이상 걸린 일": "Work that took 30 min or more",
+  "{n}분 이상 걸린 일": "Work that took {n} min or more",
   허용: "Allow",
   "허용 안 함": "Do not allow",
   하루: "1 day",
@@ -617,13 +628,10 @@ export const translations: Record<string, string> = {
   "다른 Claude 대화가 열려서 화면을 닫았습니다. 대화를 다시 열어 주세요.":
     "Another Claude conversation opened here, so the screen was closed. Open the conversation again.",
   "새 알림 잠깐 띄우기": "Show a new notice briefly",
-  "3초": "3 s",
-  "5초": "5 s",
-  "10초": "10 s",
-  "30초": "30 s",
+  "{n}초": "{n} s",
   "아직 알림이 없습니다.": "No notices yet.",
-  "알림은 1~300자 한 줄로 쓰세요":
-    "Write a notice as one line of 1 to 300 characters",
+  "알림은 {n}~{n}자 한 줄로 쓰세요":
+    "Write a notice as one line of {n} to {n} characters",
   "알림 최대 개수는 50·100·200·500 중 하나입니다":
     "The notice limit is 50, 100, 200 or 500",
   "최대 개수": "Most kept",
@@ -814,7 +822,7 @@ export const translations: Record<string, string> = {
   "목록 너비 조절": "Resize navigation",
   "업무 없는 대화": "Sessions without work",
   "내가 한 말": "What I said",
-  "최근 20개": "Latest 20",
+  "최근 {n}개": "Latest {n}",
   "아직 한 말이 없습니다": "Nothing said yet",
   모델: "Model",
   "폴더 선택": "Choose folder",
@@ -1131,7 +1139,7 @@ export const translations: Record<string, string> = {
     "The app and screen versions differ. Restart the app",
   "파일 선택 버튼으로 참고자료를 선택하세요":
     "Choose reference files with the file button",
-  [`이미지는 ${imageMaxBytes / 1024 / 1024}MB 이내로 첨부하세요`]: `Attach images up to ${imageMaxBytes / 1024 / 1024} MB`,
+  "이미지는 {n}MB 이내로 첨부하세요": "Attach images up to {n} MB",
   "PNG, JPEG, WebP 이미지를 사용하세요": "Use PNG, JPEG or WebP images",
   "지원하지 않는 링크입니다": "Unsupported link",
   "올바른 링크를 사용하세요": "Use a valid link",
@@ -1166,8 +1174,8 @@ export const translations: Record<string, string> = {
     "The first run did not finish, so there is no conversation to continue. Opening it again starts from the beginning",
   "CLI 대화 ID가 확인되지 않았습니다. 복제해서 물을 수 없습니다":
     "The CLI conversation ID is not confirmed, so a copy cannot be asked",
-  "질문은 제어문자 없이 2,000자까지 입력하세요":
-    "Enter a question of up to 2,000 characters without control characters",
+  "질문은 제어문자 없이 {n}자까지 입력하세요":
+    "Enter a question of up to {n} characters without control characters",
   "판 번호는 양의 정수입니다": "Version number must be a positive integer",
   "이 업무가 아닌 다른 업무를 고르세요": "Choose a Work other than this one",
   "닫힌 배포입니다": "Deploy is closed",
@@ -1176,8 +1184,8 @@ export const translations: Record<string, string> = {
     "Link cards from a conversation that has a Work",
   "카드 없이 넣을 때는 --note로 한 줄 설명을 적으세요":
     "Without a card, add a one-line description with --note",
-  "설명은 한 줄, 200자 이내로 적으세요":
-    "Keep the description to one line of up to 200 characters",
+  "설명은 한 줄, {n}자 이내로 적으세요":
+    "Keep the description to one line of up to {n} characters",
   "업무를 찾을 수 없습니다": "Work not found",
   "이름이 같은 업무가 여럿입니다. 업무 ID로 적으세요":
     "Several Works have this name. Use the Work ID",
@@ -1186,35 +1194,39 @@ export const translations: Record<string, string> = {
   "--as는 copy 또는 move입니다": "--as must be copy or move",
   "정확한 문서 ID를 지정하세요": "Specify the exact document ID",
   "문서 기준 버전을 지정하세요": "Specify the document base version",
-  "근거는 제어문자 없이 4,000자까지 입력하세요":
-    "Enter evidence of up to 4,000 characters without control characters",
+  "근거는 제어문자 없이 {n}자까지 입력하세요":
+    "Enter evidence of up to {n} characters without control characters",
   "완료·대체·폐기 상태의 근거를 적으세요":
     "Give the evidence for done, replaced or dropped status",
   "조회한 상태 revision을 지정하세요. 기록이 없으면 0입니다":
     "Specify the status revision you read. It is 0 when there is no record",
   "잘못된 기록 경로입니다": "Invalid record path",
-  "목적은 120자 이하 한 줄이어야 합니다":
-    "Purpose must be one line of up to 120 characters",
+  "목적은 {n}자 이하 한 줄이어야 합니다":
+    "Purpose must be one line of up to {n} characters",
   "목적을 적으세요": "Write a purpose",
   "문서 종류 또는 ID가 필요합니다": "Document kind or ID is required",
   "버전은 양의 정수여야 합니다": "Version must be a positive integer",
   "등록된 문서가 없습니다": "No such document",
-  "폴더 이름은 40자 이하 한 줄이어야 합니다":
-    "Folder name must be one line of up to 40 characters",
+  "폴더 이름은 {n}자 이하 한 줄이어야 합니다":
+    "Folder name must be one line of up to {n} characters",
   "비교할 두 버전이 필요합니다": "Two versions are needed to compare",
   "비교할 문서 ID가 필요합니다": "Document ID to compare is required",
   "문서 버전이 필요합니다": "Document version is required",
-  "메모는 4,000자, 인용은 2,000자 이내의 일반 텍스트를 사용하세요":
-    "Use plain text: notes up to 4,000 characters, quotes up to 2,000",
+  "메모는 {n}자, 인용은 {n}자 이내의 일반 텍스트를 사용하세요":
+    "Use plain text: notes up to {n} characters, quotes up to {n}",
   "메모를 입력하세요": "Enter a note",
   "메모 위치는 기준 문서 안의 유효한 줄 범위여야 합니다":
     "The note must point to a valid line range in its document",
   "메모를 찾을 수 없습니다": "Note not found",
   "메모의 기준 문서와 인용은 변경할 수 없습니다":
     "A note's document and quote cannot change",
-  "전달할 메모를 1~20개 선택하세요": "Select 1 to 20 notes to send",
-  "지시문이 16,000자를 넘습니다. 메모를 나누어 선택하세요":
-    "The instruction is over 16,000 characters. Select fewer notes",
+  "전달할 메모를 {n}~{n}개 선택하세요": "Select {n} to {n} notes to send",
+  "지시문이 {n}자를 넘습니다. 메모를 나누어 선택하세요":
+    "The instruction is over {n} characters. Select fewer notes",
+  "순서 사유는 {n}자 이내로 적으세요":
+    "Order reason must be up to {n} characters",
+  "대응은 {n}자 이내의 글로 적으세요":
+    "Write the response as text of up to {n} characters",
   "8 MiB 이내의 UTF-8 파일을 사용하세요": "Use a UTF-8 file of up to 8 MiB",
   "파일이 변경됐습니다. 다시 등록하세요": "The file changed. Add it again",
   "UTF-8 문서만 지원합니다": "Only UTF-8 documents are supported",
@@ -1224,8 +1236,8 @@ export const translations: Record<string, string> = {
     "Continue in the same Work as the original conversation",
   "업무 상태: active(진행 중), paused(보류), done(완료)":
     "Work status: active, paused, done",
-  "첫 메시지는 제어문자 없이 64,000자까지 입력하세요":
-    "Enter a first message of up to 64,000 characters without control characters",
+  "첫 메시지는 제어문자 없이 {n}자까지 입력하세요":
+    "Enter a first message of up to {n} characters without control characters",
   "이미 업무에 연결된 대화입니다. 다른 업무로 옮기려면 대화를 종료한 뒤 그 업무의 기존 대화 연결을 쓰세요":
     "This conversation already belongs to a Work. To move it, stop the conversation and use Link existing conversation in the other Work",
   "이미 이 업무의 대화입니다": "This conversation is already in this Work",
@@ -1258,15 +1270,15 @@ export const translations: Record<string, string> = {
     "The conversation changed or ended. Open the macro again from the conversation you want",
   "text가 필요합니다": "text is required",
   "알 수 없는 명령입니다": "Unknown command",
-  "지시문은 1~16000자여야 하며 터미널 제어문자를 포함할 수 없습니다":
-    "Instructions must be 1 to 16,000 characters without terminal control characters",
+  "지시문은 {n}~{n}자여야 하며 터미널 제어문자를 포함할 수 없습니다":
+    "Instructions must be {n} to {n} characters without terminal control characters",
   "매크로를 찾을 수 없습니다": "Macro not found",
   "매크로 이름·설명·업무 안내 설정을 확인하세요":
     "Check the macro name, description and Work guide settings",
-  "태그는 1~30자 한 줄이어야 합니다":
-    "A tag must be one line of 1 to 30 characters",
+  "태그는 {n}~{n}자 한 줄이어야 합니다":
+    "A tag must be one line of {n} to {n} characters",
   "태그는 목록으로 보내세요": "Send tags as a list",
-  "태그는 12개까지 붙일 수 있습니다": "Up to 12 tags",
+  "태그는 {n}개까지 붙일 수 있습니다": "Up to {n} tags",
   "Task 번호는 양의 정수입니다": "Task number must be a positive integer",
   "Task를 찾을 수 없습니다": "Task not found",
   "새 Task의 상태: backlog, todo, doing":
@@ -1322,24 +1334,26 @@ export const translations: Record<string, string> = {
     "The Task changed. Reload the latest state",
   "배포가 변경되었습니다. 최신 상태를 조회하세요":
     "The deploy changed. Reload the latest state",
-  [`대화 이름은 ${conversationTitleMaxLength}자 이내로 입력하세요`]: `Conversation name must be up to ${conversationTitleMaxLength} characters`,
-  "배포 이름은 60자 이내로 적으세요": "Deploy name must be up to 60 characters",
+  "대화 이름은 {n}자 이내로 입력하세요":
+    "Conversation name must be up to {n} characters",
+  "배포 이름은 {n}자 이내로 적으세요":
+    "Deploy name must be up to {n} characters",
   "배포 이름을 적으세요": "Write a deploy name",
   "배포 예정일은 2026-11-04처럼 적으세요":
     "Write the deploy date like 2026-11-04",
   "배포할 서비스를 하나 이상 적으세요": "Enter at least one service to deploy",
-  "서비스 이름은 80자 이내로 적으세요":
-    "Service name must be up to 80 characters",
+  "서비스 이름은 {n}자 이내로 적으세요":
+    "Service name must be up to {n} characters",
   "단계 번호와 먼저 나갈 서비스를 함께 적을 수 없습니다":
     "A step number and services to go out first cannot be written together",
   "단계 번호는 1 이상의 정수입니다":
     "Step number must be an integer of 1 or more",
-  "머지 커밋은 7~40자리 커밋 해시로 적으세요":
-    "Merge commit must be a 7 to 40 character commit hash",
+  "머지 커밋은 {n}~{n}자리 커밋 해시로 적으세요":
+    "Merge commit must be a {n} to {n} character commit hash",
   "서비스는 이름[:먼저 나갈 서비스][@머지커밋]으로 쓰세요. 예: gateway:api@a91c0e2":
     "Write a service as NAME[:BEFORE][@MERGE_COMMIT], e.g. gateway:api@a91c0e2",
-  "링크는 http:// 또는 https://로 시작하는 500자 이내 주소로 적으세요":
-    "Links must start with http:// or https:// and be up to 500 characters",
+  "링크는 http:// 또는 https://로 시작하는 {n}자 이내 주소로 적으세요":
+    "Links must start with http:// or https:// and be up to {n} characters",
   "배포 항목 상태": "Deploy item status",
   "메모 이름이 올바르지 않습니다": "Invalid note name",
   "메모 색은 yellow, pink, sky, green, purple 중 하나입니다":
@@ -1347,7 +1361,7 @@ export const translations: Record<string, string> = {
   "붙일 카드 번호가 올바르지 않습니다": "Invalid card number to stick on",
   "메모 크기·각도·위치는 숫자로 보내세요":
     "Send note size, angle and position as numbers",
-  "메모는 20,000자 이내로 작성하세요": "Notes must be up to 20,000 characters",
+  "메모는 {n}자 이내로 작성하세요": "Notes must be up to {n} characters",
   "새 메모에는 version을 지정하지 마세요": "Do not set version on a new note",
   "메모의 version이 필요합니다": "Note version is required",
   "문서 상태가 변경되었습니다. 최신 상태를 다시 읽어 주세요":
@@ -1358,13 +1372,13 @@ export const translations: Record<string, string> = {
   "로그인 셸을 찾을 수 없습니다": "Login shell not found",
   "node를 찾을 수 없습니다": "node not found",
   "작업 내용은 목록으로 보내세요": "Send work items as a list",
-  "작업 내용의 작은 제목은 40자 이내 한 줄로 쓰세요":
-    "Work item headings must be one line of up to 40 characters",
-  "요약은 120자 이내 한 줄로 입력하세요":
-    "Summary must be one line of up to 120 characters",
+  "작업 내용의 작은 제목은 {n}자 이내 한 줄로 쓰세요":
+    "Work item headings must be one line of up to {n} characters",
+  "요약은 {n}자 이내 한 줄로 입력하세요":
+    "Summary must be one line of up to {n} characters",
   "요약을 적으세요": "Write a summary",
-  "체크리스트 항목은 120자 이내 한 줄로 입력하세요":
-    "A checklist item must be one line of up to 120 characters",
+  "체크리스트 항목은 {n}자 이내 한 줄로 입력하세요":
+    "A checklist item must be one line of up to {n} characters",
   "체크리스트 항목을 적으세요": "Write the checklist item",
   "마감일은 2026-11-04처럼 적고, 지우려면 none을 쓰세요":
     "Write the due date like 2026-11-04, or none to clear it",
@@ -1382,11 +1396,10 @@ export const translations: Record<string, string> = {
   "잘못된 출력 위치": "Invalid output position",
   "CLI 프로세스 종료를 확인하지 못했습니다":
     "Could not confirm the CLI process exited",
-  "업무 이름은 120자 이내로 작성하세요":
-    "Work name must be up to 120 characters",
-  "요청은 20,000자 이내로 작성하세요":
-    "Request must be up to 20,000 characters",
-  "참고자료는 30개 이내로 첨부하세요": "Attach up to 30 references",
+  "업무 이름은 {n}자 이내로 작성하세요":
+    "Work name must be up to {n} characters",
+  "요청은 {n}자 이내로 작성하세요": "Request must be up to {n} characters",
+  "참고자료는 {n}개 이내로 첨부하세요": "Attach up to {n} references",
   "잘못된 참고자료입니다": "Invalid reference",
   "이슈 번호는 PROJ-1234처럼 쓰세요": "Write issue keys like PROJ-1234",
   "올바른 참고 링크를 입력하세요": "Enter a valid reference link",
@@ -1399,21 +1412,21 @@ export const translations: Record<string, string> = {
   "표시할 서비스를 적으세요": "Enter the services to mark",
   "목표 문서는 다른 업무로 보낼 수 없습니다. 받는 업무의 목표는 그 업무에서 save goal로 정하세요. 내용을 넘기려면 다른 종류로 저장해 보내거나 continue --summary에 담으세요":
     "A goal document cannot be sent to another Work. Set the receiving Work's goal there with save goal. To pass the content on, save it as another kind and send that, or put it in continue --summary",
-  "관련 문서는 30개까지입니다": "Up to 30 related documents",
-  "관련 문서 설명은 200자 이내 한 줄입니다":
-    "A related document description must be one line of up to 200 characters",
+  "관련 문서는 {n}개까지입니다": "Up to {n} related documents",
+  "관련 문서 설명은 {n}자 이내 한 줄입니다":
+    "A related document description must be one line of up to {n} characters",
   "관련 문서는 문서 ID나 http(s)·jipsa:// 링크로 붙이세요":
     "Attach related documents by document ID or an http(s) or jipsa:// link",
   "관련 문서로 붙일 문서를 찾을 수 없습니다":
     "Document to attach as related not found",
-  "그림은 300개까지 저장합니다": "Up to 300 drawings are saved",
+  "그림은 {n}개까지 저장합니다": "Up to {n} drawings are saved",
   "그림이 너무 큽니다": "The drawing is too large",
   "그림 번호와 이미지가 필요합니다": "A drawing number and image are required",
   "티켓은 PROJ-1234처럼 적고, 지우려면 none을 쓰세요":
     "Write the ticket like PROJ-1234, or none to clear it",
   "사진은 목록으로 보내세요": "Send pictures as a list",
-  "사진마다 파일과 200자 이내 한 줄 설명이 필요합니다":
-    "Each picture needs a file and a one-line description of up to 200 characters",
+  "사진마다 파일과 {n}자 이내 한 줄 설명이 필요합니다":
+    "Each picture needs a file and a one-line description of up to {n} characters",
   "머지 커밋은 서비스@커밋해시로 적고(예: payment-api@a91c0e2), 지우려면 none을 쓰세요":
     "Write merge commits as service@commit hash (e.g. payment-api@a91c0e2), or none to clear them",
 };
@@ -1470,10 +1483,6 @@ const patterns: [RegExp, string | ((...match: string[]) => string)][] = [
     "Write the services that go out before $1, joined with +; not $1 itself",
   ],
   [
-    /^순서 사유는 (\d+)자 이내로 적으세요$/,
-    "Order reason must be up to $1 characters",
-  ],
-  [
     /^열린 배포 "(.+)"이 이미 있습니다\. 다른 이름을 쓰거나, 합치려면 항목을 그 배포에 다시 묶으세요$/,
     'An open deploy "$1" already exists. Use another name, or to merge them, add the items to that deploy again',
   ],
@@ -1523,10 +1532,6 @@ const patterns: [RegExp, string | ((...match: string[]) => string)][] = [
     'Deploy is closed: $1. To add to it, reopen it with jipsa deploy reopen "$2"; for a new deploy, use another name',
   ],
   [/^이미 열린 배포입니다: (.+)$/, "Deploy is already open: $1"],
-  [
-    /^대응은 ([\d,]+)자 이내의 글로 적으세요$/,
-    "Write the response as text of up to $1 characters",
-  ],
   [
     /^--(\S+) 뒤에는 완료 조건 번호\(1부터\)와 그 답을 적으세요: (.*)$/,
     "After --$1, write the acceptance criterion number (from 1) and its answer: $2",
@@ -1643,6 +1648,9 @@ const patterns: [RegExp, string | ((...match: string[]) => string)][] = [
 ];
 export function english(value: string): string {
   if (translations[value]) return translations[value];
+  const numbers = value.match(/\d+(?:[.,]\d+)*/g) ?? [],
+    counted = translations[value.replace(/\d+(?:[.,]\d+)*/g, "{n}")];
+  if (counted) return counted.replace(/\{n\}/g, () => numbers.shift()!);
   const [pattern, replacement] =
     patterns.find(([match]) => match.test(value)) ?? [];
   return pattern ? value.replace(pattern, replacement as string) : value;

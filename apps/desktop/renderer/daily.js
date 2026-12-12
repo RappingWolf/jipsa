@@ -1,14 +1,13 @@
 import {
   $,
-  agentName,
   button,
-  conversationPlace,
   element,
   error,
   exposeToScripts,
   listing,
   rpc,
 } from "./common.js";
+import { agentName, conversationPlace } from "./conversations/names.js";
 import { t, uiLanguage } from "./i18n.js";
 import { memoText } from "./memos/index.js";
 import {
@@ -19,12 +18,11 @@ import {
 } from "./packages/contracts/shared.js";
 import { documentLink } from "./packages/documents/shared.js";
 import { openWorkTask } from "./tasks/decisions.js";
-import { dueChip } from "./tasks/index.js";
 import { statusChip } from "./tasks/card-parts.js";
 import { taskClosed } from "./packages/tasks/shared.js";
 import { selectSession } from "./terminal/index.js";
-import { activateTerminalLink } from "./terminal/links.js";
-import { ago, localDate } from "./time.js";
+import { openLink } from "./links.js";
+import { ago, dueChip, localDate } from "./time.js";
 
 const hosts = () =>
     [
@@ -76,7 +74,7 @@ function cell(value, type) {
     link.title = value;
     link.onclick = (event) => {
       event.preventDefault();
-      activateTerminalLink({ metaKey: true }, value, report.writer);
+      openLink({ metaKey: true }, value, report.writer);
     };
     node.append(link);
   } else memoText(node, value, report.writer);
@@ -172,7 +170,7 @@ function listBody(note, side) {
   if (note.doc) {
     const all = button(
       t("전체 내역") + " ↗",
-      () => activateTerminalLink({ metaKey: true }, documentLink(note.doc)),
+      () => openLink({ metaKey: true }, documentLink(note.doc)),
       "daily-more",
     );
     body.append(all);
@@ -406,6 +404,21 @@ function calendarBody(note, side) {
     );
   return body;
 }
+export const reportBodies = {
+  note: (note) => {
+    const nodes = note.big ? [element("div", note.big, "daily-big")] : [];
+    if (note.text) {
+      const text = element("p");
+      memoText(text, note.text, report.writer);
+      nodes.push(text);
+    }
+    return nodes;
+  },
+  list: (note, side) => [listBody(note, side)],
+  board: (note) => [boardBody(note)],
+  times: (note) => [timesBody(note)],
+  calendar: (note, side) => [calendarBody(note, side)],
+};
 function paper(note, side) {
   const node = element("section", undefined, "daily-note"),
     head = element("header");
@@ -441,23 +454,7 @@ function paper(note, side) {
     head.append(width);
   }
   node.append(head);
-  if (note.kind === "note") {
-    if (note.big) node.append(element("div", note.big, "daily-big"));
-    if (note.text) {
-      const text = element("p");
-      memoText(text, note.text, report.writer);
-      node.append(text);
-    }
-  } else
-    node.append(
-      note.kind === "list"
-        ? listBody(note, side)
-        : note.kind === "times"
-          ? timesBody(note)
-          : note.kind === "calendar"
-            ? calendarBody(note, side)
-            : boardBody(note),
-    );
+  node.append(...reportBodies[note.kind](note, side));
   head.ondragstart = (event) => {
     dragged = note.id;
     event.dataTransfer.effectAllowed = "move";

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadRendererModule } from "./renderer-module";
 import { placeMove } from "../../packages/contracts/shared";
+import * as documentsShared from "../../packages/documents/shared";
 function fixture() {
   const store = new Map<string, string>();
   const api = loadRendererModule(
@@ -121,7 +122,7 @@ test("a document state never inherits an earlier version's status", () => {
   const api = loadRendererModule("documents/status.js", {
     "../common.js": { exposeToScripts: () => {} },
     "../i18n.js": { t: (s: string) => s },
-    "../packages/documents/shared.js": { documentStates: { ready: "ready" } },
+    "../packages/documents/shared.js": documentsShared,
     "./index.js": {},
     "../time.js": {},
   });
@@ -134,7 +135,10 @@ test("a document state never inherits an earlier version's status", () => {
   };
   const current = { ...old, version: 2, progress: [] };
   const versions = [old, current];
-  assert.equal(api.documentState(current, versions).status, "unrecorded");
+  assert.equal(
+    api.documentState(current, versions).status,
+    documentsShared.documentUnrecorded,
+  );
   assert.equal(api.documentState(current, versions).label, "재확인 필요");
   assert.equal(api.documentState(old, versions).status, "ready");
   assert.equal(api.latestDocuments(versions)[0].version, 2);

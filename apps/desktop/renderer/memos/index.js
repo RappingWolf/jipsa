@@ -22,30 +22,26 @@ import {
   memoLink,
   memoMaxLength,
   memoReminder,
+  memoDone,
+  memoOpen,
   memoStatuses,
   memoStatusNames,
   openMemo,
 } from "../packages/memos/shared.js";
-import {
-  imageFile,
-  noteColorNames,
-  noteColors,
-} from "../packages/contracts/shared.js";
+import { imageFile, noteColors } from "../packages/contracts/shared.js";
 import { linkInText } from "../packages/documents/shared.js";
 import { taskLink, taskLinkPattern } from "../packages/tasks/shared.js";
 import { withTyping } from "../tasks/typing.mjs";
 import { openWorkTask } from "../tasks/decisions.js";
-import { memoDeleteAsked, memoSave } from "./save.js";
-import { activateTerminalLink } from "../terminal/links.js";
+import { memoColorDots, memoDeleteAsked, memoSave } from "./save.js";
+import { openLink } from "../links.js";
 import {
-  dueChip,
   openWorkBoard,
   refreshTaskBoard,
   taskBoardTasks,
   taskBoardWork,
 } from "../tasks/index.js";
-import { dayName, shortTime } from "../time.js";
-const [openStatus, doneMemo] = memoStatuses;
+import { dayName, dueChip, shortTime } from "../time.js";
 const filters = [
   ["all", "전체"],
   ...memoStatuses.map((status) => [status, memoStatusNames[status]]),
@@ -54,9 +50,8 @@ const filters = [
   ["remind", "리마인더"],
 ];
 let memoNotes = [],
-  memoPictures = [];
-export const picturesOf = (note) =>
-  memoPictures.filter((file) => file.startsWith(note.id + "-"));
+  memoPictures = {};
+export const picturesOf = (note) => memoPictures[note.id] ?? [];
 const shownPictures = new IntersectionObserver((entries) => {
   for (const { isIntersecting, target } of entries)
     if (isIntersecting) {
@@ -174,7 +169,7 @@ export function memoText(host, content, sid) {
     link.href = href;
     link.onclick = (event) => {
       event.preventDefault();
-      activateTerminalLink({ metaKey: true }, href, sid);
+      openLink({ metaKey: true }, href, sid);
     };
     host.append(link);
     offset = match.index + href.length;
@@ -377,17 +372,11 @@ function handles(card, note, item) {
   turn.ondblclick = () => saveMemo(note, { rotation: 0 }).catch(error);
   card.append(turn);
   const palette = element("div", undefined, "memo-colors");
-  for (const color of noteColors) {
-    const dot = button(
-      "",
-      () => saveMemo(note, { color }).catch(error),
-      "memo-dot",
-    );
-    dot.dataset.color = color;
-    dot.setAttribute("aria-label", t(noteColorNames[color]));
-    dot.setAttribute("aria-pressed", String(note.color === color));
-    palette.append(dot);
-  }
+  palette.append(
+    ...memoColorDots(note.color, (color) =>
+      saveMemo(note, { color }).catch(error),
+    ),
+  );
   const remind = remindField(note.remind_on);
   remind.lastChild.onblur = (event) => {
     if ((event.target.value || null) !== note.remind_on)
@@ -629,14 +618,14 @@ function paper(note) {
     );
   const bottom = element("div", undefined, "memo-bottom"),
     done = button(
-      t(note.status === doneMemo ? "처리 완료됨" : "처리 완료"),
+      t(note.status === memoDone ? "처리 완료됨" : "처리 완료"),
       () =>
         changeMemo(note, {
-          status: note.status === doneMemo ? openStatus : doneMemo,
+          status: note.status === memoDone ? memoOpen : memoDone,
         }).catch(error),
       "memo-done",
     );
-  done.setAttribute("aria-pressed", String(note.status === doneMemo));
+  done.setAttribute("aria-pressed", String(note.status === memoDone));
   bottom.append(
     done,
     ...(note.remind_on ? [remindChip(note.remind_on)] : []),
@@ -741,22 +730,12 @@ function composer() {
   kept.forEach(composing.paste);
   const actions = element("div", undefined, "memo-compose-actions"),
     palette = element("div", undefined, "memo-colors");
-  for (const color of noteColors) {
-    const dot = button(
-      "",
-      () => {
-        composing.color = color;
-        form.dataset.color = color;
-        for (const other of palette.children)
-          other.setAttribute("aria-pressed", String(other === dot));
-      },
-      "memo-dot",
-    );
-    dot.dataset.color = color;
-    dot.setAttribute("aria-label", t(noteColorNames[color]));
-    dot.setAttribute("aria-pressed", String(composing.color === color));
-    palette.append(dot);
-  }
+  palette.append(
+    ...memoColorDots(composing.color, (color) => {
+      composing.color = color;
+      form.dataset.color = color;
+    }),
+  );
   const target = memoTargets({ work_id: composing.work_id, task: null }),
     where = element("label", undefined, "memo-target");
   target.id = "new-memo-target";

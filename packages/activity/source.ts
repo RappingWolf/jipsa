@@ -9,7 +9,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { Data } from "../contracts";
-import { claudeFolder, transcriptRoots } from "./recent";
+import { claudeModelName } from "../agents/shared";
+import { claudeFolder, codexRollouts, transcriptRoots } from "./recent";
 import { saidLimit } from "./shared";
 import {
   ActivityAgent,
@@ -160,16 +161,11 @@ export class TranscriptActivity implements ActivitySource {
       const teammate =
         meta.taskKind === "in_process_teammate" ? { teammate: true } : {};
       if (typeof raw !== "string") return teammate;
-      const named = /^(?:claude-)?([a-z]+)(?:-(\d+)-(\d+))?/.exec(raw),
-        found = {
-          model: named
-            ? named[1][0].toUpperCase() +
-              named[1].slice(1) +
-              (named[2] ? " " + named[2] + "." + named[3] : "")
-            : raw,
-          effort: last(/"effort":"([a-z]+)"/g) ?? null,
-          ...teammate,
-        };
+      const found = {
+        model: claudeModelName(raw),
+        effort: last(/"effort":"([a-z]+)"/g) ?? null,
+        ...teammate,
+      };
       if (found.effort) this.agentModels.set(subagent, found);
       return found;
     } catch {
@@ -528,20 +524,9 @@ export class TranscriptActivity implements ActivitySource {
     return null;
   }
 
-  private codexFile(
-    id: string,
-    dir = this.roots.codex,
-    depth = 0,
-  ): string | null {
-    if (!existsSync(dir)) return null;
-    for (const name of readdirSync(dir).sort().reverse()) {
-      const path = join(dir, name);
-      const found =
-        depth === 3
-          ? name.endsWith(`-${id}.jsonl`) && path
-          : this.codexFile(id, path, depth + 1);
-      if (found) return found;
-    }
+  private codexFile(id: string): string | null {
+    for (const file of codexRollouts(this.roots.codex))
+      if (file.endsWith(`-${id}.jsonl`)) return file;
     return null;
   }
 }

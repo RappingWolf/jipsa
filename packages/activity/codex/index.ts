@@ -9,9 +9,60 @@ export const codexNoticeMethods = [
   "item/started",
   "item/completed",
 ] as const;
-type Planned = Omit<ActivityStep, "started" | "ended" | "ok" | "note">;
-export const codexInjectedTurn =
+type Planned = Omit<ActivityStep, "started" | "ended" | "ok" | "note"> & {
+  note?: string | null;
+};
+const codexInjectedTurn =
   /^<(environment_context|user_instructions|turn_aborted|user_shell_command|subagent_notification|send_user_message|guardian_tool_descriptions|codex_internal_context|node_repl_review_evidence)[\s>]/;
+
+function personText(said: Data) {
+  const text =
+    said.type === "user_message"
+      ? String(said.message ?? "")
+      : (said.content ?? [])
+          .filter((c: Data) => c.type === "text")
+          .map((c: Data) => c.text)
+          .join("\n");
+  return codexInjectedTurn.test(text) ? "" : text;
+}
+
+export function codexPersonText(entry: Data) {
+  const payload = entry.payload ?? {};
+  if (entry.type !== "event_msg") return "";
+  if (payload.type === "user_message") return personText(payload);
+  return payload.type === "item_completed" &&
+    payload.item?.type === "UserMessage"
+    ? personText(payload.item)
+    : "";
+}
+
+function personAsked(log: BoardLog, text: string, at: number) {
+  const board = log.boards.at(-1);
+  if (
+    board &&
+    board.question === log.subagent &&
+    board.answered === null &&
+    !board.steps.length
+  )
+    board.question = text;
+  else log.ask(text, at);
+}
+
+function agentStep(
+  item: Data,
+  path: string | null,
+  assignee: string | null,
+): Planned & { note: string | null } {
+  return {
+    id: item.id,
+    kind: "agent",
+    title: path ?? (String(item.prompt ?? "").split("\n")[0] || "agent"),
+    note: assignee,
+    path: null,
+    assignee,
+    prompt: typeof item.prompt === "string" ? item.prompt : null,
+  };
+}
 
 function planned(item: Data): Planned[] {
   if (item.type === "CommandExecution") {
@@ -76,7 +127,14 @@ export function codexLine(log: BoardLog, entry: Data, at: Located) {
         .split("/")
         .pop() || "agent";
   if (entry.type !== "event_msg") return;
-  const payload = entry.payload ?? {};
+  const payload = entry.payload ?? {},
+    said = codexPersonText(entry);
+  if (said)
+    return personAsked(
+      log,
+      said,
+      payload.started_at_ms / 1000 || Date.parse(entry.timestamp) / 1000,
+    );
   if (payload.type === "task_started") {
     if (log.subagent && log.boards.at(-1)?.answered !== null)
       log.ask(log.subagent, payload.started_at);
@@ -100,14 +158,8 @@ export function codexLine(log: BoardLog, entry: Data, at: Located) {
         null;
     log.agents.set(item.id, child);
     log.start({
-      id: item.id,
-      kind: "agent",
-      title: path ?? String(item.prompt ?? "").split("\n")[0],
-      note: assignee,
-      path: null,
+      ...agentStep(item, path, assignee),
       started: payload.started_at_ms / 1000,
-      assignee,
-      prompt: typeof item.prompt === "string" ? item.prompt : null,
     });
     return log.finish(
       item.id,
@@ -115,23 +167,6 @@ export function codexLine(log: BoardLog, entry: Data, at: Located) {
       item.status !== "failed",
       at,
     );
-  }
-  if (item.type === "UserMessage") {
-    const text = (item.content ?? [])
-      .filter((c: Data) => c.type === "text")
-      .map((c: Data) => c.text)
-      .join("\n");
-    const board = log.boards.at(-1);
-    if (codexInjectedTurn.test(text)) return;
-    if (
-      board &&
-      board.question === log.subagent &&
-      board.answered === null &&
-      !board.steps.length
-    )
-      board.question = text;
-    else log.ask(text, payload.started_at_ms / 1000);
-    return;
   }
   const ok =
     item.type === "CommandExecution"
@@ -228,20 +263,8 @@ function applyItem(
   shown: Shown,
 ) {
   if (item.type === "userMessage") {
-    const text = (item.content ?? [])
-      .filter((c: Data) => c.type === "text")
-      .map((c: Data) => c.text)
-      .join("\n");
-    const board = log.boards.at(-1);
-    if (ended === null || !text || codexInjectedTurn.test(text)) return;
-    if (
-      board &&
-      board.question === log.subagent &&
-      board.answered === null &&
-      !board.steps.length
-    )
-      board.question = text;
-    else log.ask(text, started);
+    const text = personText(item);
+    if (ended !== null && text) personAsked(log, text, started);
     return;
   }
   if (item.type === "agentMessage") {
@@ -252,15 +275,7 @@ function applyItem(
   const steps: Planned[] =
     item.type === "collabAgentToolCall"
       ? typeof child === "string"
-        ? [
-            {
-              id: item.id,
-              kind: "agent",
-              title: String(item.prompt ?? "").split("\n")[0] || "agent",
-              path: null,
-              prompt: typeof item.prompt === "string" ? item.prompt : null,
-            },
-          ]
+        ? [agentStep(item, null, null)]
         : []
       : plannedItem(item);
   if (typeof child === "string") log.agents.set(item.id, child);
@@ -269,7 +284,7 @@ function applyItem(
       ? item.exitCode === 0
       : item.status !== "failed";
   for (const step of steps) {
-    if (!log.has(step.id)) log.start({ ...step, note: null, started });
+    if (!log.has(step.id)) log.start({ note: null, ...step, started });
     if (ended === null) continue;
     log.finish(step.id, ended, ok);
     const text = itemDetail(item, step.id);

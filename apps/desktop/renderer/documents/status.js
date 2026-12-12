@@ -3,8 +3,10 @@ import { t } from "../i18n.js";
 import {
   documentEvidenceMaxLength,
   documentKinds,
+  documentStartState,
   documentStates,
   documentStatusActors,
+  documentUnrecorded,
 } from "../packages/documents/shared.js";
 import {
   activeDocumentWork,
@@ -34,7 +36,7 @@ export function latestDocuments(versions) {
 function progressState(saved, older) {
   return {
     saved,
-    status: saved?.status || "unrecorded",
+    status: saved?.status || documentUnrecorded,
     label: saved
       ? progressLabel(saved.status)
       : t(older ? "재확인 필요" : "상태 미기록"),
@@ -63,7 +65,7 @@ export function documentState(doc, versions) {
 export function documentKindLabel(kind) {
   return t(documentKinds[kind] || kind);
 }
-export function progressActor(actor) {
+function progressActor(actor) {
   return t(documentStatusActors[actor] || documentStatusActors.unknown);
 }
 export async function loadDocumentStatus(doc) {
@@ -114,7 +116,6 @@ export async function loadDocumentStatus(doc) {
   host.hidden = false;
 }
 export function editDocumentStatus(doc, saved, history) {
-  const defaultStatus = "draft";
   const dialog = element("dialog", undefined, "document-status-dialog");
   const form = element("form");
   const title = element("h2", t("문서 상태"));
@@ -124,7 +125,7 @@ export function editDocumentStatus(doc, saved, history) {
   status.id = "document-status-choice";
   for (const value of Object.keys(documentStates))
     status.add(new Option(progressLabel(value), value));
-  status.value = saved?.status || defaultStatus;
+  status.value = saved?.status || documentStartState;
   stateLabel.append(status);
   const noteLabel = element("label", t("상태 근거와 확인 결과"));
   const evidence = element("textarea");
@@ -144,7 +145,7 @@ export function editDocumentStatus(doc, saved, history) {
   const close = () => {
     if (saving) return;
     const dirty =
-      status.value !== (saved?.status || defaultStatus) ||
+      status.value !== (saved?.status || documentStartState) ||
       evidence.value !== (saved?.evidence || "");
     if (!dirty || confirm(t("저장하지 않은 변경을 버릴까요?"))) dialog.close();
   };

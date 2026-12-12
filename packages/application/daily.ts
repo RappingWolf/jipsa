@@ -1,6 +1,8 @@
 import {
   Data,
   calendarDate,
+  dailyIdMaxLength,
+  dailyTitleMaxLength,
   dailyWidths,
   fail,
   noteColors,
@@ -10,7 +12,7 @@ import {
   reportListMaxColumns,
 } from "../contracts";
 import { Repository } from "./ports";
-import { namedWork } from "./work-tasks";
+import { namedWork } from "./works";
 
 type Kind = (typeof reportKinds)[number];
 type Place = { after?: string; first?: boolean };
@@ -141,10 +143,13 @@ export class DailyReport {
     place: Place,
     writer: string | null = null,
   ) {
-    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id))
-      fail("포스트잇 ID는 영문 소문자·숫자·-로 1~40자입니다");
-    if (typeof input.title !== "string" || input.title.length > 80)
-      fail("포스트잇 제목은 80자 이내로 쓰세요");
+    if (!new RegExp(`^[a-z0-9][a-z0-9-]{0,${dailyIdMaxLength - 1}}$`).test(id))
+      fail(`포스트잇 ID는 영문 소문자·숫자·-로 1~${dailyIdMaxLength}자입니다`);
+    if (
+      typeof input.title !== "string" ||
+      input.title.length > dailyTitleMaxLength
+    )
+      fail(`포스트잇 제목은 ${dailyTitleMaxLength}자 이내로 쓰세요`);
     if (input.color !== undefined && !noteColors.includes(input.color))
       fail(`포스트잇 색은 ${noteColors.join("·")} 중 하나입니다`);
     if (input.width !== undefined && !dailyWidths.includes(input.width))

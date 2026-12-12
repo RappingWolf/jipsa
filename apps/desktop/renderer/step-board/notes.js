@@ -1,4 +1,4 @@
-import { $, button, element, error, rpc } from "../common.js";
+import { $, button, element, error, mac, rpc } from "../common.js";
 import { fillMarkdown } from "../documents/markdown.js";
 import { languageText, t } from "../i18n.js";
 import { memoDeleteAsked, memoSave, memoTools } from "../memos/save.js";
@@ -7,7 +7,7 @@ import {
   memoMaxLength,
   openMemo,
 } from "../packages/memos/shared.js";
-import { noteColors } from "../packages/contracts/shared.js";
+import { commandKey, noteColors } from "../packages/contracts/shared.js";
 import { stepBoardDraw } from "./index.js";
 import {
   stepBoardAgentColor,
@@ -105,7 +105,7 @@ function field(paper, value, save) {
     if (event.key === "Escape") area.value = value;
     if (
       event.key === "Escape" ||
-      (event.key === "Enter" && (event.metaKey || event.ctrlKey))
+      (event.key === "Enter" && commandKey(event, mac))
     )
       area.blur();
   };

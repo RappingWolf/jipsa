@@ -2,15 +2,20 @@ import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { installer } from "../agents";
+import { installer } from "../platform";
 import { fail } from "../contracts";
+
+export function installedBuild(root: string): string {
+  return (
+    JSON.parse(readFileSync(join(root, "package.json"), "utf8")).jipsaBuild ??
+    ""
+  );
+}
 
 export function update(root: string) {
   const source = join(root, installer.name),
     shell = installer.run(source),
-    installed: string =
-      JSON.parse(readFileSync(join(root, "package.json"), "utf8")).jipsaBuild ??
-      "",
+    installed = installedBuild(root),
     prepared = spawnSync(shell[0], [...shell.slice(1), "prepare", installed], {
       encoding: "utf8",
     });

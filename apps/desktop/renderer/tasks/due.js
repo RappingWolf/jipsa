@@ -9,7 +9,8 @@ import {
 import { uiLanguage } from "../i18n.js";
 import { viewChoice } from "../settings/choices.js";
 import { openWorkTask } from "./decisions.js";
-import { dueChip, dueDays, taskLabel } from "./index.js";
+import { taskLabel } from "./index.js";
+import { dueChip, dueDays } from "../time.js";
 let dueTasks = [];
 export async function refreshDueSoon() {
   dueTasks = (await rpc("task_due")).tasks;

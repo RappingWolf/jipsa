@@ -16,7 +16,7 @@ import { localDate } from "./time.js";
 import "./memos/reminders.js";
 import { noteColorOf } from "./packages/contracts/shared.js";
 import { taskStatusSymbols, taskStatuses } from "./packages/tasks/shared.js";
-import { viewChoice, viewChoices } from "./settings/choices.js";
+import { savedChoice, viewChoice, viewChoices } from "./settings/choices.js";
 import { openWorkTask } from "./tasks/decisions.js";
 import {
   openWorkBoard,
@@ -33,7 +33,7 @@ import {
   prStates,
   pullOf,
 } from "./tasks/pr-state.js";
-import { cardsFold, pressable, storyTag } from "./tasks/story-cards.js";
+import { cardsFold, pressable, storyTag } from "./glance-widgets.js";
 import { draw as drawWorkspace } from "./workspace.js";
 
 const page = $("glance"),
@@ -70,13 +70,10 @@ let days = null,
   tasks = [],
   documents = [],
   drawn = "";
-const chosen = (key, choices) =>
-    choices.some(([name]) => name === localStorage.getItem(key))
-      ? localStorage.getItem(key)
-      : choices[0][0],
-  view = () => (localStorage.getItem(viewKey) === "list" ? "list" : "board"),
-  kind = () => chosen(kindKey, kinds),
-  sort = () => chosen(sortKey, sorts),
+const view = () =>
+    localStorage.getItem(viewKey) === "list" ? "list" : "board",
+  kind = () => savedChoice(kindKey, kinds),
+  sort = () => savedChoice(sortKey, sorts),
   keyOf = (task) => task.work_id + ":" + task.number,
   listed = () =>
     tasks
@@ -123,6 +120,11 @@ const chosen = (key, choices) =>
     }),
   workTitle = (id) =>
     listing.works?.find((work) => work.id === id)?.title ?? "";
+export const glanceTitles = {
+  report: "주간 보고",
+  prs: "PR 명단",
+  daily: "당일 보고",
+};
 export function glanceShown() {
   return page.hidden ? false : mode;
 }
@@ -401,7 +403,7 @@ function roll() {
       )
       .filter((row) => state === "all" || row.state === state);
   head.append(
-    element("h2", t("PR 명단")),
+    element("h2", t(glanceTitles.prs)),
     element(
       "p",
       t(
@@ -555,7 +557,7 @@ function draw() {
     favorites = element("section", undefined, "glance-favorites"),
     grid = element("div", undefined, "glance-documents");
   head.append(
-    element("h2", t("주간 보고")),
+    element("h2", t(glanceTitles.report)),
     element("p", t("모든 업무에서 최근에 움직인 Task와 즐겨찾기"), "muted"),
   );
   bar.append(
@@ -668,11 +670,11 @@ export function showGlance(on) {
   drawWorkspace();
   if (next) refreshGlance(true).catch(error);
 }
-entry.textContent = t("주간 보고");
+entry.textContent = t(glanceTitles.report);
 entry.title = t("모든 업무의 최근 Task와 즐겨찾기를 봅니다");
 entry.setAttribute("aria-pressed", "false");
 entry.onclick = () => showGlance(glanceShown() === "report" ? false : "report");
-$("open-daily").textContent = t("당일 보고");
+$("open-daily").textContent = t(glanceTitles.daily);
 $("open-daily").title = t(
   "AI가 오늘 할 일·진행 중·예정을 모아 쓴 보고를 봅니다",
 );

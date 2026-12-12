@@ -1,24 +1,25 @@
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
-  mkdirSync,
   readFileSync,
   realpathSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { randomUUID } from "node:crypto";
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import {
   WorkDocuments,
   WorkTasks,
   WorkDeploys,
   DailyReport,
+  DocumentList,
   DocumentStatus,
   Workspace,
   WorkingCopies,
   namedWork,
+  taskImageFiles,
+  dataPaths,
   sendDocument,
   update,
   continueInWork,
@@ -37,13 +38,17 @@ import {
   taskReviewsPr,
   documentLink,
   documentLinkPattern,
+  documentQuoteMaxLength,
   memoLink,
+  memoInReach,
   memoLinkPattern,
   memoReminder,
   openMemo,
   readUserMacro,
   saveUserMacro,
   deleteUserMacro,
+  workStatusRules,
+  type WorkStatus,
 } from "../../packages/application";
 import { SqliteRepository } from "../../packages/persistence";
 import {
@@ -141,7 +146,7 @@ function picture(file: string) {
     ext = imageType(bytes) ?? fail("Images must be PNG, JPEG or WebP: " + file);
   if (bytes.length > imageMaxBytes)
     fail(`Images must be ${imageMaxBytes / 1024 / 1024}MB or smaller: ` + file);
-  return { name: randomUUID() + "." + ext, bytes };
+  return { ext, bytes };
 }
 function created(task: { number: number; status: unknown }) {
   return {
@@ -156,7 +161,11 @@ function reference(value: string) {
 function taskNumber(value: string[] | undefined) {
   return value && (value[0] === "none" ? null : Number(value[0]));
 }
-function memoPlace(target: string | undefined, work: string, session?: string) {
+function memoTarget(
+  target: string | undefined,
+  work: string,
+  session?: string,
+) {
   if (target === undefined) return {};
   if (target === "none") return { work_id: null, task: null };
   if (target === "conversation" && session !== undefined)
@@ -231,7 +240,10 @@ try {
     const progress = new DocumentStatus(repo);
     const tasks = new WorkTasks(repo);
     const deploys = new WorkDeploys(repo);
-    const copies = new WorkingCopies(repo, join(dirname(database), "work"));
+    const copies = new WorkingCopies(
+      repo,
+      dataPaths(dirname(database)).workingCopies,
+    );
     let result;
     if (id === "workNew") {
       const created = new Workspace(repo).newWork(
@@ -260,20 +272,22 @@ try {
       result = {
         works: repo
           .rows("works")
-          .filter((w) => o.has("--all") || w.status === "active")
+          .filter(
+            (w) =>
+              o.has("--all") || !workStatusRules[w.status as WorkStatus].away,
+          )
           .map((w) => ({ title: w.title, id: w.id, status: w.status })),
       };
     else if (id === "workBrief")
       result = new Workspace(repo).setWorkBrief(work, args[0]);
-    else if (id === "workStatus") {
-      const open = tasks.list(work).filter(openStatus);
-      if (args[0] === "done" && open.length)
-        fail(
-          `The Work cannot be set to done while Tasks are open: ${open.map((t) => "#" + t.number).join(", ")}. Close finished ones with evidence (${commandExample("taskMove", `${open[0].number} done`, "--evidence")}), and close ones no longer needed as cancelled with the reason`,
-          "OPEN_TASKS",
-        );
-      result = new Workspace(repo).setWorkStatus(work, args[0]);
-    } else if (id === "work") {
+    else if (id === "workStatus")
+      result = new Workspace(repo).setWorkStatus(
+        work,
+        args[0],
+        undefined,
+        "cli",
+      );
+    else if (id === "work") {
       const space = new Workspace(repo),
         workData = space.work(work),
         moved = space.movesFrom(work);
@@ -283,7 +297,7 @@ try {
         references: JSON.parse(workData.references_json),
         ...(moved.length ? { moved } : {}),
       };
-    } else if (id === "list") result = progress.documents(work);
+    } else if (id === "list") result = new DocumentList(repo).documents(work);
     else if (id === "status") {
       const doc = docs.read(
         work,
@@ -423,7 +437,9 @@ try {
         args[1],
         line === null
           ? ""
-          : (doc.content.split("\n")[line - 1] ?? "").trim().slice(0, 2000),
+          : (doc.content.split("\n")[line - 1] ?? "")
+              .trim()
+              .slice(0, documentQuoteMaxLength),
         "",
         line === null ? null : { start: line, end: line },
       );
@@ -470,21 +486,11 @@ try {
           if (!match) fail("Give --basis in the form spec:2");
           return { kind: match[1], version: Number(match[2]) };
         });
-      const file = fromFile(args[1], (path) => realpathSync(path)),
-        name = basename(file);
+      const file = fromFile(args[1], (path) => realpathSync(path));
       if (inRepository(file))
         fail(
           "Files inside a repository (git working tree) are not accepted as Work documents. Write the file outside the repository (e.g. $TMPDIR) and save it; Jipsa moves it to its working copy location, and from then on edit working_copy from the result",
           "REPOSITORY_FILE",
-        );
-      if (
-        !purpose &&
-        !documentId &&
-        args[0] !== "goal" &&
-        !docs.find(work, args[0], name)
-      )
-        fail(
-          "For a new document, write in one line with --purpose the question only this document answers. If list shows a document with an overlapping purpose, edit that document instead of creating a new one",
         );
       const [saved, copy, moved] = repo.transaction(() => {
         const saved = docs.register(
@@ -495,6 +501,7 @@ try {
           documentId,
           purpose,
           session,
+          "cli",
         );
         const moved = o.has("--folder")
           ? docs.moveToFolder(work, saved.document_id, o.get("--folder")![0])
@@ -637,8 +644,8 @@ try {
       result = tasks.find(args[0], o.get("--changed")?.[0]);
     else if (id === "update") result = update(join(__dirname, "../../.."));
     else if (id === "dailyPicture") {
-      const request = join(dirname(database), "daily-picture.request"),
-        path = join(dirname(database), "daily.png"),
+      const request = dataPaths(dirname(database)).dailyPictureRequest,
+        path = dataPaths(dirname(database)).dailyPicture,
         asked = Date.now();
       writeFileSync(request, "");
       for (let i = 0; i < 60 && result === undefined; i++) {
@@ -739,11 +746,11 @@ try {
         id === "taskLink",
       );
     else if (id === "taskNote") {
-      const pictures = pairs(o.get("--image")).map(([file, title]) => ({
-          ...picture(file),
-          title,
-        })),
-        folder = join(dirname(database), "task-images");
+      const images = taskImageFiles(dirname(database)),
+        pictures = pairs(o.get("--image")).map(([file, title]) => {
+          const { ext, bytes } = picture(file);
+          return { name: images.name(ext), bytes, title };
+        });
       const noted: Data = repo.transaction(() => {
         const saved = tasks.note(
           work,
@@ -804,10 +811,7 @@ try {
           },
           session,
         );
-        for (const { name, bytes } of pictures) {
-          mkdirSync(folder, { recursive: true, mode: 0o700 });
-          writeFileSync(join(folder, name), bytes, { flag: "wx", mode: 0o600 });
-        }
+        for (const { name, bytes } of pictures) images.save(name, bytes);
         return saved;
       });
       result = noted;
@@ -1025,7 +1029,7 @@ try {
             content: args[0],
             ...(o.has("--name") ? { name: o.get("--name")![0] } : {}),
             ...(o.has("--remind") ? { remind_on: o.get("--remind")![0] } : {}),
-            ...memoPlace(
+            ...memoTarget(
               o.get("--to")?.[0] ?? (row ? "conversation" : undefined),
               work,
               session,
@@ -1043,10 +1047,9 @@ try {
         .filter(
           (memo) =>
             openMemo(memo) &&
-            (!memo.session_id || (!other && memo.session_id === session)) &&
             (other
-              ? memo.work_id === other
-              : memo.work_id === null || memo.work_id === work),
+              ? !memo.session_id && memo.work_id === other
+              : memoInReach(memo, work, session)),
         )
         .map(memoView);
     } else if (id === "memoRead") {
@@ -1067,23 +1070,16 @@ try {
           space
             .notes()
             .find(
-              (item) =>
-                item.id === args[0] &&
-                (!item.session_id || item.session_id === session) &&
-                (item.work_id === null || item.work_id === work),
+              (item) => item.id === args[0] && memoInReach(item, work, session),
             ) ??
           fail(
             "This memo cannot be handled from this conversation",
             "NOT_FOUND",
           );
-      if ((id === "memoEdit" || id === "memoDelete") && memo.author !== "ai")
-        fail(
-          "Memos written by the person cannot be edited or deleted. Once handled, mark them with memo done",
-        );
       const editing = id === "memoEdit";
       result =
         id === "memoDelete"
-          ? space.deleteMemo(memo.id, dirname(database))
+          ? space.deleteMemo(memo.id, dirname(database), "ai")
           : id === "memoDone"
             ? memoView(
                 space.memoState({
@@ -1104,7 +1100,7 @@ try {
                         : {}
                       : id === "memoRemind"
                         ? { remind_on: args[1] === "none" ? null : args[1] }
-                        : memoPlace(args[1], work)),
+                        : memoTarget(args[1], work)),
                   },
                   "ai",
                 ).note,

@@ -8,7 +8,7 @@ import {
 } from "../common.js";
 import { uiLanguage } from "../i18n.js";
 import { openWorkTask, workGroup } from "./decisions.js";
-import { changed } from "./find.js";
+import { changedTime } from "../time.js";
 import { taskLabel } from "./index.js";
 const openBacklogWorks = new Set();
 export async function refreshBacklog() {
@@ -46,7 +46,7 @@ export async function refreshBacklog() {
           );
           item.append(
             element("span", taskLabel(task), "decision-title"),
-            element("span", changed(task.updated), "decision-meta"),
+            element("span", changedTime(task.updated), "decision-meta"),
           );
           return item;
         }),

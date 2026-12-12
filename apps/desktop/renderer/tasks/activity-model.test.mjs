@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { taskActivityGroups } from "./activity-model.mjs";
+const moves = { return: "doing", done: "done", cancel: "cancelled" };
 const status = (at, from, to) => ({
   at,
   by: "cli",
@@ -23,27 +24,30 @@ test("answers attach to the latest matching AI question without consuming unrela
     ],
   };
   const original = structuredClone(record),
-    groups = taskActivityGroups(record);
+    groups = taskActivityGroups(record, moves);
   assert.equal(groups[0].children[0].text, "first");
   assert.equal(groups[1].children[0].text, "second");
   assert.equal(groups[2].text, "unmatched");
   assert.deepEqual(record, original);
 });
 test("review questions nest AI answers with their own timestamp and conversation", () => {
-  const groups = taskActivityGroups({
-    history: [status(1, "doing", "review")],
-    replies: [
-      {
-        kind: "question",
-        text: "why?",
-        at: 2,
-        session: "human",
-        answer: "because",
-        answered_at: 3,
-        answered_session: "ai",
-      },
-    ],
-  });
+  const groups = taskActivityGroups(
+    {
+      history: [status(1, "doing", "review")],
+      replies: [
+        {
+          kind: "question",
+          text: "why?",
+          at: 2,
+          session: "human",
+          answer: "because",
+          answered_at: 3,
+          answered_session: "ai",
+        },
+      ],
+    },
+    moves,
+  );
   assert.equal(groups.length, 1);
   assert.equal(groups[0].children[0].session, "human");
   assert.deepEqual(groups[0].children[0].children[0], {
@@ -61,27 +65,33 @@ for (const [kind, to] of [
   ["done", "done"],
 ]) {
   test(`${kind} stays under the review request when its status history has the same timestamp`, () => {
-    const groups = taskActivityGroups({
-      history: [status(1, "doing", "review"), status(3, "review", to)],
-      replies: [{ kind, text: "reason", at: 3 }],
-    });
+    const groups = taskActivityGroups(
+      {
+        history: [status(1, "doing", "review"), status(3, "review", to)],
+        replies: [{ kind, text: "reason", at: 3 }],
+      },
+      moves,
+    );
     assert.equal(groups[0].children[0].kind, kind);
     assert.equal(groups[1].to, to);
   });
 }
 test("a later review gets its own conversation and replies outside review remain separate", () => {
-  const groups = taskActivityGroups({
-    history: [
-      status(1, "doing", "review"),
-      status(3, "review", "doing"),
-      status(5, "doing", "review"),
-    ],
-    replies: [
-      { kind: "question", text: "later", at: 6 },
-      { kind: "question", text: "outside", at: 4 },
-      { kind: "question", text: "first", at: 2 },
-    ],
-  });
+  const groups = taskActivityGroups(
+    {
+      history: [
+        status(1, "doing", "review"),
+        status(3, "review", "doing"),
+        status(5, "doing", "review"),
+      ],
+      replies: [
+        { kind: "question", text: "later", at: 6 },
+        { kind: "question", text: "outside", at: 4 },
+        { kind: "question", text: "first", at: 2 },
+      ],
+    },
+    moves,
+  );
   assert.deepEqual(
     groups.map((entry) => entry.at),
     [1, 3, 4, 5],

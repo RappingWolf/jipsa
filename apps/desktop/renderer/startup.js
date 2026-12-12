@@ -2,15 +2,14 @@ import {
   $,
   build,
   connect,
-  documentWindow,
   error,
   exposeToScripts,
-  listing,
   refreshEvery,
   rpc,
   selected,
   setSelected,
 } from "./common.js";
+import { documentWindow } from "./document-window.js";
 import {
   activeDocumentWork,
   documentView,
@@ -46,13 +45,14 @@ import {
   selectSession,
   terminal,
 } from "./terminal/index.js";
-import { activateTerminalLink } from "./terminal/links.js";
-import { setLastOpen } from "./works/index.js";
+import { openLink } from "./links.js";
+import { setLastOpen } from "./conversations/running.js";
 import {
   ask,
   canCloseNewConversation,
   current,
   endConversation,
+  latestSession,
   openNew,
   refresh,
   refreshAndDraw,
@@ -61,7 +61,7 @@ import {
 window.jipsa.onSessionsChanged(() => {
   if (build) refresh();
 });
-window.jipsa.onLink((uri) => activateTerminalLink({ metaKey: true }, uri));
+window.jipsa.onLink((uri) => openLink({ metaKey: true }, uri));
 $("new").onclick = $("welcome-new").onclick = () => openNew();
 $("conversation-new").onclick = (event) => {
   event.preventDefault();
@@ -247,10 +247,7 @@ import("./conversations/rename/index.mjs")
         title: $("session-title"),
       },
       current: () => current?.session ?? null,
-      latest: async (id) => {
-        await refresh();
-        return listing.sessions.find((session) => session.id === id);
-      },
+      latest: latestSession,
       request: rpc,
       changed: async () => {
         await refreshAndDraw();

@@ -1,21 +1,10 @@
+import { expectVersion, fail, required } from "../../contracts";
 import {
   conversationTitleMaxLength,
-  expectVersion,
-  fail,
-  required,
-} from "../../contracts";
-
-export interface ConversationName {
-  id: string;
-  version: number;
-  title: string | null;
-}
-
-export interface RenameConversationRequest {
-  session: string;
-  session_version: number;
-  title: string;
-}
+  type ConversationName,
+  type RenameConversationRequest,
+} from "../shared";
+export type { ConversationName, RenameConversationRequest } from "../shared";
 
 export function conversationTitle(value: unknown) {
   const title = required({ title: value }, "title", "대화 이름");

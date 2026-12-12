@@ -8,32 +8,38 @@ import {
   notice,
   rpc,
   selected,
-  sessionTitle,
 } from "./common.js";
+import { sessionTitle } from "./conversations/names.js";
 import { activeDocumentWork, documentView } from "./documents/index.js";
 import { t } from "./i18n.js";
 import { menuAt } from "./menu-at.js";
 import { navigationAction, navigationMenu } from "./navigation.js";
 import { agents, startedBefore } from "./packages/agents/shared.js";
-import { conversationTitleMaxLength } from "./packages/contracts/shared.js";
+import {
+  conversationRenamedMeanwhile,
+  conversationTitleMaxLength,
+  saveConversationName,
+} from "./packages/conversations/shared.js";
+import { withTyping } from "./tasks/typing.mjs";
 import { sideShow } from "./side.js";
 import {
+  createTerminal,
   fittedSize,
   leaveCenter,
   openCenterTab,
+  openTerminal,
   saveLayout,
   tellSize,
   terminalView,
 } from "./terminal/index.js";
 import { terminalColors } from "./terminal/appearance.js";
-import { attachTerminalInput } from "./terminal/input.js";
 import { permissionKept } from "./terminal/permission.js";
-import { attachTerminalSearch } from "./terminal/search.js";
 import {
   closedText,
   current,
   endConversation,
   homeDirectory,
+  latestSession,
   openNew,
   refresh,
   startFolder,
@@ -127,30 +133,39 @@ export async function dockSync(active) {
   drawDock();
   if (!next && split.dataset.pane === "terminal") dockClose();
 }
-function dockRename(s) {
+function dockRename(s, typed = s.title || "") {
   const tab =
       $("dock-tabs").children[
         dockSessions().findIndex((item) => item.id === s.id)
       ],
     input = element("input", undefined, "dock-tab-name");
-  input.value = s.title || "";
+  input.value = typed;
   input.maxLength = conversationTitleMaxLength;
   input.setAttribute("aria-label", t("이름 바꾸기"));
   let done = false;
   const finish = async (save) => {
     if (done) return;
     done = true;
+    const title = input.value.trim();
+    let now = null;
     try {
-      if (save && input.value.trim() && input.value.trim() !== (s.title || ""))
-        await rpc("rename_session", {
-          session: s.id,
-          session_version: s.version,
-          title: input.value.trim(),
-        });
+      if (save && title && title !== (s.title || ""))
+        now = await saveConversationName(
+          rpc,
+          latestSession,
+          { session: s.id, session_version: s.version, title },
+          s.title || "",
+        );
     } finally {
       await refresh();
       drawDock();
     }
+    if (!now) return;
+    dockRename(
+      { ...s, ...now },
+      withTyping(now.title || "", s.title || "", title, " "),
+    );
+    error(Error(conversationRenamedMeanwhile));
   };
   input.onkeydown = (event) => {
     if (event.isComposing) return;
@@ -240,15 +255,9 @@ async function dockShow(sid, start = false) {
     Object.assign(dock, { sid, term: null, addon: null, controller: null });
     return drawDock();
   }
-  const term = new Terminal({
-    ...terminalView(),
-    lineHeight: 1.25,
-    scrollback: 8000,
-    allowProposedApi: true,
-  });
-  const addon = new FitAddon.FitAddon();
-  term.loadAddon(addon);
-  term.open($("dock-terminal"));
+  const host = element("div"),
+    { term, addon } = createTerminal(sid, host);
+  $("dock-terminal").replaceChildren(host);
   const state = {
     sid,
     term,
@@ -263,7 +272,7 @@ async function dockShow(sid, start = false) {
         ?.terminal_id,
       text,
     }).catch(error);
-  attachTerminalSearch(term, send, s.agent, () => sid);
+  openTerminal(term, host, sid, send);
   addon.fit();
   const controller = new AbortController();
   Object.assign(dock, { sid, term, addon, controller });
@@ -282,7 +291,6 @@ async function dockShow(sid, start = false) {
     s = listing.sessions.find((item) => item.id === sid);
   }
   const terminal = (state.runtimeId = s.terminal_id);
-  attachTerminalInput(term, send);
   term.onResize(() => tellSize(state, error));
   drawDock();
   term.focus();

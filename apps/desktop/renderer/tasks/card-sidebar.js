@@ -7,14 +7,20 @@ import {
   taskStatusNames,
   taskTypeNames,
 } from "../packages/tasks/shared.js";
-import { activateTerminalLink } from "../terminal/links.js";
+import { openLink } from "../links.js";
 import { knownTags, tagEditor } from "../tags.js";
 import { openWorkTask } from "./decisions.js";
-import { taskLabel, taskStatusText, taskTypeName } from "./index.js";
+import {
+  taskLabel,
+  taskShownStatus,
+  taskStatusText,
+  taskTypeName,
+} from "./index.js";
 import { linkedText, taskReplyControls } from "./reply.js";
 import { reorder, statusChip, taskField } from "./card-parts.js";
 import { openTaskCard } from "./card.js";
 import { date } from "../time.js";
+import { workStatusRules } from "../packages/works/shared.js";
 export function taskSidebar(card) {
   const {
     task,
@@ -61,12 +67,10 @@ export function taskSidebar(card) {
     task.status,
     Object.keys(taskStatusNames).map((key) => [
       key,
-      key === task.status && task.record.sent
-        ? "↗ " + t("넘어감")
-        : taskStatusText(key),
+      taskStatusText(key === task.status ? taskShownStatus(task) : key),
     ]),
   );
-  status.dataset.status = task.record.sent ? "sent" : task.status;
+  status.dataset.status = taskShownStatus(task);
   status.querySelector('[value="cancelled"]').dataset.opens = "cancel";
   status.onchange = () => {
     if (status.value !== "cancelled") {
@@ -361,7 +365,7 @@ export function taskSidebar(card) {
   otherTask.setAttribute("aria-label", t("다른 업무의 카드"));
   otherWork.add(new Option(t("＋ 다른 업무의 카드"), ""));
   for (const item of listing.works?.filter(
-    (entry) => entry.id !== work && entry.status !== "done",
+    (entry) => entry.id !== work && workStatusRules[entry.status].pickable,
   ) ?? [])
     otherWork.add(new Option(item.title, item.id));
   otherWork.hidden = otherTask.hidden = true;
@@ -410,9 +414,7 @@ export function taskSidebar(card) {
           ref.kind === "doc"
             ? openDoc(ref.value)
             : ref.value.startsWith("jipsa://")
-              ? navigate(() =>
-                  activateTerminalLink({ metaKey: true }, ref.value),
-                )
+              ? navigate(() => openLink({ metaKey: true }, ref.value))
               : window.jipsa.open(ref.value),
         "paper-text-button",
       );

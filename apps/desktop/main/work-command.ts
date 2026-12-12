@@ -1,6 +1,7 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { jipsaCommands } from "../../../packages/platform";
+import { dataPaths } from "../../../packages/application";
 export function workCommandDirectory(
   runtime: string,
   work: string | null,
@@ -10,7 +11,7 @@ export function workCommandDirectory(
   contextChanged = false,
   session = "",
 ) {
-  const dir = join(dirname(database), "document-cli", "terminals", runtime);
+  const dir = join(dataPaths(dirname(database)).terminalCommands, runtime);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   for (const [name, source] of jipsaCommands(
     [executable, cli, database, work ?? ""],

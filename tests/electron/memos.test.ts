@@ -148,7 +148,6 @@ test("v6 migration backs up v5 and preserves sessions and works while retiring w
                   ...row,
                   status: "active",
                   version: 1,
-                  kind: "dev",
                   show_deploy_tag: 1,
                 })),
           ),
@@ -644,7 +643,7 @@ test("the AI edits and deletes only memos it wrote and cannot leave one without 
     pictures.add(other.id, png);
     assert.deepEqual(run("delete", mine.id), { id: mine.id, deleted: true });
     app.deleteMemo(other.id, dir);
-    assert.deepEqual(pictures.all(), [kept]);
+    assert.deepEqual(pictures.byMemo(), { [person.id]: [kept] });
     assert.deepEqual(
       app.notes().map((n) => n.id),
       [person.id],

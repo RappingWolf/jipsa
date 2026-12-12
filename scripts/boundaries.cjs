@@ -14,6 +14,7 @@ const allowed = {
     "deploys",
     "agents",
     "documents",
+    "platform",
   ],
   documents: [],
   tasks: ["contracts"],
@@ -25,7 +26,7 @@ const allowed = {
   platform: ["contracts"],
   terminal: ["contracts", "platform"],
   agents: ["contracts", "platform"],
-  activity: ["application", "contracts"],
+  activity: ["agents", "application", "contracts"],
   main: [
     "activity",
     "agents",

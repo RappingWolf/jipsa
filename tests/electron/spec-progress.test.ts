@@ -8,6 +8,7 @@ import { SqliteRepository, schemaVersion } from "../../packages/persistence";
 import {
   Workspace,
   WorkDocuments,
+  DocumentList,
   DocumentStatus,
 } from "../../packages/application";
 import { downgradeSql } from "./database";
@@ -48,7 +49,9 @@ test("a Spec keeps only its document status, hides old implementation records an
       .run(work.id, spec.document_id, 1);
     old.close();
     assert.deepEqual(status.list(work.id, spec.document_id), [ready]);
-    assert.deepEqual(status.documents(work.id)[0].progress, [ready]);
+    assert.deepEqual(new DocumentList(repo).documents(work.id)[0].progress, [
+      ready,
+    ]);
     repo.close();
     const before = new DatabaseSync(path);
     before.exec(

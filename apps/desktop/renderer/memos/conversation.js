@@ -14,9 +14,10 @@ import { navigationAction } from "../navigation.js";
 import {
   memoBlank,
   memoOpacityMin,
-  memoStatuses,
+  memoDone,
 } from "../packages/memos/shared.js";
-import { noteColorNames, noteColors } from "../packages/contracts/shared.js";
+import { noteColors } from "../packages/contracts/shared.js";
+import { memoColorDots } from "./save.js";
 import { viewChoice } from "../settings/choices.js";
 import {
   changeMemo,
@@ -268,7 +269,7 @@ function paperFor(stuck) {
       busy = false;
       paper.classList.add("leaving");
       setTimeout(
-        () => changeMemo(note, { status: memoStatuses[1] }).catch(error),
+        () => changeMemo(note, { status: memoDone }).catch(error),
         180,
       );
     }),
@@ -282,22 +283,12 @@ function paperFor(stuck) {
       fade = element("label", t("투명도"), "conversation-memo-opacity");
     busy = true;
     field.value = note.content;
-    for (const color of noteColors) {
-      const dot = button(
-        "",
-        () => {
-          paper.dataset.color = color;
-          for (const other of palette.children)
-            other.setAttribute("aria-pressed", String(other === dot));
-          save({ color });
-        },
-        "memo-dot",
-      );
-      dot.dataset.color = color;
-      dot.setAttribute("aria-label", t(noteColorNames[color]));
-      dot.setAttribute("aria-pressed", String(note.color === color));
-      palette.append(dot);
-    }
+    palette.append(
+      ...memoColorDots(note.color, (color) => {
+        paper.dataset.color = color;
+        save({ color });
+      }),
+    );
     opacity.type = "range";
     opacity.min = String(memoOpacityMin * 100);
     opacity.max = "100";

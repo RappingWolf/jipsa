@@ -203,7 +203,6 @@ test("DB15 migration preserves every old field, backs up once and reopens with i
             ...row,
             status: "active",
             version: 1,
-            kind: "dev",
             show_deploy_tag: 1,
           })),
         );

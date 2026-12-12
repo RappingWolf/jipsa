@@ -1,12 +1,5 @@
-import {
-  $,
-  documentWindow,
-  error,
-  listing,
-  mac,
-  rpc,
-  selected,
-} from "./common.js";
+import { $, error, listing, mac, rpc, selected } from "./common.js";
+import { documentWindow } from "./document-window.js";
 import { readWorkDocument, selectedDocument } from "./documents/index.js";
 import { placeMove } from "./packages/contracts/shared.js";
 import { glanceShown, showGlance } from "./glance.js";

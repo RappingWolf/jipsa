@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { Data, fail } from "../contracts";
-import { agents, isAgent, permissions, type Agent } from "./shared";
+import {
+  agents,
+  claudeModelName,
+  isAgent,
+  permissions,
+  type Agent,
+} from "./shared";
 import { findCommand, loginShell, missingCommand, windows } from "../platform";
 export { agents, isAgent, type Agent } from "./shared";
 export type ModelOption = { id: string; label: string; efforts: string[] };
@@ -33,23 +39,11 @@ export function modelOptions(): Record<string, ModelOption[]> {
   return {
     codex,
     claude: [
-      {
-        id: "fable",
-        label: "Fable",
-        efforts: ["low", "medium", "high", "xhigh", "max"],
-      },
-      {
-        id: "opus",
-        label: "Opus",
-        efforts: ["low", "medium", "high", "xhigh", "max"],
-      },
-      {
-        id: "sonnet",
-        label: "Sonnet",
-        efforts: ["low", "medium", "high", "xhigh", "max"],
-      },
-      { id: "haiku", label: "Haiku", efforts: [] },
-    ],
+      { id: "fable", efforts: ["low", "medium", "high", "xhigh", "max"] },
+      { id: "opus", efforts: ["low", "medium", "high", "xhigh", "max"] },
+      { id: "sonnet", efforts: ["low", "medium", "high", "xhigh", "max"] },
+      { id: "haiku", efforts: [] },
+    ].map((model) => ({ ...model, label: claudeModelName(model.id) })),
   };
 }
 export function validateModelSelection(data: Data) {
@@ -152,7 +146,7 @@ export function forkArguments(session: Data, output: string): string[] {
 }
 
 export { codexBridge, codexHistory } from "./codex";
-export { installer, launchCommand, toolPath } from "../platform";
+export { launchCommand, toolPath } from "../platform";
 export {
   claudeBridge,
   claudeIdle,

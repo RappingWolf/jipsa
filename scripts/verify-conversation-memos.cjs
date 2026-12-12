@@ -84,7 +84,7 @@ const helpers = `
           range.dispatchEvent(new Event('change'));
           const shot=document.createElement('canvas');shot.width=40;shot.height=30;const png=await new Promise(r=>shot.toBlob(r,'image/png')),clip=new DataTransfer();clip.items.add(new File([png],'shot.png',{type:'image/png'}));
           first.querySelector('textarea').dispatchEvent(new ClipboardEvent('paste',{clipboardData:clip,bubbles:true,cancelable:true}));
-          await wait(async()=>(await rpc('memo_images')).images.length===1&&first.querySelector('.memo-picture img'),'a picture pasted into a conversation note is kept and shown on it');
+          await wait(async()=>Object.values((await rpc('memo_images')).images).flat().length===1&&first.querySelector('.memo-picture img'),'a picture pasted into a conversation note is kept and shown on it');
           await wait(async()=>(await saved('봐야 하는 PR')).opacity===0.4,'the opacity is saved for this note');
           area.value='봐야 하는 PR https://example.com/pr/412 입니다. 고침';
           area.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));

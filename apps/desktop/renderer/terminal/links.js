@@ -1,53 +1,20 @@
-import { element, error, exposeToScripts, listing, mac } from "../common.js";
+import { element, error, exposeToScripts, mac } from "../common.js";
 import { t } from "../i18n.js";
 import { menuAt } from "../menu-at.js";
 import { navigationAction } from "../navigation.js";
-import { openDocument } from "../documents/index.js";
-import { openWorkTask } from "../tasks/decisions.js";
+import { cardWords, openLink } from "../links.js";
 import { fileLocation } from "../packages/terminal/shared.js";
-import { documentLinkPattern, linkEnd } from "../packages/documents/shared.js";
-import { taskLinkPattern } from "../packages/tasks/shared.js";
-import { memoLinkPattern } from "../packages/memos/shared.js";
-import { deployLinkPattern } from "../packages/deploys/shared.js";
-import { openDeployView, refreshDeploys } from "../deploys/index.js";
-import { openMemos } from "../memos/index.js";
-const cardWords = "(?:Task|Story|태스크|스토리|카드)\\s?#?(\\d+)";
-function namedWork(before) {
-  const text = before.trimEnd();
-  return (listing.works || [])
-    .filter((w) => w.title && text.endsWith(w.title))
-    .sort((a, b) => b.title.length - a.title.length)[0]?.id;
-}
-export function activateTerminalLink(event, uri, sid, before = "") {
-  if (!(event.metaKey || event.ctrlKey || event.altKey)) return;
-  const doc = documentLinkPattern.exec(uri),
-    task = taskLinkPattern.exec(uri),
-    card = new RegExp("^" + cardWords + "$", "i").exec(uri),
-    work =
-      (card && namedWork(before)) ||
-      listing.sessions.find((s) => s.id === sid)?.work_id;
-  const memo = memoLinkPattern.exec(uri),
-    deploy = deployLinkPattern.exec(uri);
-  if (doc) openDocument(doc[1]).catch(error);
-  else if (deploy)
-    refreshDeploys()
-      .then(() => openDeployView(deploy[1]))
-      .catch(error);
-  else if (memo) openMemos({ note: memo[1] }).catch(error);
-  else if (task && !(task[1] ?? work))
-    error(Error("이 링크에는 업무가 없어 어느 카드인지 알 수 없습니다"));
-  else if (task) openWorkTask(task[1] ?? work, Number(task[2])).catch(error);
-  else if (card) {
-    if (work) openWorkTask(work, Number(card[1])).catch(error);
-  } else window.jipsa.open(uri, sid).catch(error);
-}
+import { linkEnd } from "../packages/documents/shared.js";
+import {
+  jipsaLinkStart,
+  jipsaLinkWhole,
+} from "../packages/contracts/shared.js";
 
 export function terminalLinkMatches(text) {
   const matches = [];
   const targetLike = (target) =>
-    /^(?:https?:\/\/|file:\/\/|jipsa:\/\/(?:doc|task|memo|deploy)\/|\/|\.\.?\/|~\/|[A-Za-z]:[\\/])/.test(
-      target,
-    ) ||
+    jipsaLinkStart.test(target) ||
+    /^(?:https?:\/\/|file:\/\/|\/|\.\.?\/|~\/|[A-Za-z]:[\\/])/.test(target) ||
     ((!/^[a-z][a-z0-9+.-]*:/i.test(target) ||
       /^[^/:]+:\d+(?::\d+)?$/.test(target)) &&
       new RegExp("(?:/|\\.[a-zA-Z0-9]{1,12}" + fileLocation + "?$)").test(
@@ -134,7 +101,8 @@ function continuedUrl(buffer, y, cols) {
     (/(?:https?|jipsa):\/\/[^\s<>"'`]+$/.test(above) ||
       (/^\s+[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+$/.test(above) &&
         continuedUrl(buffer, y - 1, cols) > 0)) &&
-    !/(?:jipsa:\/\/(?:doc|memo|deploy)\/[0-9a-f-]{36}|[)\]}])$/.test(above)
+    !jipsaLinkWhole.test(above) &&
+    !/[)\]}]$/.test(above)
     ? head[1].length
     : 0;
 }
@@ -207,7 +175,7 @@ export let terminalLinksForLine = (term, lineNumber, sid) => {
             text: match.text,
             range,
             activate: (event, uri) =>
-              activateTerminalLink(event, uri, sid, text.slice(0, match.index)),
+              openLink(event, uri, sid, text.slice(0, match.index)),
           },
         ]
       : [];
@@ -336,7 +304,7 @@ export function terminalLinkMenu(term, sid) {
   };
 }
 exposeToScripts(
-  { activateTerminalLink, attachTerminalLinks },
+  { attachTerminalLinks },
   { terminalLinksForLine: () => terminalLinksForLine },
   { terminalLinksForLine: (value) => (terminalLinksForLine = value) },
 );

@@ -1,12 +1,12 @@
 import { $ } from "../common.js";
 import { languageText } from "../i18n.js";
+import { duration } from "../time.js";
 import {
   stepBoardAgentBusy,
   stepBoardAgentColor,
   stepBoardBetween,
   stepBoardClip,
   stepBoardClock,
-  stepBoardDuration,
   stepBoardEnd,
   stepBoardEnding,
   stepBoardFailColor,
@@ -515,16 +515,16 @@ export const stepBoardView = (() => {
       if (next)
         return [
           languageText(
-            `💬 ${stepBoardDuration(next.asked - b.answered)} 뒤 답함`,
-            `💬 replied after ${stepBoardDuration(next.asked - b.answered)}`,
+            `💬 ${duration(next.asked - b.answered)} 뒤 답함`,
+            `💬 replied after ${duration(next.asked - b.answered)}`,
           ),
           "turn",
         ];
       if (stepBoardWaiting(b))
         return [
           languageText(
-            `🙋 ${stepBoardDuration(stepBoardNow() - b.answered)}째 기다림`,
-            `🙋 waiting ${stepBoardDuration(stepBoardNow() - b.answered)}`,
+            `🙋 ${duration(stepBoardNow() - b.answered)}째 기다림`,
+            `🙋 waiting ${duration(stepBoardNow() - b.answered)}`,
           ),
           "turn",
         ];
@@ -540,7 +540,7 @@ export const stepBoardView = (() => {
         return [languageText("■ 멈춤", "■ stopped"), ""];
       const took = Math.min(agent.ended ?? at, at) - agent.started;
       return [
-        `🤖 ${stepBoardDuration(took)}${busy ? languageText("째", "") : ""}`,
+        `🤖 ${duration(took)}${busy ? languageText("째", "") : ""}`,
         busy ? "run" : took >= 10 ? "long" : "",
       ];
     }
@@ -550,10 +550,10 @@ export const stepBoardView = (() => {
     );
     if (state.status === "run")
       return [
-        `⏱ ${stepBoardDuration(took)}${languageText("째", "")}`,
+        `⏱ ${duration(took)}${languageText("째", "")}`,
         took >= 10 ? "long" : "run",
       ];
-    return [`⏱ ${stepBoardDuration(took)}`, took >= 10 ? "long" : ""];
+    return [`⏱ ${duration(took)}`, took >= 10 ? "long" : ""];
   }
   const tones = {
     "": ["#fff", "var(--line)", "var(--ink)"],
@@ -644,7 +644,7 @@ export const stepBoardView = (() => {
           },
           g,
         );
-        text.textContent = `💭 ${stepBoardDuration(begin - prevEnd)}`;
+        text.textContent = `💭 ${duration(begin - prevEnd)}`;
         fitRect(rect, text, 14);
       }
       const line = points

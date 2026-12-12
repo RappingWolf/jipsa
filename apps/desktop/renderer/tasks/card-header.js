@@ -5,7 +5,7 @@ import { taskCount, taskLink } from "../packages/tasks/shared.js";
 import { openWorkTask } from "./decisions.js";
 import { locateTask } from "./index.js";
 import { taskReplyControls } from "./reply.js";
-import { storyTag } from "./story-cards.js";
+import { storyTag } from "../glance-widgets.js";
 export function taskLinkButton(work, number, labelled) {
   const copy = button(
     "",

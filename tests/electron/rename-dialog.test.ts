@@ -1,10 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mountConversationRename } from "./index.mjs";
+import * as conversations from "../../packages/conversations/shared";
+import { loadRendererModule } from "./renderer-module";
+
+type Session = { id: string; version: number; title: string };
+type Request = { action: string; data: Record<string, unknown> };
+const { mountConversationRename } = loadRendererModule(
+  "conversations/rename/index.mjs",
+  {
+    "../../tasks/typing.mjs": loadRendererModule("tasks/typing.mjs", {}),
+    "../../packages/conversations/shared.js": conversations,
+  },
+);
 
 function fixture() {
-  const handlers = {};
-  const view = {
+  const handlers: Record<string, () => void> = {};
+  const view: any = {
     open: {},
     cancel: {},
     form: {},
@@ -18,23 +29,23 @@ function fixture() {
         this.open = false;
         handlers.close();
       },
-      addEventListener(event, handler) {
+      addEventListener(event: string, handler: () => void) {
         handlers[event] = handler;
       },
     },
   };
-  let selected = { id: "a", version: 3, title: "원래 이름" };
-  const requests = [],
-    errors = [];
+  let selected: Session = { id: "a", version: 3, title: "원래 이름" };
+  const requests: Request[] = [],
+    errors: Error[] = [];
   let changes = 0;
   let reject = false,
-    stored = { id: "a", version: 3, title: "원래 이름" };
+    stored: Session = { id: "a", version: 3, title: "원래 이름" };
   mountConversationRename({
     view,
     current: () => selected,
-    latest: async (id) => (id === stored.id ? stored : undefined),
-    request: async (action, data) => {
-      requests.push({ action, data });
+    latest: async (id: string) => (id === stored.id ? stored : undefined),
+    request: async (action: string, data: Record<string, unknown>) => {
+      requests.push({ action, data: { ...data } });
       if (reject) throw Error("대화가 변경되었습니다");
       if (data.session === stored.id && data.session_version !== stored.version)
         throw Object.assign(Error("대화가 변경되었습니다"), {
@@ -44,19 +55,19 @@ function fixture() {
     changed: async () => {
       changes++;
     },
-    error: (error) => errors.push(error),
+    error: (error: Error) => errors.push(error),
   });
   return {
     view,
     requests,
     errors,
-    select: (session) => {
+    select: (session: Session) => {
       selected = session;
     },
     reject: () => {
       reject = true;
     },
-    store: (session) => {
+    store: (session: Session) => {
       stored = session;
     },
     changes: () => changes,
@@ -122,11 +133,14 @@ test("after the AI renamed the conversation, one refusal shows its new name with
   f.store({ id: "a", version: 5, title: "AI가 또 바꾼 이름" });
   await f.submit();
   assert.equal(f.view.title.value, "AI가 또 바꾼 이름 덧붙임");
-  assert.match(String(f.errors[0]?.message), /^그 사이 대화 이름이 바뀌어/);
+  assert.equal(
+    f.errors[0]?.message,
+    conversations.conversationRenamedMeanwhile,
+  );
   f.view.title.value = "고친 이름";
   await f.submit();
   assert.equal(f.view.dialog.open, false);
-  assert.deepEqual(f.requests.at(-1).data, {
+  assert.deepEqual(f.requests.at(-1)!.data, {
     session: "a",
     session_version: 5,
     title: "고친 이름",
@@ -142,7 +156,7 @@ test("when only something else of the conversation changed, the typed name is sa
   await f.submit();
   assert.equal(f.view.dialog.open, false);
   assert.equal(f.errors.length, 0);
-  assert.deepEqual(f.requests.at(-1).data, {
+  assert.deepEqual(f.requests.at(-1)!.data, {
     session: "a",
     session_version: 5,
     title: "내가 친 이름",

@@ -57,17 +57,6 @@ const guide = {
     "Claude Code는 30일 동안 바뀌지 않은 대화 파일을 스스로 지워서, 그 뒤엔 Jipsa에서도 그 대화를 검색할 수 없어요. 대화를 더 오래 두려면 ~/.claude/settings.json의 cleanupPeriodDays를 직접 늘리고, 기보는 설정 › 기보의 보관 기간만큼 Jipsa가 따로 남겨요.",
   ],
 };
-const places = {
-  "jipsa.view.theme": "화면",
-  "jipsa.view.heading": "화면",
-  "jipsa.view.glancePeriod": "화면",
-  "jipsa.view.duePeriod": "화면",
-  "jipsa.view.conversationMemos": "화면",
-  "jipsa.view.conversationMemoFold": "화면",
-  "jipsa.view.terminalFont": "터미널",
-  "jipsa.view.terminalSize": "터미널",
-  "jipsa.view.dragCopy": "터미널",
-};
 const dialog = element("dialog"),
   nav = element("nav", undefined, "settings-nav"),
   panel = element("div", undefined, "settings-panel"),
@@ -139,7 +128,7 @@ export function drawSettings() {
       (title) => [title, []],
     ),
   );
-  for (const { title, key, options } of viewChoices) {
+  for (const { title, key, place, options } of viewChoices) {
     const chosen = viewChoice(key);
     let control;
     if (key === "jipsa.view.theme") {
@@ -156,7 +145,7 @@ export function drawSettings() {
         (value) => choose(key, value),
         (item, value) => (item.dataset.view = key + ":" + value),
       );
-    sections.get(places[key]).push(row(title, control));
+    sections.get(place).push(row(title, control));
   }
   sections
     .get("화면")

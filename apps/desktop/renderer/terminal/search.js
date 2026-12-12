@@ -1,4 +1,5 @@
 import { button, element, mac } from "../common.js";
+import { commandKey } from "../packages/contracts/shared.js";
 import { t } from "../i18n.js";
 import { agents } from "../packages/agents/shared.js";
 import { conversationFind } from "./find.js";
@@ -81,7 +82,7 @@ export function attachTerminalSearch(term, send, agent, session) {
     find(!event.shiftKey);
   };
   term.attachCustomKeyEventHandler((event) => {
-    const command = mac ? event.metaKey : event.ctrlKey && !event.altKey;
+    const command = commandKey(event, mac);
     if (event.type !== "keydown" || !command) return true;
     if (!mac && event.code === "KeyV") return false;
     if (!mac && event.code === "KeyC" && term.hasSelection()) {

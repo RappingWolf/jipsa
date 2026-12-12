@@ -1,15 +1,9 @@
-import {
-  $,
-  button,
-  element,
-  error,
-  exposeToScripts,
-  rpc,
-  sessionTitle,
-} from "../common.js";
+import { $, button, element, error, exposeToScripts, rpc } from "../common.js";
+import { sessionTitle } from "../conversations/names.js";
 import { renderDocumentMarkdown } from "../documents/markdown.js";
 import { claudeToolKinds } from "../packages/activity/shared.js";
 import { languageText } from "../i18n.js";
+import { duration } from "../time.js";
 import { drawBoardAsk } from "./ask.js";
 import { stepBoardBoardSign, stepBoardMark, stepBoardMarked } from "./notes.js";
 import { stepBoardDraw, stepBoardShowAgent } from "./index.js";
@@ -20,7 +14,6 @@ import {
   stepBoardClip,
   stepBoardClock,
   stepBoardCurrent,
-  stepBoardDuration,
   stepBoardEnd,
   stepBoardFailColor,
   stepBoardFailed,
@@ -109,7 +102,7 @@ export function stepBoardGo(k, i = null) {
   stepBoardState.time = null;
   stepBoardState.playing = false;
   stepBoardState.pick = null;
-  if (i !== null) stepBoardSeek(i);
+  if (i !== null) stepBoardSeekStep(i);
   stepBoardDraw();
 }
 export function stepBoardStrip(b) {
@@ -125,7 +118,7 @@ export function stepBoardStrip(b) {
     host.dataset.key = `${stepBoardState.session}|${stepBoardIndex()}|${b.steps.length}`;
     host.replaceChildren(
       ...b.steps.map((step, i) => {
-        const seg = button("", () => stepBoardSeek(i), "");
+        const seg = button("", () => stepBoardSeekStep(i), "");
         seg.title = stepBoardSentence(step, step.ended === null);
         seg.style.background = stepBoardFailed(step)
           ? stepBoardFailColor
@@ -214,7 +207,7 @@ export function stepBoardPick(pick) {
   stepBoardState.playing = false;
   stepBoardState.panel = "";
 }
-export function stepBoardSeek(i) {
+export function stepBoardSeekStep(i) {
   const b = stepBoardCurrent(),
     tiles = stepBoardTiles(b, stepBoardSession()?.cwd || "");
   const k = tiles.findIndex((tile) => tile.items.some((x) => x.i === i));
@@ -250,21 +243,8 @@ function stepBoardSource(step) {
       .filter((tool) => claudeToolKinds[tool] === step.kind)
       .join(" / ") || "tool_use";
   const source = claude
-    ? tools +
-      ({
-        edit: " · structuredPatch",
-        command: " · stdout/stderr, is_error",
-        agent: " · subagents/agent-*.jsonl",
-      }[step.kind] ?? "")
-    : {
-        read: "parsed_cmd: read",
-        edit: "FileChange · unified_diff",
-        search: "parsed_cmd: search / list_files",
-        command: "CommandExecution · exit_code, aggregated_output",
-        web: "web.search",
-        agent: "CollabAgentToolCall / SubAgentActivity",
-        other: "McpToolCall",
-      }[step.kind];
+    ? tools + (stepBoardKinds[step.kind].claudeFields ?? "")
+    : stepBoardKinds[step.kind].codexSource;
   return languageText(
     `가져오는 곳: ${claude ? "Claude" : "Codex"} 기록의 ${source}`,
     `Source: ${claude ? "Claude" : "Codex"} transcript ${source}`,
@@ -442,11 +422,11 @@ function stepBoardStepCard(b, step) {
     );
   const nav = element("span", undefined, "step-board-nav");
   const previous = button(languageText("◀ 이전", "◀ Previous"), () =>
-    stepBoardSeek(step.i - 1),
+    stepBoardSeekStep(step.i - 1),
   );
   previous.disabled = step.i === 0;
   const next = button(languageText("다음 ▶", "Next ▶"), () =>
-    stepBoardSeek(step.i + 1),
+    stepBoardSeekStep(step.i + 1),
   );
   next.disabled = step.i + 1 >= b.steps.length;
   nav.append(
@@ -496,7 +476,7 @@ function stepBoardGroupCard(tile) {
     stepBoardTimes([
       [languageText("시작", "Started"), stepBoardClock(first.started)],
       [languageText("끝", "Ended"), stepBoardClock(tile.items.at(-1).ended)],
-      [languageText("걸린 시간", "Took"), stepBoardDuration(took)],
+      [languageText("걸린 시간", "Took"), duration(took)],
     ]),
     list,
   ];
@@ -629,7 +609,7 @@ export function stepBoardPanel(b) {
       const running = step.ended === null && T >= step.started;
       const entry = button(
         "",
-        () => stepBoardSeek(i),
+        () => stepBoardSeekStep(i),
         picked?.i === i ? "selected" : "",
       );
       const number = element("span", String(i + 1), "step-board-n");
@@ -753,4 +733,4 @@ function stepBoardViewer(step, detail) {
   body.scrollTop = 0;
 }
 $("step-board-viewer-close").onclick = () => $("step-board-viewer").close();
-exposeToScripts({ stepBoardSeek }, {});
+exposeToScripts({ stepBoardSeekStep }, {});

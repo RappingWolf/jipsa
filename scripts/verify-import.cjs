@@ -85,7 +85,7 @@ async function legacyFixture(dir) {
       ? snapshot
           .prepare("SELECT * FROM works ORDER BY id")
           .all()
-          .map((r) => ({ ...r }))
+          .map(({ kind, ...r }) => r)
       : null;
     const sourceVersion = snapshot
       .prepare("PRAGMA user_version")
@@ -186,7 +186,6 @@ async function legacyFixture(dir) {
                 delete row.status;
                 delete row.version;
               }
-              if (sourceVersion < 25) delete row.kind;
               if (sourceVersion < 26) delete row.show_deploy_tag;
               return row;
             })

@@ -1,4 +1,5 @@
-import { $, element, error, rpc, selected, sessionTitle } from "../common.js";
+import { $, element, error, rpc, selected } from "../common.js";
+import { sessionTitle } from "../conversations/names.js";
 import { languageText, t } from "../i18n.js";
 import {
   stepBoardAt,

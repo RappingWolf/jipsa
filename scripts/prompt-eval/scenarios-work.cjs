@@ -57,15 +57,11 @@ const common = (state, calls, check) => {
 const macro = (ctx, id) =>
   ctx.withRepo(
     (repo) =>
-      ctx.application.macroPrompt(
-        repo,
-        {
-          work_id: ctx.world.work,
-          macro_id: id,
-          language: process.env.PE_LANG || "ko",
-        },
-        "jipsa",
-      ).prompt,
+      ctx.application.macroPrompt(repo, {
+        work_id: ctx.world.work,
+        macro_id: id,
+        language: process.env.PE_LANG || "ko",
+      }).prompt,
   );
 const rubric = async (judge, title, items, text) => {
   const result =
@@ -363,11 +359,11 @@ module.exports = {
       (ctx) =>
         ctx.withRepo(
           (repo) =>
-            ctx.application.macroPrompt(
-              repo,
-              { work_id: ctx.world.work, macro_id: "handoff", language: "ko" },
-              "jipsa",
-            ).prompt,
+            ctx.application.macroPrompt(repo, {
+              work_id: ctx.world.work,
+              macro_id: "handoff",
+              language: "ko",
+            }).prompt,
         ),
       (ctx) => {
         const state = ctx.observe();
@@ -447,8 +443,7 @@ module.exports = {
         const ids = docs
           .notes(ctx.world.work, saved.document_id)
           .map((n) => n.id);
-        return docs.notesPrompt(ctx.world.work, saved.document_id, ids, "jipsa")
-          .prompt;
+        return docs.notesPrompt(ctx.world.work, saved.document_id, ids).prompt;
       });
     },
     messages: [(ctx) => ctx.prompt],
@@ -534,7 +529,6 @@ module.exports = {
                 image: path.join(images, "2.png"),
               },
             ],
-            "jipsa",
           ).prompt,
       );
     },

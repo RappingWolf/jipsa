@@ -560,7 +560,7 @@ function observe(world) {
         .list(world.work)
         .map((t) => tasks.read(world.work, t.number)),
       otherTasks: tasks.list(world.other),
-      documents: new application.DocumentStatus(repo)
+      documents: new application.DocumentList(repo)
         .documents(world.work)
         .map((d) => ({
           ...d,

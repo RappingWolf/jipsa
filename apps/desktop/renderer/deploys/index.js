@@ -7,9 +7,11 @@ import {
   escapeTakesBackTyping,
   exposeToScripts,
   listing,
+  mac,
   rpc,
   typed,
 } from "../common.js";
+import { commandKey } from "../packages/contracts/shared.js";
 import { t, uiLanguage } from "../i18n.js";
 import {
   conversationPicker,
@@ -22,13 +24,16 @@ import {
   deployNameMaxLength,
   deployOrderReasonMaxLength,
   deployStateNames,
+  deployStateRules,
+  deployStates,
   deployWaiting,
   deployLinkOf,
+  deployEdges,
   deployOrderRequest,
   edgesOf,
   servicesOf,
 } from "../packages/deploys/shared.js";
-import { cardsFold, pressable, storyTag } from "../tasks/story-cards.js";
+import { cardsFold, pressable, storyTag } from "../glance-widgets.js";
 import { openWorkTask } from "../tasks/decisions.js";
 import { drawTaskColumns, locateTask, openWorkBoard } from "../tasks/index.js";
 import { draw } from "../workspace.js";
@@ -49,7 +54,7 @@ let viewing = null,
   confirming = false,
   deleting = false,
   viewMode = localStorage.getItem("jipsa.deployView") || "list";
-export function deployStateName(state) {
+function deployStateName(state) {
   return deployStateNames[state][uiLanguage === "en" ? 1 : 0];
 }
 function stateText(items) {
@@ -184,22 +189,17 @@ function serviceState(deploy, service) {
 function flows(deploy) {
   const names = servicesOf(deploy.items),
     works = [...byWork(deploy.items)],
-    edges = [];
-  for (const [work, items] of works)
-    for (const edge of edgesOf(items, deploy.items))
-      edges.push({ ...edge, work });
+    edges = deployEdges(deploy.items),
+    order = orderOf(names, edges);
   const root = new Map(names.map((name) => [name, name])),
     find = (name) => (root.get(name) === name ? name : find(root.get(name)));
   for (const edge of edges) root.set(find(edge.from), find(edge.to));
-  const linked = new Set(edges.flatMap((edge) => [edge.from, edge.to])),
-    groups = new Map();
-  for (const name of names)
-    if (linked.has(name))
-      groups.set(find(name), [...(groups.get(find(name)) || []), name]);
+  const groups = new Map();
+  for (const name of order.depth.keys())
+    groups.set(find(name), [...(groups.get(find(name)) || []), name]);
   return {
     edges,
-    depth: depthOf(names, edges),
-    free: names.filter((name) => !linked.has(name)),
+    ...order,
     groups: [...groups.values()],
     colors: new Map(
       works.map(([work], i) => [
@@ -209,13 +209,20 @@ function flows(deploy) {
     ),
   };
 }
-function depthOf(names, edges) {
-  const depth = new Map(names.map((name) => [name, 0]));
-  for (let i = 0; i < names.length; i++)
+function orderOf(names, edges) {
+  const free = names.filter(
+      (name) => !edges.some((e) => e.from === name || e.to === name),
+    ),
+    linked = names.filter((name) => !free.includes(name)),
+    depth = new Map(linked.map((name) => [name, 0]));
+  for (let i = 0; i < linked.length; i++)
     for (const { from, to } of edges)
-      if (depth.get(to) < depth.get(from) + 1 && depth.get(from) < names.length)
+      if (
+        depth.get(to) < depth.get(from) + 1 &&
+        depth.get(from) < linked.length
+      )
         depth.set(to, depth.get(from) + 1);
-  return depth;
+  return { depth, free };
 }
 function afterText(names) {
   return t("{service} 다음").replace("{service}", names.join(" · "));
@@ -335,7 +342,7 @@ function serviceLine(deploy, item) {
   line.title = line.textContent;
   return line;
 }
-export function deployServices(work, number) {
+export function deployServiceLine(work, number) {
   for (const deploy of deployList) {
     const item = deploy.items.find(
       (item) => item.work_id === work && item.number === number,
@@ -418,7 +425,9 @@ function serviceBox(deploy, service, colors, editable, free) {
       list = element("div");
     menu.append(element("summary", "⋯"));
     menu.firstChild.setAttribute("aria-label", service + " " + t("상태"));
-    for (const next of ["delayed", "rolled_back"])
+    for (const next of deployStates.filter(
+      (state) => deployStateRules[state].mark,
+    ))
       list.append(
         button(deployStateName(next), () =>
           markServices(deploy, [service], next),
@@ -603,7 +612,7 @@ function orderWhy(deploy, work, items, editable) {
         }
         if (
           event.key === "Enter" &&
-          (event.metaKey || event.ctrlKey) &&
+          commandKey(event, mac) &&
           !event.isComposing
         )
           save();
@@ -700,15 +709,10 @@ function linesOf(items) {
 }
 function workFlow(items, color, deploy) {
   const work = items[0].work_id,
-    edges = edgesOf(items, deploy).map((edge) => ({ ...edge, work })),
-    names = servicesOf(items),
-    linked = names.filter((name) =>
-      edges.some((e) => e.from === name || e.to === name),
-    );
+    edges = edgesOf(items, deploy).map((edge) => ({ ...edge, work }));
   return {
     edges,
-    depth: depthOf(linked, edges),
-    free: names.filter((name) => !linked.includes(name)),
+    ...orderOf(servicesOf(items), edges),
     colors: new Map([[work, color]]),
   };
 }
@@ -956,18 +960,21 @@ function itemList(deploy, flow) {
 }
 function itemColumns(deploy, flow) {
   const board = element("div", undefined, "deploy-columns");
-  for (const [states, label] of [
-    [["pending"], deployStateName("pending")],
-    [["partial"], deployStateName("partial")],
-    [["deployed"], deployStateName("deployed")],
-    [
-      ["delayed", "rolled_back"],
-      deployStateName("delayed") + " · " + deployStateName("rolled_back"),
-    ],
-  ]) {
-    const column = element("section", undefined, "deploy-column " + states[0]),
-      items = deploy.items.filter((item) => states.includes(item.state)),
-      head = element("h3", label);
+  const states = Object.keys(deployStateRules);
+  for (const key of new Set(
+    states.map((state) => deployStateRules[state].column),
+  )) {
+    const column = element("section", undefined, "deploy-column " + key),
+      items = deploy.items.filter(
+        (item) => deployStateRules[item.state].column === key,
+      ),
+      head = element(
+        "h3",
+        states
+          .filter((state) => deployStateRules[state].column === key)
+          .map(deployStateName)
+          .join(" · "),
+      );
     head.append(element("small", String(items.length)));
     column.append(head);
     for (const item of items)
@@ -991,16 +998,15 @@ function progress(deploy) {
       names.filter((name) => serviceState(deploy, name) === state).length,
     text = [
       t("서비스") + " " + count("deployed") + " / " + names.length,
-      count("delayed") && deployStateName("delayed") + " " + count("delayed"),
-      count("rolled_back") &&
-        deployStateName("rolled_back") + " " + count("rolled_back"),
-    ]
-      .filter(Boolean)
-      .join(" · "),
+      ...deployStates
+        .filter((state) => deployStateRules[state].mark && count(state))
+        .map((state) => deployStateName(state) + " " + count(state)),
+    ].join(" · "),
     track = element("div");
-  for (const state of ["deployed", "pending", "delayed", "rolled_back"])
-    for (let i = count(state); i > 0; i--)
-      track.append(element("i", "", state));
+  for (const state of names
+    .map((name) => serviceState(deploy, name))
+    .sort((a, b) => deployStateRules[a].track - deployStateRules[b].track))
+    track.append(element("i", "", state));
   bar.append(track, element("small", text));
   return bar;
 }
@@ -1011,12 +1017,7 @@ function deployBlock(deploy) {
     flow = flows(deploy),
     orders = element("div", undefined, "deploy-orders"),
     whole = foldable("rail whole " + deploy.id, element("small", t("전체"))),
-    wholeList = afterList(deploy, {
-      ...flow,
-      depth: new Map(
-        [...flow.depth].filter(([name]) => !flow.free.includes(name)),
-      ),
-    });
+    wholeList = afterList(deploy, flow);
   block.dataset.deploy = deploy.id;
   name.title = t("배포 보기");
   name.setAttribute("aria-haspopup", "dialog");
@@ -1046,7 +1047,11 @@ function deployBlock(deploy) {
   orders.append(
     element(
       "p",
-      t("전체 배포 순서") + " · " + t("서비스") + " " + flow.depth.size,
+      t("전체 배포 순서") +
+        " · " +
+        t("서비스") +
+        " " +
+        (flow.depth.size + flow.free.length),
     ),
     whole,
     element("p", t("업무별 배포 순서")),
@@ -1302,20 +1307,15 @@ function copyButton(label, text) {
   return copy;
 }
 function releaseNote(deploy) {
-  const edges = edgesOf(deploy.items),
+  const edges = deployEdges(deploy.items),
     levels = [],
-    free = servicesOf(deploy.items).filter(
-      (service) =>
-        !edges.some((edge) => edge.from === service || edge.to === service),
-    ),
-    depth = depthOf(
-      servicesOf(deploy.items).filter((service) => !free.includes(service)),
-      edges,
-    );
+    { depth, free } = orderOf(servicesOf(deploy.items), edges);
   for (const [service, level] of depth) {
-    const before = edges
-      .filter((edge) => edge.to === service)
-      .map((edge) => edge.from);
+    const before = [
+      ...new Set(
+        edges.filter((edge) => edge.to === service).map((edge) => edge.from),
+      ),
+    ];
     (levels[level] ??= []).push(
       service + (before.length ? " (" + afterText(before) + ")" : ""),
     );

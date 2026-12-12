@@ -2,7 +2,8 @@ import { taskActivityGroups } from "./activity-model.mjs";
 import { button, element, error } from "../common.js";
 import { t } from "../i18n.js";
 import { taskStatusName } from "./index.js";
-import { taskLongText, taskReplyNames } from "./reply.js";
+import { taskLongText } from "./reply.js";
+import { taskReplyMoves, taskReplyNames } from "../packages/tasks/shared.js";
 import { shortTime } from "../time.js";
 function taskLogLink(session, at) {
   return session
@@ -38,7 +39,7 @@ export function taskActivityRow(entry, sent = false) {
 }
 export function taskActivity(record) {
   const section = element("section", undefined, "paper-activity");
-  const roots = taskActivityGroups(record);
+  const roots = taskActivityGroups(record, taskReplyMoves);
   const count = (items) =>
     items.reduce((sum, item) => sum + 1 + count(item.children), 0);
   const heading = element("h2", t("활동") + " ");

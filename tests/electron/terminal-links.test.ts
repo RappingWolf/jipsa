@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import * as contractsShared from "../../packages/contracts/shared";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -9,7 +15,45 @@ import { terminalLinkTarget } from "../../apps/desktop/main/links";
 import { fileLocations } from "./link-locations";
 import { loadRendererModule } from "./renderer-module";
 import { fileLocation } from "../../packages/terminal/shared";
-import { linkEnd, linkInText } from "../../packages/documents/shared";
+import {
+  documentLinkPattern,
+  linkEnd,
+  linkInText,
+} from "../../packages/documents/shared";
+import { taskLinkPattern } from "../../packages/tasks/shared";
+import { memoLinkPattern } from "../../packages/memos/shared";
+import { deployLinkPattern } from "../../packages/deploys/shared";
+
+function routerModule(imports: Record<string, object> = {}, globals = {}) {
+  return loadRendererModule(
+    "links.js",
+    {
+      "./common.js": { exposeToScripts: () => {} },
+      "./documents/index.js": {},
+      "./tasks/decisions.js": {},
+      "./packages/documents/shared.js": {},
+      "./packages/tasks/shared.js": {},
+      "./packages/memos/shared.js": {},
+      "./packages/deploys/shared.js": {},
+      "./memos/index.js": {},
+      "./deploys/index.js": {},
+      ...imports,
+    },
+    globals,
+  );
+}
+function linksModule() {
+  return loadRendererModule("terminal/links.js", {
+    "../common.js": { exposeToScripts: () => {} },
+    "../links.js": routerModule(),
+    "../packages/terminal/shared.js": { fileLocation },
+    "../packages/documents/shared.js": { linkEnd },
+    "../packages/contracts/shared.js": contractsShared,
+    "../i18n.js": {},
+    "../menu-at.js": {},
+    "../navigation.js": {},
+  });
+}
 
 test("terminal links accept web URLs and local files with source locations", () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-link-target-"));
@@ -152,21 +196,7 @@ test("file links open the file behind every location form the terminal underline
 });
 
 test("a Windows drive-letter path is a file link, not a URL scheme, and a terminal link drops a trailing ? or * as document text does", () => {
-  const { terminalLinkMatches } = loadRendererModule("terminal/links.js", {
-    "../common.js": { exposeToScripts: () => {} },
-    "../documents/index.js": {},
-    "../tasks/decisions.js": {},
-    "../packages/terminal/shared.js": { fileLocation },
-    "../packages/documents/shared.js": { linkEnd },
-    "../packages/tasks/shared.js": {},
-    "../packages/memos/shared.js": {},
-    "../memos/index.js": {},
-    "../packages/deploys/shared.js": {},
-    "../deploys/index.js": {},
-    "../i18n.js": {},
-    "../menu-at.js": {},
-    "../navigation.js": {},
-  });
+  const { terminalLinkMatches } = linksModule();
   for (const [line, target] of [
     ["먼저 찾습니다(terminal/search.js:122). 화면에", "terminal/search.js:122"],
     ["열어 보세요(docs/plan.md)", "docs/plan.md"],
@@ -207,21 +237,7 @@ test("a Windows drive-letter path is a file link, not a URL scheme, and a termin
 });
 
 test("a jipsa link at the end of a quoted phrase is the link alone, without the closing bracket and quote, and in document text, memos, cards and the daily report a jipsa or web link ends before the Korean particle or closing mark after it", () => {
-  const { terminalLinkMatches } = loadRendererModule("terminal/links.js", {
-    "../common.js": { exposeToScripts: () => {} },
-    "../documents/index.js": {},
-    "../tasks/decisions.js": {},
-    "../packages/terminal/shared.js": { fileLocation },
-    "../packages/documents/shared.js": { linkEnd },
-    "../packages/tasks/shared.js": {},
-    "../packages/memos/shared.js": {},
-    "../memos/index.js": {},
-    "../packages/deploys/shared.js": {},
-    "../deploys/index.js": {},
-    "../i18n.js": {},
-    "../menu-at.js": {},
-    "../navigation.js": {},
-  });
+  const { terminalLinkMatches } = linksModule();
   const doc = "jipsa://doc/3511c3a3-8a2a-48d7-8500-56241eb3db43";
   for (const [line, link] of [
     ['올렸습니다: "Codex 권한 선택 시안 (' + doc + ')".', doc],
@@ -288,21 +304,7 @@ test("a jipsa link at the end of a quoted phrase is the link alone, without the 
     assert.equal(linkInText(run), link, run);
 });
 test("a web link the CLI broke across rows is one link on every row, even when the rows end in spaces", () => {
-  const { terminalLinksForLine } = loadRendererModule("terminal/links.js", {
-    "../common.js": { exposeToScripts: () => {} },
-    "../documents/index.js": {},
-    "../tasks/decisions.js": {},
-    "../packages/terminal/shared.js": { fileLocation },
-    "../packages/documents/shared.js": { linkEnd },
-    "../packages/tasks/shared.js": {},
-    "../packages/memos/shared.js": {},
-    "../memos/index.js": {},
-    "../packages/deploys/shared.js": {},
-    "../deploys/index.js": {},
-    "../i18n.js": {},
-    "../menu-at.js": {},
-    "../navigation.js": {},
-  });
+  const { terminalLinksForLine } = linksModule();
   const cols = 86,
     rows = [
       "❯ https://github.com/acme-org/notes-web-server/pull/12?utm_source=github-slack-app&",
@@ -342,21 +344,7 @@ test("a web link the CLI broke across rows is one link on every row, even when t
   }
 });
 test("a web link the CLI broke across three rows is one link on every row", () => {
-  const { terminalLinksForLine } = loadRendererModule("terminal/links.js", {
-    "../common.js": { exposeToScripts: () => {} },
-    "../documents/index.js": {},
-    "../tasks/decisions.js": {},
-    "../packages/terminal/shared.js": { fileLocation },
-    "../packages/documents/shared.js": { linkEnd },
-    "../packages/tasks/shared.js": {},
-    "../packages/memos/shared.js": {},
-    "../memos/index.js": {},
-    "../packages/deploys/shared.js": {},
-    "../deploys/index.js": {},
-    "../i18n.js": {},
-    "../menu-at.js": {},
-    "../navigation.js": {},
-  });
+  const { terminalLinksForLine } = linksModule();
   const cols = 86,
     rows = [
       "   https://claude.com/cai/oauth/authorize?code=true&client_id=00000000&response_type",
@@ -427,5 +415,65 @@ test("a link that cannot open shows only the reason, without the internal call n
         ? "계획 문서에 v3 판이 없습니다. 최신 판은 v2입니다"
         : "Document 계획 has no version v3. The latest is v2",
     );
+  }
+});
+test("every jipsa:// link kind written in the code is detected in the terminal, ends a wrapped line only when whole, and opens inside the app", () => {
+  const sources = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory()
+        ? sources(join(dir, entry.name))
+        : /\.(ts|js|mjs)$/.test(entry.name) && !entry.name.includes(".test.")
+          ? [readFileSync(join(dir, entry.name), "utf8")]
+          : [],
+    );
+  const root = join(__dirname, "../..");
+  const written = new Set(
+    [...sources(join(root, "packages")), ...sources(join(root, "apps"))]
+      .flatMap((text) => [...text.matchAll(/jipsa:\/\/([a-z]+)\//g)])
+      .map((match) => match[1]),
+  );
+  const kinds = contractsShared.jipsaLinkKinds;
+  assert.deepEqual([...written].sort(), Object.keys(kinds).sort());
+  const opened: string[] = [];
+  const { terminalLinkMatches } = linksModule();
+  const { openLink } = routerModule(
+    {
+      "./common.js": {
+        exposeToScripts: () => {},
+        listing: { sessions: [], works: [] },
+        error: () => opened.push("error"),
+      },
+      "./packages/documents/shared.js": { documentLinkPattern },
+      "./packages/tasks/shared.js": { taskLinkPattern },
+      "./packages/memos/shared.js": { memoLinkPattern },
+      "./packages/deploys/shared.js": { deployLinkPattern },
+      "./documents/index.js": {
+        openDocument: async () => opened.push("doc"),
+      },
+      "./tasks/decisions.js": {
+        openWorkTask: async () => opened.push("task"),
+      },
+      "./memos/index.js": { openMemos: async () => opened.push("memo") },
+      "./deploys/index.js": {
+        refreshDeploys: async () => opened.push("deploy"),
+        openDeployView: () => {},
+      },
+    },
+    { window: { jipsa: { open: async () => opened.push("outside") } } },
+  );
+  const id = "3511c3a3-8a2a-48d7-8500-56241eb3db43";
+  for (const [kind, ends] of Object.entries(kinds)) {
+    const link = `jipsa://${kind}/${id}` + (ends === "number" ? "/7" : "");
+    assert.deepEqual(
+      [...terminalLinkMatches(`보세요 ${link} 를`)].map(
+        (m: { text: string }) => m.text,
+      ),
+      [link],
+    );
+    assert.equal(contractsShared.jipsaLinkWhole.test(link), ends === "uuid");
+    assert.ok(contractsShared.jipsaLinkStart.test(link));
+    opened.length = 0;
+    openLink({ metaKey: true }, link, "s");
+    assert.deepEqual(opened, [kind]);
   }
 });

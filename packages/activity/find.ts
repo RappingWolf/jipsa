@@ -3,7 +3,8 @@ import { Data, fail } from "../contracts";
 import { ActivityFound, ActivitySaid } from "../application/ports";
 import { commandLine, personSaid, queuedPrompt, texts } from "./claude";
 import { withoutGuide } from "../application";
-import { codexInjectedTurn } from "./codex";
+import { codexPersonText } from "./codex";
+import { findQueryMaxLength } from "./shared";
 
 const chunkSize = 4 << 20,
   textLimit = 6000,
@@ -34,20 +35,25 @@ function claudeTexts(entry: Data): [ActivityFound["who"], string][] {
   );
 }
 function codexTexts(entry: Data): [ActivityFound["who"], string][] {
-  const payload = entry.payload ?? {};
+  const payload = entry.payload ?? {},
+    said = codexPersonText(entry);
+  if (said) return [["user", said]];
   if (entry.type !== "event_msg") return [];
-  if (payload.type === "user_message")
-    return [["user", String(payload.message ?? "")]];
   if (payload.type === "agent_message")
     return [["ai", String(payload.message ?? "")]];
-  if (payload.type !== "item_completed") return [];
-  const item = payload.item ?? {},
-    text = (item.content ?? [])
-      .flatMap((c: Data) => (typeof c.text === "string" ? [c.text] : []))
-      .join("\n");
-  if (item.type === "UserMessage")
-    return codexInjectedTurn.test(text) ? [] : [["user", text]];
-  return item.type === "AgentMessage" ? [["ai", text]] : [];
+  if (
+    payload.type !== "item_completed" ||
+    payload.item?.type !== "AgentMessage"
+  )
+    return [];
+  return [
+    [
+      "ai",
+      (payload.item.content ?? [])
+        .flatMap((c: Data) => (typeof c.text === "string" ? [c.text] : []))
+        .join("\n"),
+    ],
+  ];
 }
 
 export const claudeSaid = (entry: Data) =>
@@ -99,8 +105,12 @@ export function findInTranscript(
   limit = 20,
   budget = 8,
 ): { hits: ActivityFound[]; next: number | null } {
-  if (typeof query !== "string" || !query.trim() || query.length > 200)
-    fail("찾을 말을 200자 안으로 적으세요");
+  if (
+    typeof query !== "string" ||
+    !query.trim() ||
+    query.length > findQueryMaxLength
+  )
+    fail(`찾을 말을 ${findQueryMaxLength}자 안으로 적으세요`);
   if (before !== null && !(Number.isSafeInteger(before) && Number(before) >= 0))
     fail("찾기를 이어 갈 자리가 올바르지 않습니다");
   const needle = query.trim().toLowerCase(),

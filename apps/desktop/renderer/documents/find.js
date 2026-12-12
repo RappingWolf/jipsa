@@ -1,4 +1,5 @@
 import { $, button, element, mac } from "../common.js";
+import { commandKey } from "../packages/contracts/shared.js";
 import { t } from "../i18n.js";
 import { documentFinder } from "../packages/documents/shared.js";
 
@@ -67,7 +68,7 @@ document.querySelector("#documents-pane .document-heading").append(bar);
 addEventListener("keydown", (event) => {
   if (
     event.code !== "KeyF" ||
-    !(mac ? event.metaKey : event.ctrlKey && !event.altKey) ||
+    !commandKey(event, mac) ||
     event.target.closest?.(".xterm, .terminal-find") ||
     event.target.closest?.("dialog") ||
     document.querySelector("dialog:modal") ||

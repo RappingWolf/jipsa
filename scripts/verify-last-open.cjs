@@ -166,7 +166,8 @@ const timeout = setTimeout(() => {
           await wait(600);
           if (running("${shell}")) throw Error("reopening all started a plain terminal too");
           await until(() => dock.open.includes("${second}") && !centerTabs.includes("${second}") && !centerTabs.includes("${shell}"), "a conversation that was in the side panel reopens there, and a plain terminal is not reopened");
-          const { drawWorks, setLastOpen } = await import("./works/index.js");
+          const { drawWorks } = await import("./works/index.js");
+          const { setLastOpen } = await import("./conversations/running.js");
           setLastOpen(["${closed}"]);
           drawWorks();
           await choose("목록 지우기");

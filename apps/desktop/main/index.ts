@@ -24,6 +24,7 @@ import { SqliteRepository, staleBackups } from "../../../packages/persistence";
 import {
   Workspace,
   type WorkspaceRequest,
+  DocumentList,
   DocumentStatus,
   WorkDocuments,
   WorkingCopies,
@@ -34,7 +35,6 @@ import {
   DailyReport,
   replyOnTask,
   stepBoardAsk,
-  documentKinds,
   composeMacroPrompt,
   macroCatalog,
   seedMacroExamplesFile,
@@ -44,7 +44,9 @@ import {
   deleteUserMacro,
   isHtmlDocument,
   memoImages,
-  taskImageFile,
+  taskImageFiles,
+  dataPaths,
+  installedBuild,
 } from "../../../packages/application";
 import { AgentRuntime } from "./runtime";
 import { mac } from "../../../packages/platform";
@@ -69,6 +71,8 @@ import {
   fail,
   imageMaxBytes,
   imageType,
+  commandKey,
+  jipsaLinkStart,
   placeMove,
   requests,
   required,
@@ -123,13 +127,13 @@ async function start() {
   records.prune();
   setInterval(() => records.prune(), 6 * 3600000).unref();
   setInterval(() => {
-    const request = join(dataDir, "daily-picture.request");
+    const request = dataPaths(dataDir).dailyPictureRequest;
     if (!window || !existsSync(request)) return;
     rmSync(request, { force: true });
     window.webContents.executeJavaScript("dailyPicture()").then(
       (url: string) =>
         writeFileSync(
-          join(dataDir, "daily.png"),
+          dataPaths(dataDir).dailyPicture,
           Buffer.from(url.split(",")[1], "base64"),
         ),
       () => {},
@@ -201,6 +205,7 @@ async function start() {
           noLink: true,
         })
       ).response === 1,
+    () => service,
   );
   const activity: TranscriptActivity = new TranscriptActivity(
     undefined,
@@ -212,10 +217,10 @@ async function start() {
       }),
     (session) => service.agentEnds(session.id),
   );
-  const service = new Workspace(repo, runtime, activity);
+  const service: Workspace = new Workspace(repo, runtime, activity);
   const daily = new DailyReport(repo);
   const documents = new WorkDocuments(repo);
-  const copies = new WorkingCopies(repo, join(dataDir, "work"));
+  const copies = new WorkingCopies(repo, dataPaths(dataDir).workingCopies);
   const pictures = memoImages(dataDir);
   const memo = (id: string) =>
     service.notes().find((note) => note.id === id) ??
@@ -227,7 +232,7 @@ async function start() {
       documents.read(work, id, Number(version)).content +
         "<style>::highlight(document-find){background-color:#fde68a;color:#1f2328}::highlight(document-find-now){background-color:#f59e0b;color:#1f2328}img:not(a img){cursor:zoom-in}</style>" +
         '<script>document.addEventListener("selectionchange",()=>parent.postMessage({jipsaSelection:String(getSelection()).trim()},"*"));addEventListener("scroll",()=>parent.postMessage({jipsaScroll:[scrollX,scrollY]},"*"));addEventListener("message",e=>Array.isArray(e.data?.jipsaScrollTo)&&scrollTo(...e.data.jipsaScrollTo));addEventListener("click",e=>{const i=e.target.closest?.("img");if(i&&!i.closest("a"))parent.postMessage({jipsaImage:{src:i.currentSrc,alt:i.alt}},"*")});' +
-        `{const find=(${documentFinder})(()=>document.body,"script, style");addEventListener("message",e=>{if(e.source!==parent)return;if(Array.isArray(e.data?.jipsaFind))parent.postMessage({jipsaFound:find(...e.data.jipsaFind)},"*");if(e.data?.jipsaFindClear)find("",0)});addEventListener("keydown",e=>{if(${mac ? "e.metaKey" : "e.ctrlKey&&!e.altKey"}&&e.code==="KeyF"){e.preventDefault();parent.postMessage({jipsaFindOpen:true},"*")}})}addEventListener("keydown",e=>{const move=(${placeMove})(e,${mac});if(move){e.preventDefault();parent.postMessage({jipsaMove:move},"*")}});addEventListener("mouseup",e=>{if(e.button===3||e.button===4)parent.postMessage({jipsaMove:e.button===3?-1:1},"*")});addEventListener("click",e=>{const a=e.target.closest?.("a[href]");if(!a||a.getAttribute("href").startsWith("#"))return;e.preventDefault();parent.postMessage({jipsaLink:a.href},"*")});</script>`,
+        `{const find=(${documentFinder})(()=>document.body,"script, style");addEventListener("message",e=>{if(e.source!==parent)return;if(Array.isArray(e.data?.jipsaFind))parent.postMessage({jipsaFound:find(...e.data.jipsaFind)},"*");if(e.data?.jipsaFindClear)find("",0)});addEventListener("keydown",e=>{if((${commandKey})(e,${mac})&&e.code==="KeyF"){e.preventDefault();parent.postMessage({jipsaFindOpen:true},"*")}})}addEventListener("keydown",e=>{const move=(${placeMove})(e,${mac});if(move){e.preventDefault();parent.postMessage({jipsaMove:move},"*")}});addEventListener("mouseup",e=>{if(e.button===3||e.button===4)parent.postMessage({jipsaMove:e.button===3?-1:1},"*")});addEventListener("click",e=>{const a=e.target.closest?.("a[href]");if(!a||a.getAttribute("href").startsWith("#"))return;e.preventDefault();parent.postMessage({jipsaLink:a.href},"*")});</script>`,
       {
         headers: {
           "content-type": "text/html; charset=utf-8",
@@ -238,6 +243,7 @@ async function start() {
     );
   });
   const progress = new DocumentStatus(repo);
+  const documentList = new DocumentList(repo);
   const tasks = new WorkTasks(repo);
   const deploys = new WorkDeploys(repo);
   const local: Record<
@@ -305,7 +311,7 @@ async function start() {
       deleteUserMacro(repo, required(data, "id"));
       return {};
     },
-    macro_prepare: (data) => macroPrompt(repo, data, "jipsa"),
+    macro_prepare: (data) => macroPrompt(repo, data),
     work_reference_add: (data) =>
       service.addReference(required(data, "work_id"), data.reference),
     work_reference_remove: (data) =>
@@ -334,16 +340,10 @@ async function start() {
       return daily.read();
     },
     work_delete: (data) =>
-      service.deleteWork(
-        required(data, "work_id"),
-        data.sure,
-        dataDir,
-        new Set(repo.listDocuments(data.work_id).map((d) => d.document_id))
-          .size,
-      ),
+      service.deleteWork(required(data, "work_id"), data.sure, dataDir, repo),
     session_delete: (data) =>
       service.deleteSession(required(data, "session"), dataDir),
-    memo_images: () => ({ images: pictures.all() }),
+    memo_images: () => ({ images: pictures.byMemo() }),
     memo_image: (data) => ({ url: pictures.url(data.file) }),
     memo_image_add: (data) => ({
       file: pictures.add(memo(required(data, "id")).id, data.bytes),
@@ -362,18 +362,8 @@ async function start() {
     task_recent: (data) => ({ tasks: tasks.recent(data.since, data.until) }),
     task_find: (data) => tasks.find(data.query),
     said_list: () => ({ said: activity.said(repo.rows("sessions")) }),
-    document_favorites: () => ({ documents: tasks.favorites() }),
-    task_image: (data) => {
-      const [, ext] =
-        taskImageFile.exec(data.file) ?? fail("사진을 찾을 수 없습니다");
-      return {
-        url:
-          `data:image/${ext === "jpg" ? "jpeg" : ext};base64,` +
-          readFileSync(join(dataDir, "task-images", data.file)).toString(
-            "base64",
-          ),
-      };
-    },
+    document_favorites: () => ({ documents: documentList.favorites() }),
+    task_image: (data) => ({ url: taskImageFiles(dataDir).url(data.file) }),
     deploy_list: () => ({
       deploys: deploys.all(),
       candidates: deploys.candidates(),
@@ -422,23 +412,13 @@ async function start() {
       return { answer: await askFork(session, prompt) };
     },
     task_reply: (data) => replyOnTask(tasks, required(data, "work_id"), data),
-    task_add: (data) => {
-      service.work(data.work_id);
-      return {
-        task: tasks.add(data.work_id, {
-          title: data.title,
-          criteria: data.criteria,
-          why: data.why,
-          status: data.status,
-          important: data.important === true,
-          kind: data.kind,
-          story: data.story,
-          type: data.type,
-          target: data.target,
-          parent: data.parent,
-        }),
-      };
-    },
+    task_add: (data) => ({
+      task: tasks.add(required(data, "work_id"), {
+        ...data,
+        title: data.title,
+        important: data.important === true,
+      }),
+    }),
     task_edit: (data) => ({
       task: tasks.edit(
         required(data, "work_id"),
@@ -473,9 +453,8 @@ async function start() {
       ),
     }),
     document_list: (data) => ({
-      documents: progress.documents(data.work_id),
-      kinds: documentKinds,
-      moved: progress.moved(data.work_id),
+      documents: documentList.documents(data.work_id),
+      moved: documentList.moved(data.work_id),
     }),
     document_refs: (data) =>
       documents.setRefs(
@@ -550,7 +529,6 @@ async function start() {
         data.work_id,
         data.document_id,
         data.ids,
-        "jipsa",
         data.language,
       ),
     document_drawing: (data) =>
@@ -572,7 +550,6 @@ async function start() {
         required(data, "document_id"),
         data.version,
         data.marks,
-        "jipsa",
         data.language,
       ),
     document_read: (data) => ({
@@ -722,9 +699,7 @@ async function start() {
     return result.filePaths;
   });
   ipcMain.on("jipsa:build-now", (event) => {
-    event.returnValue =
-      JSON.parse(readFileSync(join(root, "..", "package.json"), "utf8"))
-        .jipsaBuild ?? "dev";
+    event.returnValue = installedBuild(join(root, "..")) || "dev";
   });
   ipcMain.on("jipsa:language-now", (event) => {
     event.returnValue = language;
@@ -753,11 +728,7 @@ async function start() {
     return {
       build,
       agentModels: modelOptions(),
-      cwd:
-        repo
-          .rows("sessions")
-          .sort((a, b) => b.updated_at - a.updated_at)
-          .find((s) => existsSync(s.cwd))?.cwd ?? "",
+      cwd: service.lastFolder(),
       home: homedir(),
       lastOpen: lastOpen.atStart,
     };
@@ -767,7 +738,7 @@ async function start() {
     lastOpen.forget();
   });
   const saveAttachment = (sid: string, bytes: Buffer, ext: string) => {
-    const dir = join(dataDir, "attachments", sid);
+    const dir = join(dataPaths(dataDir).attachments, sid);
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     const path = join(dir, randomUUID() + "." + ext);
     writeFileSync(path, bytes, { flag: "wx", mode: 0o600 });
@@ -814,10 +785,7 @@ async function start() {
   ipcMain.handle(
     "jipsa:open",
     async (event, uri: string, sid?: string, reveal?: boolean) => {
-      if (
-        stepBoardWindow(event) &&
-        /^jipsa:\/\/(?:doc|task|memo|deploy)\//.test(String(uri))
-      ) {
+      if (stepBoardWindow(event) && jipsaLinkStart.test(String(uri))) {
         window?.webContents.send("jipsa:link", uri);
         window?.show();
         window?.focus();
@@ -933,7 +901,7 @@ async function start() {
       lastOpen.close();
       try {
         await runtime.shutdown();
-        rmSync(join(dataDir, "document-cli", "terminals"), {
+        rmSync(dataPaths(dataDir).terminalCommands, {
           recursive: true,
           force: true,
         });

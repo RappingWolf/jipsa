@@ -150,8 +150,6 @@ export function errorResult(error: unknown) {
   };
 }
 
-export const conversationId =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function isOneLine(text: string) {
   return !/[\x00-\x1f\x7f]/.test(text);
 }
@@ -159,7 +157,11 @@ export function isPlainText(text: string) {
   return !/[\x00-\x08\x0b-\x1f\x7f]/.test(text);
 }
 export const ticketKey = /^[A-Z][A-Z0-9]+-\d+$/;
-export const commitHash = /^[0-9a-f]{7,40}$/;
+export const commitHashMinLength = 7,
+  commitHashMaxLength = 40;
+export const commitHash = new RegExp(
+  `^[0-9a-f]{${commitHashMinLength},${commitHashMaxLength}}$`,
+);
 export const serviceNameMaxLength = 80;
 export function calendarDate(value: unknown): value is string {
   return (

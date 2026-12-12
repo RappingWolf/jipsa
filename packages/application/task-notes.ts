@@ -12,6 +12,7 @@ import { tagList } from "./tags";
 import {
   criteriaLines,
   moveTask,
+  needsConfirmation,
   ResultState,
   resultStates,
   subtaskList,
@@ -155,8 +156,7 @@ export class TaskNotes extends TaskChanges {
       if (
         criteria !== undefined &&
         criteria !== t.criteria &&
-        t.important &&
-        t.kind !== "story" &&
+        needsConfirmation(t) &&
         !confirmed &&
         (t.record.results.length > 0 ||
           taskStatusRules[t.status].finished ||

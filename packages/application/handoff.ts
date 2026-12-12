@@ -1,5 +1,5 @@
 import { Data, fail, required } from "../contracts";
-import { validateMacroText } from "./macros";
+import { validatePromptText } from "./prompt-text";
 
 export function handoffSourceId(input: unknown): string {
   if (!input || typeof input !== "object" || Array.isArray(input))
@@ -19,7 +19,7 @@ export function handoffPrompt(
     (source.work_id ?? null) !== workId
   )
     fail("원래 대화와 같은 업무에서 이어가세요", "SESSION_CHANGED");
-  validateMacroText(input.content);
+  validatePromptText(input.content);
   const english = language === "en";
   const instruction = english
     ? "Continue from the reviewed handoff below. Preserve confirmed decisions and distinguish completed work with evidence, unverified items, and remaining work. Do not repeat already settled questions or infer that unfinished work is complete. Read only the needed references. This starts a separate conversation; the previous conversation remains unchanged."

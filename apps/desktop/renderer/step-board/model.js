@@ -1,5 +1,6 @@
 import { $, exposeToScripts, listing } from "../common.js";
 import { languageText, uiLanguage } from "../i18n.js";
+import { duration } from "../time.js";
 export const stepBoardKinds = {
   read: {
     icon: "📖",
@@ -8,6 +9,7 @@ export const stepBoardKinds = {
     done: ["읽음", "Read"],
     doing: ["읽는 중", "Reading"],
     grouped: true,
+    codexSource: "parsed_cmd: read",
   },
   edit: {
     icon: "✏️",
@@ -15,6 +17,8 @@ export const stepBoardKinds = {
     what: ["파일", "file"],
     done: ["고침", "Edited"],
     doing: ["고치는 중", "Editing"],
+    claudeFields: " · structuredPatch",
+    codexSource: "FileChange · unified_diff",
   },
   search: {
     icon: "🔍",
@@ -23,6 +27,7 @@ export const stepBoardKinds = {
     done: ["찾음", "Searched"],
     doing: ["찾는 중", "Searching"],
     grouped: true,
+    codexSource: "parsed_cmd: search / list_files",
   },
   command: {
     icon: "⚙️",
@@ -31,6 +36,9 @@ export const stepBoardKinds = {
     done: ["실행함", "Ran"],
     doing: ["실행 중", "Running"],
     grouped: true,
+    place: ["⚙️ 명령", "⚙️ Command"],
+    claudeFields: " · stdout/stderr, is_error",
+    codexSource: "CommandExecution · exit_code, aggregated_output",
   },
   web: {
     icon: "🌐",
@@ -39,6 +47,8 @@ export const stepBoardKinds = {
     done: ["봄", "Browsed"],
     doing: ["보는 중", "Browsing"],
     grouped: true,
+    place: ["🌐 웹", "🌐 Web"],
+    codexSource: "web.search",
   },
   agent: {
     icon: "🤖",
@@ -46,6 +56,9 @@ export const stepBoardKinds = {
     what: ["일", "work"],
     done: ["맡김", "Delegated"],
     doing: ["맡기는 중", "Delegating"],
+    place: ["🤖 맡긴 일", "🤖 Delegated"],
+    claudeFields: " · subagents/agent-*.jsonl",
+    codexSource: "CollabAgentToolCall / SubAgentActivity",
   },
   other: {
     icon: "🧩",
@@ -53,6 +66,8 @@ export const stepBoardKinds = {
     what: ["도구", "a tool"],
     done: ["사용함", "Used"],
     doing: ["사용 중", "Using"],
+    place: ["🧩 도구", "🧩 Tool"],
+    codexSource: "McpToolCall",
   },
 };
 export const stepBoardState = {
@@ -89,25 +104,8 @@ export function stepBoardClock(seconds) {
     { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false },
   );
 }
-export function stepBoardDuration(seconds) {
-  if (seconds < 1) return languageText("1초 미만", "<1s");
-  const s = Math.round(seconds);
-  if (s < 60) return languageText(`${s}초`, `${s}s`);
-  const m = Math.floor(s / 60),
-    r = s % 60;
-  if (m < 60)
-    return r
-      ? languageText(`${m}분 ${r}초`, `${m}m ${r}s`)
-      : languageText(`${m}분`, `${m}m`);
-  return languageText(
-    `${Math.floor(m / 60)}시간 ${m % 60}분`,
-    `${Math.floor(m / 60)}h ${m % 60}m`,
-  );
-}
 export const stepBoardBetween = (from, to) =>
-  stepBoardDuration(
-    to - from < 1 ? to - from : Math.floor(to) - Math.floor(from),
-  );
+  duration(to - from < 1 ? to - from : Math.floor(to) - Math.floor(from));
 export function stepBoardName(step) {
   if (step.note) return step.note;
   if (step.kind === "command")
@@ -170,10 +168,8 @@ export function stepBoardIcon(step, running) {
   return stepBoardKinds[step.kind].icon;
 }
 function stepBoardPlace(step, cwd) {
-  if (step.kind === "command") return languageText("⚙️ 명령", "⚙️ Command");
-  if (step.kind === "web") return languageText("🌐 웹", "🌐 Web");
-  if (step.kind === "other") return languageText("🧩 도구", "🧩 Tool");
-  if (step.kind === "agent") return languageText("🤖 맡긴 일", "🤖 Delegated");
+  if (stepBoardKinds[step.kind].place)
+    return languageText(...stepBoardKinds[step.kind].place);
   const home = cwd.split(/[\\/]/).at(-1) || "/";
   if (!step.path) return "📁 " + home;
   const inside =

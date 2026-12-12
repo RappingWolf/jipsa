@@ -143,7 +143,7 @@ if (!process.argv.includes("--print")) {
           await wait(()=>!$('step-board-ask').hidden&&$('step-board-ask-label').textContent.includes('1판 전체'));
           $('step-board-ask-text').value='판 전체에 쓰던 질문';
           $('step-board-ask-text').dispatchEvent(new Event('input'));
-          stepBoardSeek(0);
+          stepBoardSeekStep(0);
           await wait(()=>$('step-board-ask-label').textContent.includes('1번째 단계'));
           assert($('step-board-ask-text').value==='','a question written for one board shows on another step');
           $('step-board-ask-send').click();
@@ -601,7 +601,7 @@ if (!process.argv.includes("--print")) {
         await js(`(async()=>{${wait}
           await refresh();
           await wait(()=>stepBoardState.boards.length===3&&stepBoardState.boards[2].steps[0]?.agent?.state==='done');
-          stepBoardSeek(0);
+          stepBoardSeekStep(0);
           const detail=$('step-board-detail'),boxes=()=>[...detail.querySelectorAll('.step-board-box')].map(b=>[b.querySelector('small').textContent,b.querySelector('pre').textContent]);
           await wait(()=>detail.textContent.includes('Find gaps'));
           assert(JSON.stringify(boxes())===JSON.stringify([['시킨 일','Read a.ts\\nList the gaps\\nKeep it short\\nNo edits']]),'the detail shows the first lines of the prompt it was given: '+JSON.stringify(boxes()));

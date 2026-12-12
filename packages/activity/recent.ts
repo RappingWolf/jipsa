@@ -23,6 +23,16 @@ export function transcriptRoots() {
   };
 }
 
+export function* codexRollouts(
+  dir = transcriptRoots().codex,
+  depth = 0,
+): Generator<string> {
+  if (!existsSync(dir)) return;
+  for (const name of readdirSync(dir).sort().reverse())
+    if (depth < 3) yield* codexRollouts(join(dir, name), depth + 1);
+    else if (name.startsWith("rollout-")) yield join(dir, name);
+}
+
 export function claudeFolder(root: string, cwd: string) {
   return join(root, cwd.replace(/[^a-zA-Z0-9]/g, "-"));
 }
@@ -64,20 +74,7 @@ export function recentConversations(agent: string, cwd: string, limit = 10) {
       for (const name of readdirSync(dir).filter((n) => n.endsWith(".jsonl")))
         files.push({ id: basename(name, ".jsonl"), file: join(dir, name) });
   } else {
-    const days = (dir: string, depth: number): string[] =>
-      !existsSync(dir)
-        ? []
-        : readdirSync(dir)
-            .sort()
-            .reverse()
-            .flatMap((name) =>
-              depth === 3
-                ? [join(dir, name)]
-                : days(join(dir, name), depth + 1),
-            );
-    for (const file of days(roots.codex, 0)
-      .filter((f) => basename(f).startsWith("rollout-"))
-      .slice(0, 200)) {
+    for (const file of [...codexRollouts(roots.codex)].slice(0, 200)) {
       let meta;
       try {
         meta = JSON.parse(head(file, 64 * 1024)[0]).payload;

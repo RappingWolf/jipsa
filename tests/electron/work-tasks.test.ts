@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { DatabaseSync } from "node:sqlite";
 import { SqliteRepository, schemaVersion } from "../../packages/persistence";
 import {
+  DocumentList,
   Workspace,
   WorkDocuments,
   WorkTasks,
@@ -2318,7 +2319,7 @@ test("recent Tasks across Works are the cards and Stories changed since a time, 
     writeFileSync(file, "# v2");
     docs.register(one.id, "plan", file);
     assert.deepEqual(
-      tasks
+      new DocumentList(repo)
         .favorites()
         .map((d) => [d.work_id, d.document_id, d.version, d.folder]),
       [

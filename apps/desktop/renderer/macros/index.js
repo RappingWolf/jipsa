@@ -1,8 +1,6 @@
 import {
   $,
-  agentName,
   button,
-  documentWindow,
   dragStarted,
   element,
   error,
@@ -11,6 +9,8 @@ import {
   rpc,
   selected,
 } from "../common.js";
+import { agentName } from "../conversations/names.js";
+import { documentWindow } from "../document-window.js";
 import { dock } from "../dock.js";
 import { agents } from "../packages/agents/shared.js";
 import {

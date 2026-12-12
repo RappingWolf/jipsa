@@ -1,17 +1,31 @@
 import { Data, fail, required, ticketKey } from "../contracts";
-export { workStatuses, workStatusNames, type WorkStatus } from "./shared";
+import {
+  workBriefMaxLength,
+  workReferencesMax,
+  workTitleMaxLength,
+} from "./shared";
+export {
+  workStatuses,
+  workStatusNames,
+  workStatusRules,
+  type WorkStatus,
+} from "./shared";
 export interface Reference {
   kind: "file" | "link" | "ticket";
   value: string;
 }
 export function workTitle(data: Data) {
   const title = required(data, "title", "업무 이름");
-  if (title.length > 120) fail("업무 이름은 120자 이내로 작성하세요");
+  if (title.length > workTitleMaxLength)
+    fail(`업무 이름은 ${workTitleMaxLength}자 이내로 작성하세요`);
   return title;
 }
 export function workBrief(data: Data) {
   const brief = required(data, "brief", "요청");
-  if (brief.length > 20000) fail("요청은 20,000자 이내로 작성하세요");
+  if (brief.length > workBriefMaxLength)
+    fail(
+      `요청은 ${workBriefMaxLength.toLocaleString("en-US")}자 이내로 작성하세요`,
+    );
   return brief;
 }
 export function workInput(data: Data) {
@@ -21,8 +35,8 @@ export function workInput(data: Data) {
   return { title, brief, references };
 }
 export function workReferences(input: unknown): Reference[] {
-  if (!Array.isArray(input) || input.length > 30)
-    fail("참고자료는 30개 이내로 첨부하세요");
+  if (!Array.isArray(input) || input.length > workReferencesMax)
+    fail(`참고자료는 ${workReferencesMax}개 이내로 첨부하세요`);
   const references: Reference[] = input.map((r: Data) => {
     if (!r || !["file", "link", "ticket"].includes(r.kind))
       fail("잘못된 참고자료입니다");

@@ -1,3 +1,9 @@
+import {
+  documentDiffLineMaxLength,
+  documentDiffMaxCharacters,
+  documentDiffMaxLines,
+  documentDiffMaxRows,
+} from "../documents";
 export type DocumentDiffRow = {
   type: "equal" | "add" | "remove" | "skip";
   before: number | null;
@@ -37,7 +43,9 @@ export function compareDocumentText(
     limited: null,
   };
   if (before === after) return result;
-  if (Math.max(result.before_lines, result.after_lines) > 100000) {
+  if (
+    Math.max(result.before_lines, result.after_lines) > documentDiffMaxLines
+  ) {
     return { ...result, added: null, removed: null, limited: "line-limit" };
   }
   const left = before.match(/[^\n]*\n|[^\n]+$/g) || [],
@@ -110,7 +118,10 @@ export function compareDocumentText(
       visible.fill(1, Math.max(0, i - 3), Math.min(operations.length, i + 4));
   let characters = 0;
   for (let i = 0; i < operations.length; i++) {
-    if (result.rows.length >= 2000 || characters >= 256000) {
+    if (
+      result.rows.length >= documentDiffMaxRows ||
+      characters >= documentDiffMaxCharacters
+    ) {
       result.limited = "preview-limit";
       break;
     }
@@ -141,7 +152,13 @@ export function compareDocumentText(
       0,
       raw.length - (ending === "crlf" ? 2 : ending === "lf" ? 1 : 0),
     );
-    const clipped = text.slice(0, Math.min(4000, 256000 - characters));
+    const clipped = text.slice(
+      0,
+      Math.min(
+        documentDiffLineMaxLength,
+        documentDiffMaxCharacters - characters,
+      ),
+    );
     characters += clipped.length;
     if (clipped.length < text.length) result.limited = "preview-limit";
     result.rows.push({

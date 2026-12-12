@@ -7,6 +7,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { removeTemp } from "./temp";
 import { SqliteRepository } from "../../packages/persistence";
 import {
+  DocumentList,
   DocumentStatus,
   Workspace,
   WorkDocuments,
@@ -28,7 +29,8 @@ test("a document sent to another Work arrives as a copy of its latest version or
       there = await create("저기");
     const docs = new WorkDocuments(repo),
       tasks = new WorkTasks(repo),
-      progress = new DocumentStatus(repo);
+      progress = new DocumentStatus(repo),
+      list = new DocumentList(repo);
     const file = join(dir, "plan.md");
     writeFileSync(file, "# v1");
     const plan = docs.register(here, "plan", file).document_id;
@@ -53,7 +55,7 @@ test("a document sent to another Work arrives as a copy of its latest version or
     );
     assert.equal(docs.read(there, copy.document_id).content, "# v2");
     assert.deepEqual(
-      progress.documents(there).find((d) => d.document_id === copy.document_id)
+      list.documents(there).find((d) => d.document_id === copy.document_id)
         ?.from,
       {
         kind: "copy",
@@ -64,7 +66,7 @@ test("a document sent to another Work arrives as a copy of its latest version or
       },
     );
     assert.deepEqual(
-      progress.documents(here).find((d) => d.document_id === plan)?.sent,
+      list.documents(here).find((d) => d.document_id === plan)?.sent,
       [{ work_id: there, work: "저기", document_id: copy.document_id }],
     );
     assert.equal(docs.list(here).length, 2);
@@ -93,7 +95,7 @@ test("a document sent to another Work arrives as a copy of its latest version or
     assert.equal(progress.list(there, plan)[0].status, "review");
     assert.equal(docs.locate(plan), there);
     assert.deepEqual(
-      progress.documents(there).find((d) => d.document_id === plan)?.from,
+      list.documents(there).find((d) => d.document_id === plan)?.from,
       {
         kind: "move",
         work_id: here,
@@ -103,7 +105,7 @@ test("a document sent to another Work arrives as a copy of its latest version or
       },
     );
     assert.deepEqual(
-      progress.moved(here).map(({ sent_at, ...row }) => row),
+      list.moved(here).map(({ sent_at, ...row }) => row),
       [{ document_id: plan, name: "plan.md", work_id: there, work: "저기" }],
     );
     assert.deepEqual(tasks.read(here, card).record.refs, [
@@ -114,7 +116,7 @@ test("a document sent to another Work arrives as a copy of its latest version or
     const note = docs.register(here, "review", notePath).document_id;
     docs.setRefs(here, note, [{ kind: "doc", value: plan, title: "" }]);
     assert.deepEqual(
-      progress.documents(here).find((d) => d.document_id === note)?.refs,
+      list.documents(here).find((d) => d.document_id === note)?.refs,
       [{ kind: "doc", value: plan, title: "", name: "plan.md" }],
     );
 

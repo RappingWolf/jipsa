@@ -1,6 +1,5 @@
 import {
   $,
-  agentName,
   button,
   element,
   error,
@@ -9,10 +8,14 @@ import {
   notice,
   rpc,
   selected,
-  sessionTitle,
   setListing,
   setSelected,
 } from "./common.js";
+import {
+  agentName,
+  agentOptions,
+  sessionTitle,
+} from "./conversations/names.js";
 import { dock, dockDrop, dockOpenSession } from "./dock.js";
 import { activeDocumentWork } from "./documents/index.js";
 import { configureSessionHandoff, handoffSessionInput } from "./handoff.js";
@@ -39,10 +42,11 @@ import {
   startedBefore,
 } from "./packages/agents/shared.js";
 import {
+  conversationTitleMaxLength,
+  sessionMarkBadges,
   sessionMarkNames,
   sessionMarks,
 } from "./packages/conversations/shared.js";
-import { conversationTitleMaxLength } from "./packages/contracts/shared.js";
 import { defaultTerminalSize } from "./packages/terminal/shared.js";
 import { stepBoardShowAgent } from "./step-board/index.js";
 import { stepBoardOpen } from "./step-board/pane.js";
@@ -64,16 +68,18 @@ import {
   permissionKept,
 } from "./terminal/permission.js";
 import { terminalColors } from "./terminal/appearance.js";
-import { glanceShown } from "./glance.js";
+import { glanceShown, glanceTitles } from "./glance.js";
 import { openTeammate } from "./terminal/teammates.js";
 import {
-  chooseSessionWork,
   drawWorks,
-  firstPromptEdited,
   openContinueWork,
   openLinkWork,
   selectedWork,
 } from "./works/index.js";
+import {
+  chooseSessionWork,
+  firstPromptEdited,
+} from "./conversations/first-message.js";
 import { date, elapsed, shortTime } from "./time.js";
 export let defaultCwd, homeDirectory;
 let agentModels = {};
@@ -111,6 +117,10 @@ export async function refresh() {
   } finally {
     refreshPromise = null;
   }
+}
+export async function latestSession(id) {
+  await refresh();
+  return listing.sessions.find((session) => session.id === id);
 }
 export function refreshAndDraw() {
   signature = "";
@@ -207,13 +217,7 @@ export function draw() {
     glance = glanceShown(),
     shown = board || glance ? null : s;
   $("agent-label").textContent = glance
-    ? t(
-        glance === "prs"
-          ? "PR 명단"
-          : glance === "daily"
-            ? "당일 보고"
-            : "주간 보고",
-      )
+    ? t(glanceTitles[glance])
     : board
       ? t("업무 보드")
       : s
@@ -356,15 +360,10 @@ export function sessionButton(s) {
   }
   line.append(" · " + agentName(s.agent));
   b.append(line);
-  if (s.mark === "reference" || s.mark === "unneeded") {
+  if (sessionMarkBadges[s.mark])
     b.append(
-      element(
-        "span",
-        t(s.mark === "reference" ? "★ 참고용" : "불필요"),
-        "session-badge " + s.mark,
-      ),
+      element("span", t(sessionMarkBadges[s.mark]), "session-badge " + s.mark),
     );
-  }
   const row = element("div", undefined, "session-row");
   row.dataset.session = s.id;
   row.dataset.mark = s.mark || "normal";
@@ -628,6 +627,7 @@ function updateEfforts(effort = "") {
 $("new-session-title").placeholder = t("비워 두면 자동으로 붙습니다");
 $("new-session-title").maxLength = $("session-title").maxLength =
   conversationTitleMaxLength;
+$("agent").replaceChildren(...agentOptions());
 $("agent").onchange = () => updateModels();
 const newPermission = () =>
   fillPermissions(

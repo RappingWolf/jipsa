@@ -106,9 +106,7 @@ test("saved work launches no AI; preview equals immutable prompt for both provid
       repo.close();
       repo = new SqliteRepository(join(dir, "db"));
       assert.deepEqual(repo.rows("sessions"), before);
-      assert.deepEqual(repo.rows("works"), [
-        { ...work, kind: "dev", show_deploy_tag: 1 },
-      ]);
+      assert.deepEqual(repo.rows("works"), [{ ...work, show_deploy_tag: 1 }]);
     }
     await assert.rejects(
       new Workspace(repo).dispatch("session", {

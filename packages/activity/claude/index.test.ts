@@ -645,3 +645,20 @@ test("the Work guide Jipsa adds to a new conversation's first message is not par
   );
   rmSync(root, { recursive: true });
 });
+
+test("a first message saved by an earlier build keeps losing its guide after the guide's wording changes", () => {
+  const { root, file, activity } = transcript();
+  writeFileSync(
+    file,
+    user(
+      0,
+      "로그인 화면을 고쳐 주세요\n\n1. Several conversations handle one Work, in turn or together, and an earlier rule.\n2. An earlier second rule.",
+      { origin: { kind: "human" } },
+    ) + answer(5, "고쳤어요"),
+  );
+  assert.deepEqual(
+    activity.boards(session).map((b) => b.question),
+    ["로그인 화면을 고쳐 주세요"],
+  );
+  rmSync(root, { recursive: true });
+});

@@ -7,6 +7,21 @@ export const documentKinds = {
   test_log: "테스트 결과",
   goal: "목표",
 };
+export const documentKindRules: Record<
+  keyof typeof documentKinds,
+  { single: boolean }
+> = {
+  plan: { single: false },
+  spec: { single: false },
+  report: { single: false },
+  code: { single: false },
+  review: { single: false },
+  test_log: { single: false },
+  goal: { single: true },
+};
+export function documentSingle(kind: string) {
+  return !!documentKindRules[kind as keyof typeof documentKinds]?.single;
+}
 export const documentStates = {
   draft: "작성 중",
   review: "검토 필요",
@@ -15,17 +30,59 @@ export const documentStates = {
   superseded: "대체됨",
   obsolete: "폐기됨",
 };
+export const documentStartState: keyof typeof documentStates = "draft";
+export const documentUnrecorded = "unrecorded";
 export const documentStateRules: Record<
   keyof typeof documentStates,
-  { retired: boolean; needsReason: boolean; needsPerson: boolean }
+  {
+    retired: boolean;
+    needsReason: boolean;
+    needsPerson: boolean;
+    quickFilter: boolean;
+  }
 > = {
-  draft: { retired: false, needsReason: false, needsPerson: false },
-  review: { retired: false, needsReason: false, needsPerson: false },
-  ready: { retired: false, needsReason: true, needsPerson: false },
-  adopted: { retired: false, needsReason: false, needsPerson: true },
-  superseded: { retired: true, needsReason: true, needsPerson: false },
-  obsolete: { retired: true, needsReason: true, needsPerson: false },
+  draft: {
+    retired: false,
+    needsReason: false,
+    needsPerson: false,
+    quickFilter: false,
+  },
+  review: {
+    retired: false,
+    needsReason: false,
+    needsPerson: false,
+    quickFilter: false,
+  },
+  ready: {
+    retired: false,
+    needsReason: true,
+    needsPerson: false,
+    quickFilter: false,
+  },
+  adopted: {
+    retired: false,
+    needsReason: false,
+    needsPerson: true,
+    quickFilter: true,
+  },
+  superseded: {
+    retired: true,
+    needsReason: true,
+    needsPerson: false,
+    quickFilter: false,
+  },
+  obsolete: {
+    retired: true,
+    needsReason: true,
+    needsPerson: false,
+    quickFilter: false,
+  },
 };
+export const documentSendModes = {
+  copy: "사본 · 최신 판만 보냅니다",
+  move: "옮기기 · 모든 판·상태·메모를 옮깁니다",
+};
+export type DocumentSendMode = keyof typeof documentSendModes;
 export const documentStatusActors = {
   user: "사용자",
   cli: "AI·CLI",
@@ -35,7 +92,7 @@ export function documentRetired(status: string) {
   return !!documentStateRules[status as keyof typeof documentStates]?.retired;
 }
 export function documentSendable(doc: { kind: string }) {
-  return doc.kind !== ("goal" satisfies keyof typeof documentKinds);
+  return !documentSingle(doc.kind);
 }
 export function isHtmlDocument(name: string) {
   return /\.html?$/i.test(name);
@@ -67,6 +124,17 @@ export function linkEnd(link: string) {
 export const documentNoteMaxLength = 4000;
 export const documentQuoteMaxLength = 2000;
 export const documentEvidenceMaxLength = 4000;
+export const documentFolderMaxLength = 40;
+export const drawingSendMax = 40;
+export const drawingsMax = 300;
+export const documentPurposeMaxLength = 120;
+export const documentRefsMax = 30;
+export const documentRefTitleMaxLength = 200;
+export const documentNotesSendMax = 20;
+export const documentDiffMaxLines = 100000;
+export const documentDiffMaxRows = 2000;
+export const documentDiffMaxCharacters = 256000;
+export const documentDiffLineMaxLength = 4000;
 export function documentFinder(root: () => Node, skip: string) {
   let ranges: Range[] = [],
     at = 0,

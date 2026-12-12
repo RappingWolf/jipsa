@@ -1,4 +1,8 @@
 import { withTyping } from "../../tasks/typing.mjs";
+import {
+  conversationRenamedMeanwhile,
+  saveConversationName,
+} from "../../packages/conversations/shared.js";
 
 /**
  * @param {{
@@ -40,16 +44,17 @@ export function mountConversationRename({
     event.preventDefault();
     if (!target) return;
     try {
-      await request("rename_session", { ...target, title: view.title.value });
-      view.dialog.close();
-      await changed();
-    } catch (e) {
-      const now =
-        /** @type {{code?: string}} */ (e).code === "CONFLICT" &&
-        (await latest(target.session));
-      if (!now || now.version === target.session_version) return error(e);
+      const now = await saveConversationName(
+        request,
+        latest,
+        { ...target, title: view.title.value },
+        shown,
+      );
+      if (!now) {
+        view.dialog.close();
+        return await changed();
+      }
       target.session_version = now.version;
-      if ((now.title || "") === shown) return submit(event);
       view.title.value = withTyping(
         now.title || "",
         shown,
@@ -57,11 +62,9 @@ export function mountConversationRename({
         " ",
       );
       shown = now.title || "";
-      error(
-        Error(
-          "그 사이 대화 이름이 바뀌어 저장하지 못했습니다. 바뀐 이름과 쓰던 이름을 함께 남겨 두었으니 확인하고 다시 저장해 주세요",
-        ),
-      );
+      error(Error(conversationRenamedMeanwhile));
+    } catch (e) {
+      error(e);
     }
   };
   view.form.onsubmit = submit;

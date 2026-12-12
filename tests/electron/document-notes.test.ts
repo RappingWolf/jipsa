@@ -114,17 +114,16 @@ test("notes and handoff enforce Work/document scope and input limits with exact 
       assert.throws(() => f.docs.saveNote(work, id, 1, text));
     assert.throws(() => f.docs.saveNote(work, id, 1, "x", "a".repeat(2001)));
     assert.throws(() => f.docs.saveNote(work, id, 99, "x"));
-    const command = "'/tmp/work cli'";
-    const make = (ids: string[]) => f.docs.notesPrompt(work, id, ids, command);
+    const make = (ids: string[]) => f.docs.notesPrompt(work, id, ids);
     for (const ids of [[], ["missing"], [note.id, note.id]])
       assert.throws(() => make(ids));
     assert.throws(() =>
-      f.docs.notesPrompt(work, f.second.document_id, [note.id], command),
+      f.docs.notesPrompt(work, f.second.document_id, [note.id]),
     );
     writeFileSync(f.file, "latest");
     f.docs.register(work, "plan", f.file);
     const prompt = make([note.id]).prompt;
-    assert.ok(prompt.includes(command + " read " + id + " 1"));
+    assert.ok(prompt.includes("jipsa read " + id + " 1"));
     assert.ok(prompt.includes("과거 버전 기준"));
     assert.ok(prompt.includes(note.text));
     assert.ok(prompt.includes(note.quote));
@@ -132,7 +131,7 @@ test("notes and handoff enforce Work/document scope and input limits with exact 
     assert.ok(prompt.includes("--document " + id));
     assert.ok(
       f.docs
-        .notesPrompt(work, id, [note.id], command, "en")
+        .notesPrompt(work, id, [note.id], "en")
         .prompt.includes("older version"),
     );
     const large = Array.from(
@@ -189,7 +188,6 @@ test("v10 migration backs up and preserves every prior row with version-linked n
                     ...row,
                     status: "active",
                     version: 1,
-                    kind: "dev",
                     show_deploy_tag: 1,
                   }
                 : table === "improvements"
@@ -292,7 +290,7 @@ test("line anchors preserve exact location in repeated text and reject invalid o
     );
     assert.ok(
       f.docs
-        .notesPrompt(f.work.id, d.document_id, [note.id], "jipsa")
+        .notesPrompt(f.work.id, d.document_id, [note.id])
         .prompt.includes("L3"),
     );
     const changed = f.docs.saveNote(
@@ -480,8 +478,7 @@ test("the AI reads the notes on a document, adds one to a source line or the who
     const [asked] = f.docs.notes(f.work.id, f.first.document_id);
     assert.deepEqual([asked.reply, asked.replied], [null, null]);
     assert.match(
-      f.docs.notesPrompt(f.work.id, f.first.document_id, [asked.id], "jipsa")
-        .prompt,
+      f.docs.notesPrompt(f.work.id, f.first.document_id, [asked.id]).prompt,
       new RegExp(`메모ID ${asked.id}[\\s\\S]*jipsa note reply 메모ID`),
     );
     const replied = run("note", "reply", asked.id, "약속 문장을 고쳤습니다");

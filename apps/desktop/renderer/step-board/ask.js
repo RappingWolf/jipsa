@@ -2,6 +2,10 @@ import { $, element, rpc } from "../common.js";
 import { renderDocumentMarkdown } from "../documents/markdown.js";
 import { languageText } from "../i18n.js";
 import {
+  stepBoardAskMinutes,
+  stepBoardQuestionMaxLength,
+} from "../packages/contracts/shared.js";
+import {
   stepBoardCurrent,
   stepBoardIndex,
   stepBoardSession,
@@ -91,8 +95,8 @@ export function drawBoardAsk() {
           element(
             "p",
             languageText(
-              "복제한 대화가 답을 쓰는 중입니다. 최대 4분 걸립니다.",
-              "The copied conversation is answering. This takes up to 4 minutes.",
+              `복제한 대화가 답을 쓰는 중입니다. 최대 ${stepBoardAskMinutes}분 걸립니다.`,
+              `The copied conversation is answering. This takes up to ${stepBoardAskMinutes} minutes.`,
             ),
             "muted",
           ),
@@ -104,6 +108,7 @@ $("step-board-ask-text").oninput = (event) => {
   const target = stepBoardAskTarget();
   if (target) stepBoardDrafts.set(target.key, event.currentTarget.value);
 };
+$("step-board-ask-text").maxLength = stepBoardQuestionMaxLength;
 $("step-board-ask-text").placeholder = languageText(
   "이 단계에서 무엇을 왜 했는지 물어보세요",
   "Ask what was done here and why",

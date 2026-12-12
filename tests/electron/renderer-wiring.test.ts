@@ -6,45 +6,84 @@ import { join } from "node:path";
 import * as ts from "typescript";
 import {
   Request,
+  commitHashMaxLength,
+  commitHashMinLength,
   dailyWidths,
   requests,
   serviceNameMaxLength,
 } from "../../packages/contracts";
 import {
   documentEvidenceMaxLength,
+  documentFolderMaxLength,
   documentKinds,
+  documentNotesSendMax,
+  documentPurposeMaxLength,
+  documentRefTitleMaxLength,
+  documentRefsMax,
   documentNoteMaxLength,
   documentQuoteMaxLength,
+  documentSendModes,
   documentStates,
+  drawingSendMax,
+  drawingsMax,
 } from "../../packages/documents/shared";
-import { workStatuses, workStatusNames } from "../../packages/works/shared";
-import { memoMaxLength } from "../../packages/memos/shared";
-import { sessionMarkNames } from "../../packages/conversations/shared";
 import {
+  workBriefMaxLength,
+  workReferencesMax,
+  workStatuses,
+  workStatusNames,
+  workTitleMaxLength,
+} from "../../packages/works/shared";
+import { memoMaxLength, memoOpacityMin } from "../../packages/memos/shared";
+import {
+  conversationTitleMaxLength,
+  sessionMarkBadges,
+  sessionMarkNames,
+} from "../../packages/conversations/shared";
+import {
+  activityAgentStates,
+  activityKinds,
+} from "../../packages/application/ports";
+import {
+  deployLinkMaxLength,
   deployNameMaxLength,
+  deployNoteMaxLength,
+  deployOrderReasonMaxLength,
   deployStateNames,
+  prStateNames,
+  deployStates,
 } from "../../packages/deploys/shared";
 import {
+  prLinkStateNames,
+  taskImageTitleMaxLength,
+  taskPlanHeadingMaxLength,
+  taskPlanHeadings,
+  taskReplyNames,
+  taskResultNames,
   taskStartStatuses,
+  taskStatuses,
   taskTextMaxLength,
   taskTitleMaxLength,
 } from "../../packages/tasks/shared";
 import {
-  conversationTitleMaxLength,
-  activityAgentStates,
-  activityKinds,
+  dailyIdMaxLength,
+  dailyTitleMaxLength,
+  firstMessageMaxLength,
   imageMaxBytes,
   noteColorNames,
   noteColors,
   noticeKeepDays,
   noticeKeepNames,
   noticeMaxCounts,
+  noticeMaxLength,
   promptMaxLength,
   reportBoardMaxColumns,
   reportCells,
   reportListMaxColumns,
+  stepBoardQuestionMaxLength,
 } from "../../packages/contracts/shared";
-import { saidLimit } from "../../packages/activity/shared";
+import { findQueryMaxLength, saidLimit } from "../../packages/activity/shared";
+import { tagMaxLength, tagsMax } from "../../packages/application/tags";
 import { loadRendererModule } from "./renderer-module";
 
 test("session renderer controls all have DOM targets after removing work panels", () => {
@@ -156,18 +195,25 @@ test("board window sends only requests the request table allows from it", () => 
     );
 });
 
+const translated = (text: string) =>
+  !/[가-힣]/.test(contractsShared.english(text));
+
 test("every Korean label a definition hands to t() has an English translation", () => {
-  const { translations } = contractsShared;
   for (const label of [
     ...Object.values(workStatusNames),
     ...Object.values(noteColorNames),
     ...Object.values(noticeKeepNames),
     ...noticeMaxCounts.map((count) => count + "개"),
     ...Object.values(sessionMarkNames),
+    ...Object.values(sessionMarkBadges).filter((badge) => badge !== null),
     ...Object.values(documentStates),
     ...Object.values(documentKinds),
+    ...Object.values(taskReplyNames),
+    ...Object.values(taskResultNames),
+    ...Object.values(documentSendModes),
+    ...Object.values(taskPlanHeadings).flat(),
   ])
-    assert.ok(translations[label], `${label} has no English translation`);
+    assert.ok(translated(label), `${label} has no English translation`);
   const packages = join(__dirname, "../../../packages");
   const labels = (readdirSync(packages, { recursive: true }) as string[])
     .filter((file) => file.endsWith(".ts"))
@@ -192,10 +238,82 @@ test("every Korean label a definition hands to t() has an English translation", 
       (label) => `${label}가 변경되었습니다. 최신 상태를 조회하세요`,
     ),
   ])
-    assert.ok(translations[message], `${message} has no English translation`);
+    assert.ok(translated(message), `${message} has no English translation`);
 });
 
-test("every error message the app can show has an English translation", () => {
+test("every label a screen table or setting hands to t() has an English translation, and every theme has its style", () => {
+  const renderer = join(__dirname, "../../apps/desktop/renderer");
+  const labels = (file: string, ...names: string[]) => {
+    const found: string[] = [],
+      seen: string[] = [];
+    const collect = (node: ts.Node) => {
+      if (
+        (ts.isStringLiteral(node) ||
+          ts.isNoSubstitutionTemplateLiteral(node)) &&
+        /[가-힣]/.test(node.text) &&
+        !ts.isBinaryExpression(node.parent)
+      )
+        found.push(node.text);
+      ts.forEachChild(node, collect);
+    };
+    const visit = (node: ts.Node) => {
+      if (
+        ts.isVariableDeclaration(node) &&
+        names.includes(node.name.getText()) &&
+        node.initializer
+      ) {
+        seen.push(node.name.getText());
+        collect(node.initializer);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(
+      ts.createSourceFile(
+        file,
+        readFileSync(join(renderer, file), "utf8"),
+        ts.ScriptTarget.ES2022,
+        true,
+      ),
+    );
+    assert.deepEqual(seen.sort(), names.sort(), file);
+    return found;
+  };
+  const { viewChoices } = loadRendererModule(
+    "settings/choices.js",
+    {},
+    {
+      localStorage: { getItem: () => null },
+      document: { documentElement: { dataset: {} } },
+    },
+  );
+  const options = (key: string): string[][] =>
+    viewChoices.find((choice: { key: string }) => choice.key === key).options;
+  for (const label of [
+    ...labels("notices.js", "choices", "names"),
+    ...labels("quick.js", "rows"),
+    ...labels("glance.js", "kinds", "sorts"),
+    ...labels("settings/menu.js", "guide"),
+    ...viewChoices.flatMap(
+      (choice: { title: string; place: string; options: string[][] }) => [
+        choice.title,
+        choice.place,
+        ...choice.options.map(([, label]) => label),
+      ],
+    ),
+    ...options("jipsa.view.glancePeriod").map(
+      ([days]) => `최근 ${Number(days) / 7}주`,
+    ),
+  ])
+    assert.ok(translated(label), `${label} has no English translation`);
+  const css = readFileSync(join(renderer, "style.css"), "utf8");
+  for (const [theme] of options("jipsa.view.theme"))
+    assert.ok(
+      css.includes(`[data-theme="${theme}"]`),
+      `theme ${theme} has no style`,
+    );
+});
+
+test("every message the app shows through fail, Error, AppError or t() has an English translation", () => {
   const { t } = loadRendererModule(
     "i18n.js",
     {
@@ -230,18 +348,28 @@ test("every error message the app can show has an English translation", () => {
     return [[null]];
   };
   const keys = Object.keys(contractsShared.translations);
+  const messageAt = new Map([
+    ["fail", 0],
+    ["Error", 0],
+    ["AppError", 1],
+    ["t", 0],
+  ]);
   let checked = 0;
-  for (const dir of ["packages", "apps/desktop/main", "apps/cli"]) {
+  for (const [dir, extension] of [
+    ["packages", ".ts"],
+    ["apps/desktop/main", ".ts"],
+    ["apps/cli", ".ts"],
+    ["apps/desktop/renderer", ".js"],
+  ]) {
     const root = join(__dirname, "../../..", dir);
     for (const file of readdirSync(root, { recursive: true }) as string[])
-      if (file.endsWith(".ts")) {
+      if (file.endsWith(extension)) {
         const visit = (node: ts.Node) => {
-          if (
+          const at =
             (ts.isCallExpression(node) || ts.isNewExpression(node)) &&
-            ["fail", "Error"].includes(node.expression.getText()) &&
-            node.arguments?.[0]
-          )
-            for (const parts of messages(node.arguments[0])) {
+            messageAt.get(node.expression.getText());
+          if (at !== undefined && at !== false && node.arguments?.[at])
+            for (const parts of messages(node.arguments[at])) {
               const filled = (sample: string) =>
                 parts.map((part) => part ?? sample).join("");
               if (!/[가-힣]/.test(filled("1"))) continue;
@@ -269,7 +397,7 @@ test("every error message the app can show has an English translation", () => {
         );
       }
   }
-  assert.ok(checked > 300);
+  assert.ok(checked > 1000);
   for (const message of [
     "요약을 적으세요",
     "체크리스트 항목을 적으세요",
@@ -302,7 +430,7 @@ test("every templated error message has an English pattern", () => {
     "대응은 4,000자 이내의 글로 적으세요",
     "메모는 4,000자, 인용은 2,000자 이내의 일반 텍스트를 사용하세요",
     "지시문이 16,000자를 넘습니다. 메모를 나누어 선택하세요",
-    "지시문은 1~16000자여야 하며 터미널 제어문자를 포함할 수 없습니다",
+    "지시문은 1~16,000자여야 하며 터미널 제어문자를 포함할 수 없습니다",
     "spec 문서에 v3 판이 없습니다. 최신 판은 v2입니다",
     "#4은 #3과 같은 칸(스토리·상태)에 있지 않습니다",
     "#3은 스토리가 아닙니다",
@@ -377,7 +505,19 @@ test("every Korean text, title, aria-label and placeholder in the window pages h
   }
 });
 
-test("every limit a translated text states is the limit its check enforces", () => {
+test("the window pages leave every input's maxlength to the script that sets it from the limit", () => {
+  for (const file of ["index.html", "step-board.html"])
+    assert.doesNotMatch(
+      readFileSync(
+        join(__dirname, "../../apps/desktop/renderer", file),
+        "utf8",
+      ),
+      /\smaxlength=/i,
+      file,
+    );
+});
+
+test("every limit a translated text states is the limit its check enforces, whatever the limit is", () => {
   const { t } = loadRendererModule(
     "i18n.js",
     {
@@ -430,7 +570,7 @@ test("every limit a translated text states is the limit its check enforces", () 
     ],
     [`이미지는 ${mb}MB 이내로 첨부하세요`, `up to ${mb} MB`],
     [
-      `지시문은 1~${promptMaxLength}자여야 하며 터미널 제어문자를 포함할 수 없습니다`,
+      `지시문은 1~${count(promptMaxLength)}자여야 하며 터미널 제어문자를 포함할 수 없습니다`,
       `1 to ${count(promptMaxLength)} characters`,
     ],
     [
@@ -446,24 +586,144 @@ test("every limit a translated text states is the limit its check enforces", () 
       `1 to ${reportBoardMaxColumns} columns`,
     ],
     [`최근 ${saidLimit}개`, `Latest ${saidLimit}`],
+    [
+      `업무 이름은 ${workTitleMaxLength}자 이내로 작성하세요`,
+      `up to ${workTitleMaxLength} characters`,
+    ],
+    [
+      `요청은 ${count(workBriefMaxLength)}자 이내로 작성하세요`,
+      `up to ${count(workBriefMaxLength)} characters`,
+    ],
+    [
+      `머지 커밋은 ${commitHashMinLength}~${commitHashMaxLength}자리 커밋 해시로 적으세요`,
+      `${commitHashMinLength} to ${commitHashMaxLength} character`,
+    ],
+    [
+      `링크는 http:// 또는 https://로 시작하는 ${deployLinkMaxLength}자 이내 주소로 적으세요`,
+      `up to ${deployLinkMaxLength} characters`,
+    ],
+    [
+      `작업 내용의 작은 제목은 ${taskPlanHeadingMaxLength}자 이내 한 줄로 쓰세요`,
+      `up to ${taskPlanHeadingMaxLength} characters`,
+    ],
+    [
+      `사진마다 파일과 ${taskImageTitleMaxLength}자 이내 한 줄 설명이 필요합니다`,
+      `up to ${taskImageTitleMaxLength} characters`,
+    ],
+    [
+      `찾을 말을 ${findQueryMaxLength}자 안으로 적으세요`,
+      `up to ${findQueryMaxLength} characters`,
+    ],
+    [
+      `질문은 제어문자 없이 ${count(stepBoardQuestionMaxLength)}자까지 입력하세요`,
+      `up to ${count(stepBoardQuestionMaxLength)} characters`,
+    ],
+    [
+      `폴더 이름은 ${documentFolderMaxLength}자 이하 한 줄이어야 합니다`,
+      `up to ${documentFolderMaxLength} characters`,
+    ],
+    [`보낼 그림을 1~${drawingSendMax}개 고르세요`, `1 to ${drawingSendMax}`],
+    [
+      `참고자료는 ${workReferencesMax}개 이내로 첨부하세요`,
+      `up to ${workReferencesMax} references`,
+    ],
+    [
+      `첫 메시지는 제어문자 없이 ${count(firstMessageMaxLength)}자까지 입력하세요`,
+      `up to ${count(firstMessageMaxLength)} characters`,
+    ],
+    [`알림은 1~${noticeMaxLength}자 한 줄로 쓰세요`, `1 to ${noticeMaxLength}`],
+    [
+      `포스트잇 ID는 영문 소문자·숫자·-로 1~${dailyIdMaxLength}자입니다`,
+      `1 to ${dailyIdMaxLength}`,
+    ],
+    [
+      `포스트잇 제목은 ${dailyTitleMaxLength}자 이내로 쓰세요`,
+      `within ${dailyTitleMaxLength} characters`,
+    ],
+    [
+      `목적은 ${documentPurposeMaxLength}자 이하 한 줄이어야 합니다`,
+      `up to ${documentPurposeMaxLength} characters`,
+    ],
+    [`관련 문서는 ${documentRefsMax}개까지입니다`, `Up to ${documentRefsMax}`],
+    [
+      `관련 문서 설명은 ${documentRefTitleMaxLength}자 이내 한 줄입니다`,
+      `up to ${documentRefTitleMaxLength} characters`,
+    ],
+    [
+      `전달할 메모를 1~${documentNotesSendMax}개 선택하세요`,
+      `1 to ${documentNotesSendMax}`,
+    ],
+    [`그림은 ${drawingsMax}개까지 저장합니다`, `Up to ${drawingsMax}`],
+    [
+      `설명은 한 줄, ${deployNoteMaxLength}자 이내로 적으세요`,
+      `up to ${deployNoteMaxLength} characters`,
+    ],
+    [`태그는 1~${tagMaxLength}자 한 줄이어야 합니다`, `1 to ${tagMaxLength}`],
+    [`태그는 ${tagsMax}개까지 붙일 수 있습니다`, `Up to ${tagsMax}`],
+    [
+      `메모 투명도는 ${memoOpacityMin}에서 1 사이로 보내세요`,
+      `from ${memoOpacityMin} to 1`,
+    ],
+    [
+      `순서 사유는 ${deployOrderReasonMaxLength}자 이내로 적으세요`,
+      `up to ${deployOrderReasonMaxLength} characters`,
+    ],
+    [
+      `대응은 ${count(documentNoteMaxLength)}자 이내의 글로 적으세요`,
+      `up to ${count(documentNoteMaxLength)} characters`,
+    ],
   ])
-    assert.ok(
-      t(korean).includes(english),
-      `${korean} translates to ${t(korean)}, not ${english}`,
-    );
+    for (const limit of [
+      (text: string) => text,
+      (text: string) =>
+        text.replace(/\d+(?:[.,]\d+)*/g, (n) =>
+          n.includes(",")
+            ? count(Number(n.replace(/,/g, "")) + 1)
+            : String(Number(n) + 1),
+        ),
+    ])
+      assert.ok(
+        t(limit(korean)).includes(limit(english)),
+        `${limit(korean)} translates to ${t(limit(korean))}, not ${limit(english)}`,
+      );
 });
 
-test("every memo colour, Work status, deploy state and document state has its own style", () => {
+test("every text that lists the image formats names each format the image check accepts", () => {
+  const root = join(__dirname, "../../..");
+  const lines = ["apps", "packages"].flatMap((dir) =>
+    (readdirSync(join(root, dir), { recursive: true }) as string[])
+      .filter(
+        (file) => /\.(ts|js|mjs|html)$/.test(file) && !/\.test\./.test(file),
+      )
+      .flatMap((file) =>
+        readFileSync(join(root, dir, file), "utf8").split("\n"),
+      )
+      .filter((line) => /PNG, JPEG/.test(line)),
+  );
+  assert.ok(lines.length >= 5, lines.join("\n"));
+  for (const line of lines)
+    for (const type of Object.values(contractsShared.imageMimeTypes))
+      assert.ok(
+        line.toUpperCase().includes(type.split("/")[1].toUpperCase()),
+        `${type} missing from: ${line.trim()}`,
+      );
+});
+
+test("every memo colour, Work status, deploy state, document state, Task status and PR state has its own style", () => {
   const css = readFileSync(
     join(__dirname, "../../apps/desktop/renderer/style.css"),
     "utf8",
   );
   const base = css.match(/\[data-color\] \{\s*--paper: var\(--memo-(\w+)\)/);
   for (const color of noteColors)
-    assert.ok(
-      color === base?.[1] || css.includes(`[data-color="${color}"]`),
-      `memo colour ${color} has no style`,
-    );
+    for (const selector of [
+      `[data-color="${color}"]`,
+      `.daily-calendar [data-tone="${color}"]`,
+    ])
+      assert.ok(
+        color === base?.[1] || css.includes(selector),
+        `memo colour ${color} has no ${selector} style`,
+      );
   const styled = (block: string, member: string) =>
     new RegExp(
       `\\.${block}(?:\\.${member}\\b|:is\\([^)]*\\.${member}\\b)`,
@@ -477,6 +737,32 @@ test("every memo colour, Work status, deploy state and document state has its ow
     assert.ok(styled("state-badge", status), `Work ${status} has no style`);
   for (const state of Object.keys(deployStateNames))
     assert.ok(styled("deploy-badge", state), `deploy ${state} has no style`);
+  const marked = (block: string, state: string) =>
+    new RegExp(`\\.${block}(?![\\w-])[^{}]*\\.${state}(?![\\w-])`).test(css);
+  for (const state of Object.keys(deployStateNames).filter(
+    (state) => state !== "pending",
+  ))
+    assert.ok(
+      marked("deploy-chip", state),
+      `deploy-chip ${state} has no style`,
+    );
+  for (const state of deployStates.filter((state) => state !== "pending"))
+    for (const block of [
+      "deploy-svc-chip",
+      "deploy-node",
+      "deploy-service",
+      "deploy-item-service",
+      "deploy-progress i",
+      "deploy-state",
+    ])
+      assert.ok(marked(block, state), `${block} ${state} has no style`);
+  for (const state of Object.keys(deployStateNames).filter(
+    (state) => state !== "deployed",
+  ))
+    assert.ok(
+      marked("deploy-item > small", state),
+      `deploy item ${state} has no style`,
+    );
   for (const state of Object.keys(documentStates))
     for (const block of ["state-badge", "document-status-button"])
       assert.equal(
@@ -484,6 +770,22 @@ test("every memo colour, Work status, deploy state and document state has its ow
         state !== "draft",
         `${block} for document ${state} is styled wrongly`,
       );
+  for (const status of taskStatuses)
+    assert.ok(
+      status === "backlog" || css.includes(`[data-status="${status}"]`),
+      `Task ${status} has no style`,
+    );
+  for (const state of [
+    ...Object.keys(prStateNames),
+    ...Object.keys(prLinkStateNames),
+  ])
+    assert.ok(
+      ["open", "out"].includes(state) ||
+        new RegExp(
+          `\\.pr-state(?::is\\([^)]*)?\\[data-state="${state}"\\]`,
+        ).test(css),
+      `PR ${state} has no style`,
+    );
 });
 
 test("every step kind and subagent state has its step board and session list wording", () => {
@@ -492,12 +794,15 @@ test("every step kind and subagent state has its step board and session list wor
     {
       "../common.js": { exposeToScripts() {} },
       "../i18n.js": {},
+      "../time.js": {},
     },
   );
   assert.deepEqual(
     Object.keys(stepBoardKinds).sort(),
     [...activityKinds].sort(),
   );
+  for (const [kind, words] of Object.entries(stepBoardKinds))
+    assert.ok((words as { codexSource?: string }).codexSource, kind);
   assert.deepEqual(
     Object.keys(stepBoardAgentWords).sort(),
     [...activityAgentStates].sort(),
@@ -516,10 +821,15 @@ test("every step kind and subagent state has its step board and session list wor
 });
 
 test("a gap the step board prints between two clock times is the difference of the whole seconds shown, and a real sub-second span stays under a second", () => {
-  const { stepBoardBetween } = loadRendererModule("step-board/model.js", {
-    "../common.js": { exposeToScripts() {} },
-    "../i18n.js": { languageText: (ko: string) => ko },
-  });
+  const i18n = { languageText: (ko: string) => ko },
+    { stepBoardBetween } = loadRendererModule("step-board/model.js", {
+      "../common.js": { exposeToScripts() {} },
+      "../i18n.js": i18n,
+      "../time.js": loadRendererModule("time.js", {
+        "./common.js": { exposeToScripts() {} },
+        "./i18n.js": i18n,
+      }),
+    });
   assert.deepEqual(
     [
       stepBoardBetween(10.9, 18.2),
@@ -529,6 +839,70 @@ test("a gap the step board prints between two clock times is the difference of t
       stepBoardBetween(0.6, 90.1),
     ],
     ["8초", "1초 미만", "1초 미만", "1초 미만", "1분 30초"],
+  );
+});
+
+test("a screen that sends the person to a setting names the Settings section that setting is in", () => {
+  const { viewChoices } = loadRendererModule(
+      "settings/choices.js",
+      {},
+      {
+        document: { documentElement: { dataset: {} } },
+        localStorage: { getItem: () => null },
+      },
+    ),
+    glance = readFileSync(
+      join(__dirname, "../../apps/desktop/renderer/glance.js"),
+      "utf8",
+    );
+  assert.equal(
+    glance.match(/기본 기간은 설정 › (\S+)에서/)?.[1],
+    viewChoices.find(
+      (choice: { key: string }) => choice.key === "jipsa.view.glancePeriod",
+    ).place,
+  );
+});
+
+test("the screens and the document frame ask commandKey whether the command key is held instead of deciding it again", () => {
+  const app = join(__dirname, "../../apps/desktop"),
+    files = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory()
+          ? entry.name === "packages"
+            ? []
+            : files(join(dir, entry.name))
+          : /\.(js|ts)$/.test(entry.name)
+            ? [join(dir, entry.name)]
+            : [],
+      );
+  assert.deepEqual(
+    [...files(join(app, "renderer")), ...files(join(app, "main"))].filter(
+      (file) =>
+        /mac\s*\?\s*"?[\w.]*metaKey|metaKey \|\| [\w.]*ctrlKey\)/.test(
+          readFileSync(file, "utf8"),
+        ),
+    ),
+    [],
+  );
+});
+
+test("every terminal on screen is built by createTerminal, so the side panel gets the same links and input handling as the center", () => {
+  const root = join(__dirname, "../../apps/desktop/renderer"),
+    files = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory()
+          ? files(join(dir, entry.name))
+          : entry.name.endsWith(".js")
+            ? [join(dir, entry.name)]
+            : [],
+      );
+  assert.deepEqual(
+    files(root).flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(/new Terminal\(/g)].map(() =>
+        file.slice(root.length + 1),
+      ),
+    ),
+    ["terminal/index.js"],
   );
 });
 
@@ -571,4 +945,25 @@ test("the renderer sends only requests the request table defines", () => {
           Object.hasOwn(requests, action),
           `${file} sends unknown request ${action}`,
         );
+});
+test("every daily report kind has a body on the daily report screen", () => {
+  const { reportBodies } = loadRendererModule("daily.js", {
+    "./common.js": { exposeToScripts: () => {} },
+    "./i18n.js": {},
+    "./memos/index.js": {},
+    "./packages/contracts/shared.js": contractsShared,
+    "./packages/documents/shared.js": {},
+    "./tasks/decisions.js": {},
+    "./tasks/index.js": {},
+    "./tasks/card-parts.js": {},
+    "./packages/tasks/shared.js": {},
+    "./terminal/index.js": {},
+    "./links.js": {},
+    "./conversations/names.js": {},
+    "./time.js": {},
+  });
+  assert.deepEqual(
+    Object.keys(reportBodies).sort(),
+    [...contractsShared.reportKinds].sort(),
+  );
 });

@@ -1,19 +1,10 @@
 import { t } from "./i18n.js";
-import { agents } from "./packages/agents/shared.js";
 import { firstCalendarDate } from "./packages/contracts/shared.js";
 /** @type {(id: string) => any} */
 export const $ = (id) => document.getElementById(id);
 window.confirm = (message) => window.jipsa.confirm(message);
 export const refreshEvery = 2500;
 export const mac = /Mac/.test(navigator.platform);
-export const documentWindow = new URLSearchParams(location.search).get(
-  "document",
-);
-if (documentWindow) {
-  Storage.prototype.setItem = () => {};
-  Storage.prototype.removeItem = () => {};
-  document.documentElement.dataset.window = "document";
-}
 export let build,
   selected = null,
   listing = { sessions: [] };
@@ -194,27 +185,8 @@ export let rpc = async (action, data = {}) => {
     });
   return response.value;
 };
-export function workTitle(id) {
-  return listing.works?.find((w) => w.id === id)?.title ?? t("업무 없는 대화");
-}
-export function conversationPlace(session, work = session.work_id) {
-  return workTitle(work) + " › " + sessionTitle(session);
-}
-export function agentName(agent) {
-  return !agents[agent].cli
-    ? t("터미널")
-    : agent[0].toUpperCase() + agent.slice(1);
-}
-export function sessionTitle(s) {
-  return (
-    s.title ||
-    (!agents[s.agent].cli
-      ? t("터미널") + " · "
-      : s.agent.toUpperCase() + t(" 대화 · ")) + s.id.slice(-6)
-  );
-}
 exposeToScripts(
-  { $, error, sessionTitle },
+  { $, error },
   {
     build: () => build,
     listing: () => listing,

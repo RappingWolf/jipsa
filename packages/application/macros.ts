@@ -1,14 +1,14 @@
 import {
   Data,
+  cliName,
   fail,
   isOneLine,
-  isPlainText,
   macroDescriptionMaxLength,
   macroNameMaxLength,
-  promptMaxLength,
   required,
 } from "../contracts";
 import { Repository, MacroRepository, UserMacro } from "./ports";
+import { validatePromptText } from "./prompt-text";
 import { workReferences } from "../works";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -199,17 +199,6 @@ export function seedMacroExamplesFile(
   if (JSON.stringify(seeded) !== JSON.stringify(now))
     writeFileSync(file, JSON.stringify(now));
 }
-export function validateMacroText(value: unknown): asserts value is string {
-  if (
-    typeof value !== "string" ||
-    !value.trim() ||
-    value.length > promptMaxLength ||
-    !isPlainText(value)
-  )
-    fail(
-      `지시문은 1~${promptMaxLength}자여야 하며 터미널 제어문자를 포함할 수 없습니다`,
-    );
-}
 export function readUserMacro(
   repo: MacroRepository,
   id: string,
@@ -242,7 +231,7 @@ export function saveUserMacro(repo: MacroRepository, data: Data) {
     typeof data.include_context !== "boolean"
   )
     fail("매크로 이름·설명·업무 안내 설정을 확인하세요");
-  validateMacroText(data.instruction);
+  validatePromptText(data.instruction);
   const now = Date.now() / 1000;
   const macro: UserMacro = {
     id: previous?.id ?? "custom:" + randomUUID(),
@@ -260,29 +249,25 @@ export function deleteUserMacro(repo: MacroRepository, id: string) {
   readUserMacro(repo, id);
   repo.deleteMacro(id);
 }
-export function macroPrompt(
-  repo: Repository & MacroRepository,
-  data: Data,
-  command: string,
-) {
+export function macroPrompt(repo: Repository & MacroRepository, data: Data) {
   const work = data.work_id
     ? (repo.rows("works", { id: data.work_id })[0] ??
       fail("업무를 찾을 수 없습니다", "WORK_NOT_FOUND"))
     : null;
   const en = data.language === "en";
   const context = en
-    ? `Read the work brief, document list and Tasks with this Work CLI; read only needed document IDs.\nWork CLI: ${command} (work | list | board | read ID [VERSION]).`
-    : `아래 업무 CLI의 work·list·board로 요청·자료 목록·Task를 읽고, 필요한 문서만 read ID [VERSION]으로 읽으세요.\n업무 CLI: ${command}`;
+    ? `Read the work brief, document list and Tasks with this Work CLI; read only needed document IDs.\nWork CLI: ${cliName} (work | list | board | read ID [VERSION]).`
+    : `아래 업무 CLI의 work·list·board로 요청·자료 목록·Task를 읽고, 필요한 문서만 read ID [VERSION]으로 읽으세요.\n업무 CLI: ${cliName}`;
   const macro = readUserMacro(repo, required(data, "macro_id"), data.language);
   const none = en
-    ? `This conversation has no Work. If a step needs a board or Work documents, ask the person before creating one with ${command} work new "Work name" --brief "what it is for".`
-    : `이 대화에는 업무가 없습니다. 보드나 업무 문서가 필요한 단계가 오면 사람에게 먼저 묻고 ${command} work new "업무 이름" --brief "무슨 일인지"로 만드세요.`;
+    ? `This conversation has no Work. If a step needs a board or Work documents, ask the person before creating one with ${cliName} work new "Work name" --brief "what it is for".`
+    : `이 대화에는 업무가 없습니다. 보드나 업무 문서가 필요한 단계가 오면 사람에게 먼저 묻고 ${cliName} work new "업무 이름" --brief "무슨 일인지"로 만드세요.`;
   const prompt = !macro.include_context
     ? macro.instruction
     : work
       ? `${en ? "Work" : "업무"}: ${work.title}\n\n${macro.instruction}\n\n${context}`
       : `${macro.instruction}\n\n${none}`;
-  validateMacroText(prompt);
+  validatePromptText(prompt);
   return {
     id: macro.id,
     title: macro.title,
@@ -296,7 +281,7 @@ export function composeMacroPrompt(
   references: unknown,
   language: unknown,
 ) {
-  validateMacroText(text);
+  validatePromptText(text);
   const refs = workReferences(references);
   if (!refs.length) return text;
   const instruction =
@@ -313,6 +298,6 @@ export function composeMacroPrompt(
     instruction +
     "\n" +
     refs.map((ref) => ref.value).join("\n");
-  validateMacroText(prompt);
+  validatePromptText(prompt);
   return prompt;
 }

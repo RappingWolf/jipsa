@@ -1,16 +1,18 @@
 import {
   $,
-  agentName,
   button,
-  conversationPlace,
   element,
   error,
   exposeToScripts,
   listing,
   rpc,
   selected,
-  workTitle,
 } from "./common.js";
+import {
+  agentName,
+  conversationPlace,
+  workTitle,
+} from "./conversations/names.js";
 import { languageText, t } from "./i18n.js";
 import {
   noteColorOf,
@@ -19,7 +21,8 @@ import {
   noticeMaxCounts,
 } from "./packages/contracts/shared.js";
 import { selectSession } from "./terminal/index.js";
-import { ago } from "./time.js";
+import { ago, duration } from "./time.js";
+import { savedChoice } from "./settings/choices.js";
 
 const choices = {
     auto: [
@@ -63,12 +66,8 @@ const choices = {
     keep: "7",
     max: "100",
   },
-  chosen = (name) => {
-    const value = localStorage.getItem("jipsa.notices." + name);
-    return choices[name].some(([option]) => option === value)
-      ? value
-      : fallback[name];
-  },
+  chosen = (name) =>
+    savedChoice("jipsa.notices." + name, choices[name], fallback[name]),
   open = $("notices-open"),
   box = $("notices"),
   slips = $("notice-slips"),
@@ -92,14 +91,7 @@ const shown = () =>
       ? ""
       : n.took === null
         ? t("AI가 남김")
-        : n.took < 60
-          ? Math.round(n.took) + languageText("초", " s")
-          : n.took < 3600
-            ? Math.round(n.took / 60) + languageText("분", " min")
-            : Math.floor(n.took / 3600) +
-              languageText("시간 ", " h ") +
-              Math.round((n.took % 3600) / 60) +
-              languageText("분", " min"),
+        : duration(n.took),
   text = (n) =>
     n.source === "jipsa" ? t(n.text) : n.text || t("답이 왔습니다"),
   from = (n) => [where(n), agent(n)].filter(Boolean).join(" · ");

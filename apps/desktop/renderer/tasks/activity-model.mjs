@@ -1,4 +1,4 @@
-export function taskActivityGroups(record) {
+export function taskActivityGroups(record, replyMoves) {
   const history = (record.history || []).map((entry) => ({
     ...entry,
     source: "history",
@@ -15,8 +15,7 @@ export function taskActivityGroups(record) {
       before.find(
         (item) => item.kind === "question" && item.text === reply.question,
       );
-    const terminal =
-      reply.kind === "return" ? "doing" : reply.kind === "done" ? "done" : null;
+    const terminal = replyMoves[reply.kind];
     const status = before.find(
       (item) =>
         item.kind === "status" &&

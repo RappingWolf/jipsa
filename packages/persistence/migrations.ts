@@ -584,4 +584,5 @@ export const migrations: [number, (db: DatabaseSync) => void][] = [
         "ALTER TABLE memos ADD COLUMN board REAL; ALTER TABLE memos ADD COLUMN step TEXT; ALTER TABLE memos ADD COLUMN place TEXT;",
       ),
   ],
+  [51, (db) => db.exec("ALTER TABLE works DROP COLUMN kind;")],
 ];

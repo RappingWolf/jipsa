@@ -10,6 +10,7 @@ const stepBoardModel = (listing = { sessions: [] as object[] }) =>
       listing,
     },
     "../i18n.js": { languageText: (ko: string) => ko, uiLanguage: "ko" },
+    "../time.js": {},
   });
 
 test("a failed step of any kind is shown as failed on the step board, not only a failed command", () => {

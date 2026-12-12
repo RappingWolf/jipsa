@@ -1,5 +1,9 @@
-import { Data, activityAgentStates, activityKinds } from "../contracts";
-import { documentStates, documentStatusActors } from "../documents";
+import { Data } from "../contracts";
+import {
+  type DocumentSendMode,
+  documentStates,
+  documentStatusActors,
+} from "../documents";
 export const repositoryTables = [
   "sessions",
   "works",
@@ -59,7 +63,7 @@ export interface DocumentVersion {
   refs?: { kind: "doc" | "link"; value: string; title: string }[];
 }
 export interface DocumentTransfer {
-  kind: "copy" | "move";
+  kind: DocumentSendMode;
   from_work_id: string;
   from_document_id: string;
   from_version: number;
@@ -172,6 +176,16 @@ export interface DocumentStatusRepository {
   ): void;
 }
 
+export const activityKinds = [
+  "read",
+  "edit",
+  "search",
+  "command",
+  "web",
+  "agent",
+  "other",
+] as const;
+export const activityAgentStates = ["working", "done", "stopped"] as const;
 export type ActivityKind = (typeof activityKinds)[number];
 export interface ActivityAgent {
   id: string;

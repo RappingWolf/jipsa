@@ -1,6 +1,6 @@
-import { element } from "../common.js";
-import { t } from "../i18n.js";
-import { prStateName } from "./pr-state.js";
+import { element } from "./common.js";
+import { t } from "./i18n.js";
+import { prStateName } from "./tasks/pr-state.js";
 
 export function pressable(node, run) {
   node.setAttribute("role", "button");

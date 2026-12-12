@@ -81,7 +81,7 @@ function enlargeDocumentDiagram(svg, width) {
   dialog.showModal();
 }
 export function openDocumentLink(href, work) {
-  const open = /** @type {any} */ (window).activateTerminalLink,
+  const open = /** @type {any} */ (window).openLink,
     link = taskLinksOf(href, work);
   if (open) open({ metaKey: true }, link);
   else window.jipsa.open(link).catch(error);

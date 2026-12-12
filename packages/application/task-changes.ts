@@ -2,18 +2,20 @@ import { isDeepStrictEqual } from "node:util";
 import { Data, fail } from "../contracts";
 import { tagList, tagName } from "./tags";
 import {
+  TaskActor,
   TaskReplyKind,
   TaskStatus,
   WorkTask,
   checkReport,
-  checkSubtasks,
+  checkStatus,
   moveTask,
   taskDue,
   taskTicket,
   taskReplyKinds,
+  taskReplyMoves,
+  taskNewStatus,
   taskClosed,
   taskStartStatuses,
-  taskStatusRules,
   taskText,
   taskTitle,
   taskType,
@@ -45,7 +47,7 @@ export class TaskChanges extends TaskBoard {
       due = taskDue(input.due ?? ""),
       ticket = taskTicket(input.ticket ?? ""),
       why = taskText(input.why ?? "", "왜 하는지"),
-      status = input.status ?? "todo",
+      status = input.status ?? taskNewStatus,
       kind = input.kind === "story" ? "story" : "task",
       type = taskType(input.type ?? "general", kind);
     if (!taskStartStatuses.includes(status as TaskStatus))
@@ -85,7 +87,7 @@ export class TaskChanges extends TaskBoard {
     number: unknown,
     status: unknown,
     evidence: unknown,
-    actor: "user" | "cli",
+    actor: TaskActor,
     confirmed?: unknown,
     session?: string,
   ) {
@@ -222,18 +224,21 @@ export class TaskChanges extends TaskBoard {
     const body = taskText(text, "보낸 글");
     if (!taskReplyKinds.includes(kind as TaskReplyKind))
       fail("보낸 글 종류: " + taskReplyKinds.join(", "));
-    const where = typeof session === "string" && session ? session : null;
+    const where = typeof session === "string" && session ? session : null,
+      to = taskReplyMoves[kind as TaskReplyKind];
     return this.change(
       work,
       number,
       (current, now) => ({
-        ...(kind === "return"
-          ? moveTask(current, "doing", undefined, "user", now)
-          : kind === "done"
-            ? moveTask(current, "done", undefined, "user", now)
-            : kind === "cancel"
-              ? moveTask(current, "cancelled", body, "user", now)
-              : {}),
+        ...(to
+          ? moveTask(
+              current,
+              to,
+              kind === "cancel" ? body : undefined,
+              "user",
+              now,
+            )
+          : {}),
         record: {
           ...current.record,
           replies: body
@@ -327,7 +332,7 @@ export class TaskChanges extends TaskBoard {
     work: string,
     number: unknown,
     patch: (task: WorkTask, now: number) => Partial<WorkTask>,
-    meta: { by?: "user" | "cli"; text?: string; session?: string | null } = {},
+    meta: { by?: TaskActor; text?: string; session?: string | null } = {},
   ) {
     return this.repo.transaction(() => {
       const current = this.read(work, number),
@@ -361,20 +366,7 @@ export class TaskChanges extends TaskBoard {
       if (isDeepStrictEqual(next, current)) return current;
       const { work_id, record, important, ...fields } = next,
         children = this.list(work).filter((t) => t.parent === current.number);
-      checkSubtasks(next);
-      if (next.status === "done" && current.status !== "done" && !next.criteria)
-        fail("완료 조건을 적어야 완료할 수 있습니다");
-      const open = children.filter((t) => !taskClosed(t));
-      if (
-        next.status !== current.status &&
-        taskStatusRules[next.status].finished &&
-        open.length
-      )
-        fail(
-          "하위 Task가 남아 있으면 검토(review)·완료(done)로 둘 수 없습니다: " +
-            open.map((t) => "#" + t.number).join(", "),
-          "OPEN_CHILDREN",
-        );
+      checkStatus(next, current.status, children);
       if (next.story !== current.story && current.parent !== null)
         fail(
           "하위 Task는 부모 Task와 같은 스토리에 둡니다. 부모 Task를 옮기세요",

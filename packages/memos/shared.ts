@@ -1,11 +1,13 @@
 export const memoStatuses = ["open", "done"] as const;
 export type MemoStatus = (typeof memoStatuses)[number];
+export const memoOpen: MemoStatus = "open";
+export const memoDone: MemoStatus = "done";
 export const memoStatusNames: Record<MemoStatus, string> = {
   open: "미처리",
   done: "처리 완료",
 };
 export function openMemo(memo: { status?: unknown; archived?: unknown }) {
-  return !memo.archived && memo.status === ("open" satisfies MemoStatus);
+  return !memo.archived && memo.status === memoOpen;
 }
 export function memoReminder(memo: {
   status?: unknown;
@@ -13,6 +15,16 @@ export function memoReminder(memo: {
   remind_on?: unknown;
 }) {
   return openMemo(memo) && !!memo.remind_on;
+}
+export function memoInReach(
+  memo: { session_id: string | null; work_id: string | null },
+  work: string,
+  session: string,
+) {
+  return (
+    (!memo.session_id || memo.session_id === session) &&
+    (memo.work_id === null || memo.work_id === work)
+  );
 }
 export const memoAuthors = ["user", "ai"] as const;
 export type MemoAuthor = (typeof memoAuthors)[number];

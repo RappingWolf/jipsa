@@ -1,13 +1,5 @@
-import {
-  $,
-  agentName,
-  button,
-  conversationPlace,
-  element,
-  error,
-  listing,
-  rpc,
-} from "./common.js";
+import { $, button, element, error, listing, rpc } from "./common.js";
+import { agentName, conversationPlace } from "./conversations/names.js";
 import { t, uiLanguage } from "./i18n.js";
 import { saidLimit } from "./packages/activity/shared.js";
 import { selectSession } from "./terminal/index.js";

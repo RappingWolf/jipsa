@@ -1,6 +1,7 @@
 import { $, button, element, error, mac } from "../common.js";
+import { commandKey } from "../packages/contracts/shared.js";
 import { t } from "../i18n.js";
-import { memoStatuses } from "../packages/memos/shared.js";
+import { memoDone, memoOpen } from "../packages/memos/shared.js";
 import {
   changeMemo,
   memoName,
@@ -10,8 +11,7 @@ import {
   openMemos,
   remindChip,
 } from "./index.js";
-const [openMemo, doneMemo] = memoStatuses,
-  undone = element("div"),
+const undone = element("div"),
   said = element("span"),
   undo = button(t("되돌리기"), untick);
 let last = null;
@@ -28,8 +28,8 @@ function forget() {
 function untick() {
   const note = last && memoNote(last.id);
   forget();
-  if (note?.status === doneMemo)
-    changeMemo(note, { status: openMemo }).catch(error);
+  if (note?.status === memoDone)
+    changeMemo(note, { status: memoOpen }).catch(error);
 }
 function tick(note) {
   const list = $("reminders-list").getBoundingClientRect();
@@ -42,7 +42,7 @@ function tick(note) {
   undone.hidden = false;
   undone.style.left = list.left + "px";
   undone.style.top = Math.max(8, list.top - undone.offsetHeight - 6) + "px";
-  changeMemo(note, { status: doneMemo }).catch(error);
+  changeMemo(note, { status: memoDone }).catch(error);
 }
 function draw() {
   const notes = memoReminders(),
@@ -86,7 +86,7 @@ addEventListener(
       !last ||
       event.code !== "KeyZ" ||
       event.shiftKey ||
-      !(mac ? event.metaKey : event.ctrlKey) ||
+      !commandKey(event, mac) ||
       event.target.closest?.(
         ".xterm, input, textarea, select, [contenteditable], .drawing-host",
       )

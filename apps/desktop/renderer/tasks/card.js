@@ -8,7 +8,7 @@ import {
 } from "../common.js";
 import { documentVersions } from "../documents/index.js";
 import { t } from "../i18n.js";
-import { taskBoardTasks, taskBoardWork } from "./index.js";
+import { taskBoardTasks, taskBoardWork, taskShownStatus } from "./index.js";
 import { taskActivity } from "./activity.js";
 import { taskChildren } from "./card-children.js";
 import { taskSidebar } from "./card-sidebar.js";
@@ -20,6 +20,7 @@ import { taskHeader } from "./card-header.js";
 import { taskRecord } from "./card-record.js";
 import { taskFields, taskPlan } from "./card-fields.js";
 import { taskCreateForm } from "./card-create.js";
+import { taskNewStatus } from "../packages/tasks/shared.js";
 let followed = null,
   closing = null;
 export async function refreshTaskCard() {
@@ -43,7 +44,7 @@ export function openTaskCard(
     layout = element("div", undefined, "paper-layout"),
     body = element("div", undefined, "paper-body"),
     side = element("aside", undefined, "paper-sidebar");
-  paper.dataset.status = task?.record.sent ? "sent" : task?.status || "todo";
+  paper.dataset.status = task ? taskShownStatus(task) : taskNewStatus;
   paper.tabIndex = -1;
   const saving = cardSaving(task, work, versions, dialog, paper, state);
   followed = task ? saving.follow : null;

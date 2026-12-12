@@ -8,15 +8,24 @@ import { workCommandDirectory } from "../../apps/desktop/main/work-command";
 import { SqliteRepository } from "../../packages/persistence";
 import {
   Workspace,
+  guideDue,
   workGuide,
   macroCatalog,
   seedMacroExamples,
   macroPrompt,
 } from "../../packages/application";
-import { taskStatuses } from "../../packages/tasks";
+import {
+  taskClosesOnPersonWord,
+  taskStatuses,
+  taskTypes,
+} from "../../packages/tasks";
 import { loadRendererModule } from "./renderer-module";
 import { commands, groups } from "../../packages/contracts";
-import { documentKinds, documentStates } from "../../packages/documents";
+import {
+  documentKinds,
+  documentStateRules,
+  documentStates,
+} from "../../packages/documents";
 import { ActivityRecords, TranscriptActivity } from "../../packages/activity";
 import { defaultTerminalSize } from "../../packages/terminal/shared";
 import { shell } from "./fake-cli";
@@ -152,11 +161,8 @@ test("the command examples in the guide and macros work on the first try", async
         return macroCatalog(language, repo);
       })())
         prompts.push(
-          macroPrompt(
-            repo,
-            { work_id: work.id, macro_id: macro.id, language },
-            "jipsa",
-          ).prompt,
+          macroPrompt(repo, { work_id: work.id, macro_id: macro.id, language })
+            .prompt,
         );
     const adds = new Set(
       prompts.flatMap((text) =>
@@ -282,7 +288,7 @@ test("the command examples in the guide and macros work on the first try", async
             .trim(),
       );
     const footer = /save (\w+) FILE (--purpose "[^"]*")/.exec(
-      macroPrompt(repo, { work_id: work.id, macro_id: "plan" }, "jipsa").prompt,
+      macroPrompt(repo, { work_id: work.id, macro_id: "plan" }).prompt,
     );
     writeFileSync(join(dir, "plan.md"), "# 계획");
     run(`jipsa save ${footer?.[1]} plan.md ${footer?.[2]}`);
@@ -331,6 +337,43 @@ test("the guide's rule on what needs a person's answer names every command that 
   assert.equal(confirmed.length, 7);
   for (const command of confirmed)
     assert.ok(rule.includes(command.words.join(" ")), command.words.join(" "));
+});
+
+test("the guide group's help names exactly the conversation events after which Claude gets the guide again", () => {
+  for (const source of ["resume", "clear", "compact"])
+    assert.equal(
+      groups.guide.intro.includes(source),
+      guideDue(source, true, "first message"),
+      source,
+    );
+});
+
+test("the guide's rule and the --confirmed help name exactly the card types and document states that need a person's answer", () => {
+  const rule = workGuide()
+    .split("\n")
+    .find((line) => line.includes("--confirmed"))!;
+  const kinds = commands.taskAdd.options["--type"].help.split(/, (?=\w+=)/);
+  for (const type of taskTypes) {
+    assert.equal(
+      rule.includes(`--type ${type}`),
+      taskClosesOnPersonWord({ type }),
+      type,
+    );
+    assert.equal(
+      kinds
+        .find((kind) => kind.includes(`${type}=`))!
+        .includes("close the card only when the person tells you to"),
+      taskClosesOnPersonWord({ type }),
+      `--type help for ${type}`,
+    );
+  }
+  const asked = Object.entries(documentStateRules)
+    .filter(([, rules]) => rules.needsPerson)
+    .map(([state]) => state.replace(/ed$/, ""));
+  assert.ok(asked.length);
+  for (const stem of asked)
+    for (const text of [rule, commands.record.options["--confirmed"].help])
+      assert.ok(text.includes(stem), `${stem} is missing from: ${text}`);
 });
 
 test("jipsa deploy --help prints the deploy group's rules and every deploy command's help, not the whole command list", () => {
@@ -663,6 +706,8 @@ test("a continued conversation that fails to start is tried once and its error s
           permissionKept: () => "",
         },
         "./works/index.js": {},
+        "./conversations/first-message.js": {},
+        "./conversations/names.js": { agentOptions: () => [] },
       },
       {
         setInterval: () => 0,

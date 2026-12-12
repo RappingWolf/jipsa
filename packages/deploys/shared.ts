@@ -13,6 +13,16 @@ export const deployStateNames: Record<DeployItemState, [string, string]> = {
   delayed: ["지연됨", "Delayed"],
   rolled_back: ["롤백", "Rolled back"],
 };
+export const deployStateRules: Record<
+  DeployItemState,
+  { column: DeployItemState; mark: boolean; track: number }
+> = {
+  pending: { column: "pending", mark: false, track: 1 },
+  partial: { column: "partial", mark: false, track: 1 },
+  deployed: { column: "deployed", mark: false, track: 0 },
+  delayed: { column: "delayed", mark: true, track: 2 },
+  rolled_back: { column: "delayed", mark: true, track: 3 },
+};
 export function deployWaiting(item: { state: DeployItemState }) {
   return item.state === "pending" || item.state === "partial";
 }
@@ -76,6 +86,14 @@ export function edgesOf(items: OrderedItem[], deploy = items) {
   }
   return edges;
 }
+export function deployEdges(items: OrderedItem[]) {
+  return [...new Set(items.map((item) => item.work_id))].flatMap((work) =>
+    edgesOf(
+      items.filter((item) => item.work_id === work),
+      items,
+    ).map((edge) => ({ ...edge, work })),
+  );
+}
 export function deployOrderRequest(
   name: string,
   edges: { from: string; to: string }[],
@@ -119,6 +137,8 @@ export function deployLinkOf(id: string) {
 }
 export const deployNameMaxLength = 60;
 export const deployOrderReasonMaxLength = 1000;
+export const deployLinkMaxLength = 500;
+export const deployNoteMaxLength = 200;
 export const prStateNames = {
   open: "Merge 전",
   approved: "Approved",

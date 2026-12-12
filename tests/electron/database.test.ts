@@ -9,8 +9,13 @@ import {
   movedDocumentTables,
   schemaVersion,
 } from "../../packages/persistence";
-import { taskStatuses } from "../../packages/tasks/shared";
 import {
+  taskActors,
+  taskKinds,
+  taskStatuses,
+} from "../../packages/tasks/shared";
+import {
+  documentSendModes,
   documentStates,
   documentStatusActors,
 } from "../../packages/documents/shared";
@@ -19,6 +24,8 @@ import { memoAuthors, memoStatuses } from "../../packages/memos/shared";
 import { noteColors } from "../../packages/contracts/shared";
 import { sessionMarks } from "../../packages/conversations/shared";
 import { deployStates } from "../../packages/deploys/shared";
+import { Workspace } from "../../packages/application";
+import { downgradeSql } from "./database";
 
 test("a new database has exactly these tables and columns at the current version", () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-shape-"));
@@ -72,7 +79,7 @@ test("a new database has exactly these tables and columns at the current version
       "user_macros: id title description instruction include_context created updated",
       "work_documents: document_id work_id kind version name content sha256 bases created",
       "work_tasks: work_id number title criteria status important blocked evidence record_json done_by done_at version created updated kind story position parent",
-      "works: id title brief references_json created status version kind show_deploy_tag",
+      "works: id title brief references_json created status version show_deploy_tag",
     ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -86,6 +93,9 @@ test("every CHECK list in a new database allows exactly the members of the defin
     const db = new DatabaseSync(join(dir, "work.db"), { readOnly: true });
     const checks: [string, string, readonly string[]][] = [
       ["work_tasks", "status", taskStatuses],
+      ["work_tasks", "kind", taskKinds],
+      ["work_tasks", "done_by", taskActors],
+      ["document_transfers", "kind", Object.keys(documentSendModes)],
       [
         "document_progress",
         "aspect='document' AND status",
@@ -113,6 +123,33 @@ test("every CHECK list in a new database allows exactly the members of the defin
       allowed,
       checks.map(([, , members]) => [...members].sort()),
     );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a database whose Works still carry the old kind column keeps every Work after it is opened", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-work-kind-"));
+  const path = join(dir, "work.db");
+  try {
+    const repo = new SqliteRepository(path);
+    for (const title of ["One", "Two"])
+      await new Workspace(repo).dispatch("create_work", {
+        title,
+        brief: "b",
+        references: [],
+      });
+    const works = repo.rows("works");
+    repo.close();
+    const old = new DatabaseSync(path);
+    old.exec(downgradeSql(50));
+    old.close();
+    const opened = new SqliteRepository(path);
+    try {
+      assert.deepEqual(opened.rows("works"), works);
+    } finally {
+      opened.close();
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

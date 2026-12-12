@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TranscriptActivity } from "..";
+import { findInTranscript, saidInTranscript } from "../find";
 
 const id = "01a138fe-b59e-72e0-886a-d07285ba36db";
 const session = { agent: "codex", provider_session_id: id, created: 0 };
@@ -181,6 +182,57 @@ test("a Codex message the person starts with a tag of their own is a question, a
     activity.boards(session).map((board) => board.question),
     ["<table>알림 표</table> 이 표를 설명해 줘"],
   );
+  rmSync(root, { recursive: true });
+});
+
+test("Codex person turns are the same on the board, in recent words and in find, in either rollout format", () => {
+  const root = mkdtempSync(join(tmpdir(), "activity-codex-"));
+  const dir = join(root, "sessions", "2026", "10", "14");
+  mkdirSync(dir, { recursive: true });
+  const words = [
+    "<environment_context>cwd</environment_context>",
+    "알림 표를 설명해 줘",
+    "<turn_aborted>stopped</turn_aborted>",
+    "",
+    "다시 설명해 줘",
+  ];
+  const formats = {
+    event: (text: string) => line({ type: "user_message", message: text }),
+    item: (text: string, s: number) =>
+      item(s, s, {
+        type: "UserMessage",
+        id: "u" + s,
+        content: [{ type: "text", text }],
+      }),
+  };
+  for (const [name, said] of Object.entries(formats)) {
+    const file = join(dir, `rollout-2026-10-14T12-00-00-${id}.jsonl`);
+    writeFileSync(
+      file,
+      JSON.stringify({ type: "session_meta", payload: { id } }) +
+        "\n" +
+        words.map((text, s) => said(text, s)).join(""),
+    );
+    const activity = new TranscriptActivity({
+      claude: join(root, "none"),
+      codex: join(root, "sessions"),
+    });
+    assert.deepEqual(
+      [
+        activity.boards(session).map((board) => board.question),
+        saidInTranscript(file, "codex")
+          .map((said) => said.text)
+          .reverse(),
+        findInTranscript(file, "codex", "<").hits.map((hit) => hit.text),
+      ],
+      [
+        ["알림 표를 설명해 줘", "다시 설명해 줘"],
+        ["알림 표를 설명해 줘", "다시 설명해 줘"],
+        [],
+      ],
+      name,
+    );
+  }
   rmSync(root, { recursive: true });
 });
 

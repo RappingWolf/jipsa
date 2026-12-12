@@ -10,4 +10,4 @@ export interface IdentityBridge {
   env?: Record<string, string>;
   close(): Promise<void>;
 }
-export { conversationId } from "../contracts";
+export { conversationId } from "./shared";

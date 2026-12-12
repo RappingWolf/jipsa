@@ -75,11 +75,11 @@ test("macros carry the selected Work, short instructions and a working document 
       assert.equal(catalog.length, 8);
       assert.equal(new Set(catalog.map((x) => x.id)).size, 8);
       for (const macro of catalog) {
-        const result = macroPrompt(
-          repo,
-          { work_id: work.id, macro_id: macro.id, language },
-          command,
-        );
+        const result = macroPrompt(repo, {
+          work_id: work.id,
+          macro_id: macro.id,
+          language,
+        });
         assert.ok(result.prompt.includes(work.title));
         assert.ok(result.prompt.includes(command));
         assert.ok(
@@ -113,10 +113,10 @@ test("macros carry the selected Work, short instructions and a working document 
       }
     }
     assert.throws(() =>
-      macroPrompt(repo, { work_id: "missing", macro_id: "plan" }, command),
+      macroPrompt(repo, { work_id: "missing", macro_id: "plan" }),
     );
     assert.throws(() =>
-      macroPrompt(repo, { work_id: work.id, macro_id: "missing" }, command),
+      macroPrompt(repo, { work_id: work.id, macro_id: "missing" }),
     );
     assert.equal(repo.rows("sessions").length, 0);
   } finally {
@@ -144,11 +144,7 @@ test("macros in a conversation without a Work drop the Work lines, say to ask be
         seedMacroExamples(repo, language);
         return macroCatalog(language, repo);
       })()) {
-        const { prompt } = macroPrompt(
-          repo,
-          { macro_id: macro.id, language },
-          "jipsa",
-        );
+        const { prompt } = macroPrompt(repo, { macro_id: macro.id, language });
         assert.ok(prompt.includes('jipsa work new "'), macro.id);
         assert.ok(!/^(업무|Work): /m.test(prompt), macro.id);
         assert.ok(prompt.length < 1600, macro.id);
@@ -271,8 +267,7 @@ test("personal macros survive reopen, preserve exact text and use optional curre
     assert.deepEqual(readUserMacro(repo, macro.id), macro);
     for (const workId of [work.id, other.id])
       assert.equal(
-        macroPrompt(repo, { macro_id: macro.id, work_id: workId }, "'work-cli'")
-          .prompt,
+        macroPrompt(repo, { macro_id: macro.id, work_id: workId }).prompt,
         input.instruction,
       );
     const changed = saveUserMacro(repo, {
@@ -284,13 +279,12 @@ test("personal macros survive reopen, preserve exact text and use optional curre
     });
     assert.equal(changed.id, macro.id);
     assert.equal(changed.created, macro.created);
-    const prepared = macroPrompt(
-      repo,
-      { macro_id: macro.id, work_id: other.id },
-      "'other-cli'",
-    ).prompt;
+    const prepared = macroPrompt(repo, {
+      macro_id: macro.id,
+      work_id: other.id,
+    }).prompt;
     assert.ok(prepared.includes(other.title));
-    assert.ok(prepared.includes("'other-cli'"));
+    assert.ok(prepared.includes("jipsa"));
     assert.ok(!prepared.includes(work.title));
     assert.ok(!prepared.includes("save plan"));
     for (const id of ["missing", "custom:missing"]) {
@@ -303,18 +297,13 @@ test("personal macros survive reopen, preserve exact text and use optional curre
       include_context: true,
     });
     assert.throws(
-      () =>
-        macroPrompt(
-          repo,
-          { macro_id: huge.id, work_id: work.id },
-          "'work-cli'",
-        ),
-      /16000/,
+      () => macroPrompt(repo, { macro_id: huge.id, work_id: work.id }),
+      /16,000/,
     );
     deleteUserMacro(repo, huge.id);
     deleteUserMacro(repo, macro.id);
     assert.throws(() =>
-      macroPrompt(repo, { macro_id: macro.id, work_id: work.id }, "'work-cli'"),
+      macroPrompt(repo, { macro_id: macro.id, work_id: work.id }),
     );
     assert.deepEqual(macroCatalog("ko", repo), builtins);
     assert.equal(repo.rows("sessions").length, 0);
@@ -368,11 +357,7 @@ test("the example macros go into the database once in the screen language, then 
     assert.equal(changed.created, spec.created);
     repo.close();
     repo = new SqliteRepository(database);
-    const prepared = macroPrompt(
-      repo,
-      { work_id: work.id, macro_id: "spec" },
-      "jipsa",
-    );
+    const prepared = macroPrompt(repo, { work_id: work.id, macro_id: "spec" });
     assert.ok(prepared.prompt.includes("기존 구현을 먼저 확인"));
     assert.ok(prepared.prompt.includes(work.title));
     assert.ok(!prepared.prompt.includes("save spec FILE"));
@@ -568,7 +553,6 @@ test("v12 macro migration backs up every existing row and reopens without losing
                       ...row,
                       status: "active",
                       version: 1,
-                      kind: "dev",
                       show_deploy_tag: 1,
                     }
                   : table.name === "improvements"
@@ -635,7 +619,7 @@ test("reference instructions include existing source links and exact paths, neve
     assert.throws(() => composeMacroPrompt(body, references, "ko"));
   assert.throws(
     () => composeMacroPrompt("가".repeat(15990), refs, "ko"),
-    /16000/,
+    /16,000/,
   );
   assert.deepEqual(
     macroCatalog("ko").map((m) => [m.id, m.hidden]),

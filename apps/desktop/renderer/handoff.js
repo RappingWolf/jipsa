@@ -6,8 +6,8 @@ import {
   listing,
   rpc,
   selected,
-  sessionTitle,
 } from "./common.js";
+import { sessionTitle } from "./conversations/names.js";
 import { activeDocumentWork } from "./documents/index.js";
 import { promptMaxLength } from "./packages/contracts/shared.js";
 import { latestDocuments } from "./documents/status.js";
@@ -18,7 +18,7 @@ import {
   nextPromptRequest,
   promptRequest,
   showWorkGuide,
-} from "./works/index.js";
+} from "./conversations/first-message.js";
 import { openNew, sessionSubmitting, updateModels } from "./workspace.js";
 export let sessionHandoff = null;
 const handoffDrafts = new Map();

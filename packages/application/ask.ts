@@ -1,4 +1,10 @@
-import { Data, fail, isPlainText, required } from "../contracts";
+import {
+  Data,
+  fail,
+  isPlainText,
+  required,
+  stepBoardQuestionMaxLength,
+} from "../contracts";
 import { ActivityKind, Repository } from "./ports";
 
 const kinds: Record<ActivityKind, [string, string]> = {
@@ -24,10 +30,12 @@ export function stepBoardAskPrompt(input: Data, transcript: string | null) {
   if (
     typeof question !== "string" ||
     !question.trim() ||
-    question.length > 2000 ||
+    question.length > stepBoardQuestionMaxLength ||
     !isPlainText(question)
   )
-    fail("질문은 제어문자 없이 2,000자까지 입력하세요");
+    fail(
+      `질문은 제어문자 없이 ${stepBoardQuestionMaxLength.toLocaleString("en-US")}자까지 입력하세요`,
+    );
   if (!Number.isSafeInteger(input.stepBoard) || input.stepBoard < 1)
     fail("판 번호는 양의 정수입니다");
   const en = input.language === "en";
@@ -42,7 +50,7 @@ export function stepBoardAskPrompt(input: Data, transcript: string | null) {
     .slice(-3)
     .map(
       (item: Data) =>
-        `${en ? "Question" : "질문"}: ${line(item.question, 2000)}\n${en ? "Answer" : "답"}: ${String(item.answer ?? "").slice(0, 4000)}`,
+        `${en ? "Question" : "질문"}: ${line(item.question, stepBoardQuestionMaxLength)}\n${en ? "Answer" : "답"}: ${String(item.answer ?? "").slice(0, 4000)}`,
     );
   const before = earlier.length
     ? en

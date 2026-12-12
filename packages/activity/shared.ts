@@ -12,3 +12,4 @@ export const claudeToolKinds = {
   Agent: "agent",
 } as const;
 export const saidLimit = 20;
+export const findQueryMaxLength = 200;

@@ -6,6 +6,7 @@ import {
   commitHash,
   confirmedValue,
   fail,
+  imageMimeTypes,
   isOneLine,
   isPlainText,
   resultOptions,
@@ -15,13 +16,18 @@ import {
 import {
   PrLinkState,
   ResultState,
+  TaskActor,
+  TaskKind,
   TaskReplyKind,
   TaskStatus,
   TaskType,
   criteriaLines,
+  needsConfirmation,
   prLinkStateNames,
   taskClosed,
-  taskReviewsPr,
+  taskImageTitleMaxLength,
+  taskPlanHeadingMaxLength,
+  taskClosesOnPersonWord,
   taskStatusRules,
   taskStatuses,
   taskTextMaxLength,
@@ -53,7 +59,7 @@ export interface TaskRecord {
   }[];
   history: {
     at: number;
-    by: "user" | "cli";
+    by: TaskActor;
     kind: "status" | "question";
     from?: TaskStatus;
     to?: TaskStatus;
@@ -107,8 +113,14 @@ export function taskPlan(value: unknown) {
     .map((item) => {
       const heading =
         typeof item?.heading === "string" ? item.heading.trim() : "";
-      if (!heading || heading.length > 40 || !isOneLine(heading))
-        fail("작업 내용의 작은 제목은 40자 이내 한 줄로 쓰세요");
+      if (
+        !heading ||
+        heading.length > taskPlanHeadingMaxLength ||
+        !isOneLine(heading)
+      )
+        fail(
+          `작업 내용의 작은 제목은 ${taskPlanHeadingMaxLength}자 이내 한 줄로 쓰세요`,
+        );
       return { heading, text: taskText(item?.text ?? "", "작업 내용") };
     })
     .filter((item) => item.text);
@@ -133,7 +145,7 @@ export function taskRecord(stored: Record<string, any>): TaskRecord {
 export interface WorkTask {
   work_id: string;
   number: number;
-  kind: "task" | "story";
+  kind: TaskKind;
   story: number | null;
   title: string;
   criteria: string;
@@ -142,7 +154,7 @@ export interface WorkTask {
   blocked: string | null;
   evidence: string;
   record: TaskRecord;
-  done_by: "user" | "cli" | null;
+  done_by: TaskActor | null;
   done_at: number | null;
   version: number;
   created: number;
@@ -201,7 +213,7 @@ export function moveTask(
   > & { record?: Pick<WorkTask["record"], "type" | "sent"> },
   status: unknown,
   evidence: unknown,
-  actor: "user" | "cli",
+  actor: TaskActor,
   now: number,
   confirmed?: unknown,
 ) {
@@ -236,13 +248,7 @@ export function moveTask(
     (evidence === undefined || !text)
   )
     fail(`review와 done에는 실제로 확인한 근거가 필요합니다: ${again}`);
-  if (
-    actor === "cli" &&
-    next === "done" &&
-    task.important &&
-    task.kind !== "story" &&
-    !asked
-  )
+  if (actor === "cli" && next === "done" && needsConfirmation(task) && !asked)
     fail(
       `★ 카드는 대화에서 사람에게 닫아도 되는지 묻고, 받은 답을 넣어 다시 옮기세요: ${withAnswer}. 답을 기다리는 동안은 review로 올리세요: ${commandExample("taskMove", `${task.number} review`, "--evidence")}`,
       "IMPORTANT_TASK",
@@ -250,7 +256,7 @@ export function moveTask(
   if (
     actor === "cli" &&
     taskStatusRules[next].closed &&
-    taskReviewsPr(task.record) &&
+    taskClosesOnPersonWord(task.record) &&
     !asked
   )
     fail(
@@ -265,8 +271,7 @@ export function moveTask(
   if (
     actor === "cli" &&
     next === "cancelled" &&
-    task.important &&
-    task.kind !== "story" &&
+    needsConfirmation(task) &&
     !asked
   )
     fail(
@@ -331,8 +336,10 @@ export function subtaskList(value: unknown) {
   }));
 }
 
-export function checkSubtasks(
-  task: Pick<WorkTask, "kind" | "status" | "record">,
+export function checkStatus(
+  task: Pick<WorkTask, "kind" | "status" | "criteria" | "record">,
+  before: TaskStatus,
+  children: Pick<WorkTask, "number" | "status">[],
 ) {
   const open = task.record.subtasks.filter((item) => !item.done);
   if (task.kind === "story" && task.record.subtasks.length)
@@ -344,6 +351,19 @@ export function checkSubtasks(
       "체크리스트가 다 끝나지 않으면 검토(review)·완료(done)로 둘 수 없습니다: " +
         open.map((item) => item.title).join(", "),
       "OPEN_SUBTASKS",
+    );
+  if (task.status === "done" && before !== "done" && !task.criteria)
+    fail("완료 조건을 적어야 완료할 수 있습니다");
+  const openChildren = children.filter((t) => !taskClosed(t));
+  if (
+    task.status !== before &&
+    taskStatusRules[task.status].finished &&
+    openChildren.length
+  )
+    fail(
+      "하위 Task가 남아 있으면 검토(review)·완료(done)로 둘 수 없습니다: " +
+        openChildren.map((t) => "#" + t.number).join(", "),
+      "OPEN_CHILDREN",
     );
 }
 
@@ -371,7 +391,9 @@ export function boardOrder(a: WorkTask, b: WorkTask) {
     a.number - b.number
   );
 }
-export const taskImageFile = /^[0-9a-f-]{36}\.(png|jpg|webp)$/;
+export const taskImageFile = new RegExp(
+  `^[0-9a-f-]{36}\\.(${Object.keys(imageMimeTypes).join("|")})$`,
+);
 export function taskImages(value: unknown) {
   if (!Array.isArray(value)) fail("사진은 목록으로 보내세요");
   return value.map((item) => {
@@ -380,10 +402,12 @@ export function taskImages(value: unknown) {
       typeof item?.file !== "string" ||
       !taskImageFile.test(item.file) ||
       !title ||
-      title.length > 200 ||
+      title.length > taskImageTitleMaxLength ||
       !isOneLine(title)
     )
-      fail("사진마다 파일과 200자 이내 한 줄 설명이 필요합니다");
+      fail(
+        `사진마다 파일과 ${taskImageTitleMaxLength}자 이내 한 줄 설명이 필요합니다`,
+      );
     return { file: item.file as string, title };
   });
 }

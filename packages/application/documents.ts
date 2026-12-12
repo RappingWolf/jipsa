@@ -9,12 +9,24 @@ import {
 } from "node:fs";
 import { resolve, basename } from "node:path";
 import { TextDecoder } from "node:util";
-import { fail, isOneLine, isPlainText, promptMaxLength } from "../contracts";
+import {
+  cliName,
+  fail,
+  isOneLine,
+  isPlainText,
+  promptMaxLength,
+} from "../contracts";
 import { tagList, tagName } from "./tags";
 import {
   documentKinds,
+  documentFolderMaxLength,
   documentNoteMaxLength,
+  documentNotesSendMax,
+  documentPurposeMaxLength,
+  documentRefTitleMaxLength,
+  documentRefsMax,
   documentQuoteMaxLength,
+  documentSingle,
 } from "../documents";
 import { DocumentRepository, DocumentVersion } from "./ports";
 import { compareDocumentText } from "./document-diff";
@@ -27,10 +39,10 @@ function purposeText(purpose: unknown) {
   if (typeof purpose === "string" && !purpose.trim()) fail("목적을 적으세요");
   if (
     typeof purpose !== "string" ||
-    purpose.trim().length > 120 ||
+    purpose.trim().length > documentPurposeMaxLength ||
     !isOneLine(purpose)
   )
-    fail("목적은 120자 이하 한 줄이어야 합니다");
+    fail(`목적은 ${documentPurposeMaxLength}자 이하 한 줄이어야 합니다`);
   return purpose.trim();
 }
 export class WorkDocuments {
@@ -66,10 +78,10 @@ export class WorkDocuments {
   moveToFolder(work: string, document: string, folder: unknown) {
     if (
       typeof folder !== "string" ||
-      folder.trim().length > 40 ||
+      folder.trim().length > documentFolderMaxLength ||
       !isOneLine(folder)
     )
-      fail("폴더 이름은 40자 이하 한 줄이어야 합니다");
+      fail(`폴더 이름은 ${documentFolderMaxLength}자 이하 한 줄이어야 합니다`);
     if (this.read(work, document).document_id !== document)
       fail("정확한 문서 ID를 지정하세요");
     this.repo.saveDocumentFolder(work, document, folder.trim());
@@ -101,12 +113,14 @@ export class WorkDocuments {
   setRefs(work: string, document: string, refs: unknown) {
     if (this.read(work, document).document_id !== document)
       fail("정확한 문서 ID를 지정하세요");
-    if (!Array.isArray(refs) || refs.length > 30)
-      fail("관련 문서는 30개까지입니다");
+    if (!Array.isArray(refs) || refs.length > documentRefsMax)
+      fail(`관련 문서는 ${documentRefsMax}개까지입니다`);
     const clean = refs.map((ref) => {
       const title = typeof ref?.title === "string" ? ref.title.trim() : "";
-      if (title.length > 200 || !isOneLine(title))
-        fail("관련 문서 설명은 200자 이내 한 줄입니다");
+      if (title.length > documentRefTitleMaxLength || !isOneLine(title))
+        fail(
+          `관련 문서 설명은 ${documentRefTitleMaxLength}자 이내 한 줄입니다`,
+        );
       if (ref?.kind === "doc") {
         if (
           typeof ref.value !== "string" ||
@@ -305,21 +319,15 @@ export class WorkDocuments {
       fail("메모를 찾을 수 없습니다", "NOTE_NOT_FOUND");
     this.repo.deleteDocumentNote(work, d.document_id, id);
   }
-  notesPrompt(
-    work: string,
-    document: string,
-    ids: string[],
-    command: string,
-    language = "ko",
-  ) {
+  notesPrompt(work: string, document: string, ids: string[], language = "ko") {
     const d = this.read(work, document);
     if (
       !Array.isArray(ids) ||
       !ids.length ||
-      ids.length > 20 ||
+      ids.length > documentNotesSendMax ||
       new Set(ids).size !== ids.length
     )
-      fail("전달할 메모를 1~20개 선택하세요");
+      fail(`전달할 메모를 1~${documentNotesSendMax}개 선택하세요`);
     const notes = this.notes(work, d.document_id);
     const selected = ids.map(
       (id) =>
@@ -331,24 +339,24 @@ export class WorkDocuments {
     const header = en
       ? `Handle each user note below. Answer questions and apply change requests to the document. Name conflicts with or effects on the plan, spec and code, and do not go beyond the notes.
 Document: ${d.name} (${d.kind}, ID ${d.document_id}), latest v${d.version}.
-Work CLI: ${command}
+Work CLI: ${cliName}
 Latest version: read ${d.document_id} ${d.version}`
       : `아래 사용자 메모를 하나씩 처리하세요. 질문에는 답하고 변경 요청은 문서에 반영하세요. 기획·Spec·코드와 충돌하거나 영향을 받는 곳을 밝히고, 메모 밖으로 범위를 넓히지 마세요.
 문서: ${d.name} (${d.kind}, ID ${d.document_id}), 최신 v${d.version}.
-업무 CLI: ${command}
+업무 CLI: ${cliName}
 최신본 조회: read ${d.document_id} ${d.version}`;
     const body = selected
       .map((n, i) => {
         const outdated = n.version !== d.version;
         return `${i + 1}. v${n.version}${n.line_start ? " · L" + n.line_start + (n.line_end !== n.line_start ? "–L" + n.line_end : "") : ""}${outdated ? (en ? " (older version; compare with latest)" : " (과거 버전 기준 · 최신본과 대조)") : ""} · ${en ? "note ID" : "메모ID"} ${n.id}
-${command} read ${d.document_id} ${n.version}
+${cliName} read ${d.document_id} ${n.version}
 ${n.quote ? (en ? "Quoted passage" : "인용") + ": " + JSON.stringify(n.quote) + "\n" : ""}${en ? "User note" : "사용자 메모"}:
 ${n.text}`;
       })
       .join("\n\n");
     const footer = en
-      ? `Write the changed document to a file and register it: ${command} save ${d.kind} FILE --document ${d.document_id}. Then write how you handled each note with ${command} note reply NOTE_ID "response", one line each (what you changed or answered, or why you did not), and say the same in the conversation.`
-      : `고친 문서는 파일로 쓴 뒤 ${command} save ${d.kind} FILE --document ${d.document_id}로 등록하세요. 그 뒤 메모마다 어떻게 대응했는지 ${command} note reply 메모ID "대응"으로 한 줄씩 적으세요(고친 것, 답한 것, 하지 않았다면 그 이유). 대화에도 같은 내용을 알리세요.`;
+      ? `Write the changed document to a file and register it: ${cliName} save ${d.kind} FILE --document ${d.document_id}. Then write how you handled each note with ${cliName} note reply NOTE_ID "response", one line each (what you changed or answered, or why you did not), and say the same in the conversation.`
+      : `고친 문서는 파일로 쓴 뒤 ${cliName} save ${d.kind} FILE --document ${d.document_id}로 등록하세요. 그 뒤 메모마다 어떻게 대응했는지 ${cliName} note reply 메모ID "대응"으로 한 줄씩 적으세요(고친 것, 답한 것, 하지 않았다면 그 이유). 대화에도 같은 내용을 알리세요.`;
     const prompt = [header, body, footer].join("\n\n");
     if (prompt.length > promptMaxLength)
       fail(
@@ -388,17 +396,18 @@ ${n.text}`;
     documentId = "",
     purpose = "",
     session = "",
+    actor: "user" | "cli" = "user",
   ) {
     this.work(work);
     documentKind(kind);
     const text = purpose ? purposeText(purpose) : "";
     if (documentId && this.read(work, documentId).document_id !== documentId)
       fail("정확한 문서 ID를 지정하세요");
-    if (kind === "goal" && !documentId)
+    if (documentSingle(kind) && !documentId)
       documentId =
         this.repo
           .listDocuments(work)
-          .filter((doc) => doc.kind === "goal")
+          .filter((doc) => doc.kind === kind)
           .sort((a, b) => b.created - a.created)[0]?.document_id ?? "";
     let file: string, fd: number;
     try {
@@ -443,13 +452,18 @@ ${n.text}`;
     } finally {
       closeSync(fd);
     }
+    const target = documentId || this.find(work, kind, basename(file));
+    if (actor === "cli" && !text && !target && !documentSingle(kind))
+      fail(
+        "For a new document, write in one line with --purpose the question only this document answers. If list shows a document with an overlapping purpose, edit that document instead of creating a new one",
+      );
     const basis = bases.map((b) => {
       const d = this.read(work, b.kind, b.version);
       return { kind: d.kind, version: d.version, document_id: d.document_id };
     });
     const saved = this.repo.saveDocument(
       {
-        document_id: documentId || this.find(work, kind, basename(file)),
+        document_id: target,
         work_id: work,
         kind,
         name: basename(file),

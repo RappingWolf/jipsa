@@ -1,5 +1,10 @@
 import { fail } from "../contracts";
-import { documentLink, documentSendable } from "../documents";
+import {
+  type DocumentSendMode,
+  documentLink,
+  documentSendModes,
+  documentSendable,
+} from "../documents";
 import { WorkDocuments } from "./documents";
 import { DocumentRepository, Repository } from "./ports";
 import { WorkTasks } from "./work-tasks";
@@ -11,7 +16,8 @@ export function sendDocument(
   to: string,
   mode: unknown,
 ) {
-  if (mode !== "copy" && mode !== "move") fail("--as는 copy 또는 move입니다");
+  if (typeof mode !== "string" || !Object.hasOwn(documentSendModes, mode))
+    fail("--as는 copy 또는 move입니다");
   if (to === work) fail("이 업무가 아닌 다른 업무를 고르세요");
   const target =
     repo.rows("works", { id: to })[0] ??
@@ -49,7 +55,7 @@ export function sendDocument(
       ]);
     }
     repo.saveDocumentTransfer({
-      kind: mode,
+      kind: mode as DocumentSendMode,
       from_work_id: work,
       from_document_id: document,
       from_version: doc.version,

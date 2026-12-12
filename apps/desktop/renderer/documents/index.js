@@ -180,7 +180,7 @@ export async function refreshDocuments() {
     $("document-back").click();
     if (view === "conversation") documentView(view);
   }
-  drawDocumentList(result.kinds);
+  drawDocumentList();
   if (selectedDocument) {
     drawDocumentTags(work, selectedDocument.document_id);
     drawDocumentRefs(work, selectedDocument.document_id);

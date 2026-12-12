@@ -8,6 +8,7 @@ export const taskStatuses = [
 ] as const;
 export type TaskStatus = (typeof taskStatuses)[number];
 export const taskStartStatuses: TaskStatus[] = ["backlog", "todo", "doing"];
+export const taskNewStatus: TaskStatus = "todo";
 export const taskReplyKinds = [
   "answer",
   "question",
@@ -16,10 +17,34 @@ export const taskReplyKinds = [
   "cancel",
 ] as const;
 export type TaskReplyKind = (typeof taskReplyKinds)[number];
+export const taskKinds = ["task", "story"] as const;
+export type TaskKind = (typeof taskKinds)[number];
+export const taskActors = ["user", "cli"] as const;
+export type TaskActor = (typeof taskActors)[number];
 export const taskTypes = ["general", "dev", "qa", "review"] as const;
 export type TaskType = (typeof taskTypes)[number];
 export const resultStates = ["met", "unchecked", "differs", "decide"] as const;
 export type ResultState = (typeof resultStates)[number];
+export const taskReplyMoves: Record<TaskReplyKind, TaskStatus | null> = {
+  answer: null,
+  question: null,
+  return: "doing",
+  done: "done",
+  cancel: "cancelled",
+};
+export const taskReplyNames: Record<TaskReplyKind, string> = {
+  answer: "내 답",
+  question: "내 질문",
+  return: "수정 요청 이유",
+  done: "완료 메모",
+  cancel: "취소 이유",
+};
+export const taskResultNames: Record<ResultState, string> = {
+  met: "확인함",
+  unchecked: "미확인",
+  differs: "조건과 다름",
+  decide: "내 판단 필요",
+};
 export const taskStatusNames: Record<TaskStatus, [string, string]> = {
   backlog: ["백로그", "Backlog"],
   todo: ["시작 전", "To do"],
@@ -58,15 +83,25 @@ export const taskListRank: Record<TaskStatus, number> = {
 export function taskClosed(task: { status: TaskStatus }) {
   return taskStatusRules[task.status].closed;
 }
+export function needsConfirmation(task: { kind: string; important: boolean }) {
+  return task.important && task.kind !== "story";
+}
 export function sendNeedsConfirmation(
-  task: { number: number; important: boolean },
-  tasks: { parent: number | null; important: boolean; status: TaskStatus }[],
+  task: { number: number; kind: string; important: boolean },
+  tasks: {
+    parent: number | null;
+    kind: string;
+    important: boolean;
+    status: TaskStatus;
+  }[],
 ) {
   return (
-    task.important ||
+    needsConfirmation(task) ||
     tasks.some(
       (child) =>
-        child.parent === task.number && !taskClosed(child) && child.important,
+        child.parent === task.number &&
+        !taskClosed(child) &&
+        needsConfirmation(child),
     )
   );
 }
@@ -102,6 +137,8 @@ export const taskPlanHeadings: Record<TaskType, string[]> = {
 };
 export const taskTitleMaxLength = 120;
 export const taskTextMaxLength = 4000;
+export const taskPlanHeadingMaxLength = 40;
+export const taskImageTitleMaxLength = 200;
 export function taskLink(number: number, work?: string) {
   return "jipsa://task/" + (work ? work + "/" : "") + number;
 }
@@ -146,6 +183,9 @@ export const prLinkStateNames = {
 export type PrLinkState = keyof typeof prLinkStateNames;
 export function taskReviewsPr(record?: { type: string }) {
   return record?.type === "review";
+}
+export function taskClosesOnPersonWord(record?: { type: string }) {
+  return taskReviewsPr(record);
 }
 export function taskChangesCode(record: {
   type: string;

@@ -1,7 +1,8 @@
 import { $, element, error, mac, rpc } from "../common.js";
+import { commandKey } from "../packages/contracts/shared.js";
 import { glanceShown, showGlance } from "../glance.js";
 import { t } from "../i18n.js";
-import { date, dayName, documentTime, localDate } from "../time.js";
+import { changedTime, date } from "../time.js";
 import { closeTaskCard } from "./card.js";
 import { openWorkTask } from "./decisions.js";
 import { openWorkBoard, taskBoardWork, taskStatusText } from "./index.js";
@@ -18,7 +19,8 @@ const dialog = $("card-find"),
     criteria: "완료 조건에서 찾음",
     record: "기록에서 찾음",
   },
-  keys = mac ? ["⌘F", "⌘Enter"] : ["Ctrl+F", "Ctrl+Enter"];
+  findCode = "KeyF",
+  keys = [findCode.slice(3), "Enter"].map((key) => (mac ? "⌘" : "Ctrl+") + key);
 let shown = [],
   found = "",
   on = 0,
@@ -91,14 +93,6 @@ function where(task, here) {
     ...(foundIn[task.found] ? [t(foundIn[task.found])] : []),
   ].join(" · ");
 }
-export function changed(updated) {
-  const day = localDate(new Date(updated * 1000)),
-    today = localDate(),
-    name = dayName(updated);
-  return day === today
-    ? name + " " + documentTime(updated).slice(-5)
-    : name || (day.slice(0, 4) === today.slice(0, 4) ? day.slice(5) : day);
-}
 function draw(tasks, query, at = 0) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean),
     current = glanceShown() ? null : taskBoardWork,
@@ -124,7 +118,7 @@ function draw(tasks, query, at = 0) {
       );
     const row = element("button", undefined, "card-find-row"),
       status = element("span", taskStatusText(task.status), "card-find-status"),
-      when = element("span", changed(task.updated), "card-find-when");
+      when = element("span", changedTime(task.updated), "card-find-when");
     when.title = date(task.updated);
     row.type = "button";
     status.dataset.status = task.status;
@@ -135,7 +129,7 @@ function draw(tasks, query, at = 0) {
       element("span", where(task, i < here.length), "card-find-where"),
       when,
     );
-    row.onclick = (event) => choose(task, mac ? event.metaKey : event.ctrlKey);
+    row.onclick = (event) => choose(task, commandKey(event, mac));
     list.append(row);
   }
   if (query && !tasks.length)
@@ -192,7 +186,7 @@ input.onkeydown = (event) => {
   if (event.key !== "Enter") return;
   event.preventDefault();
   const turn = asked,
-    board = mac ? event.metaKey : event.ctrlKey;
+    board = commandKey(event, mac);
   listed.then(() => {
     if (turn === asked && dialog.open && shown[on]) choose(shown[on], board);
   });
@@ -205,8 +199,8 @@ addEventListener(
   "keydown",
   (event) => {
     if (
-      event.code !== "KeyF" ||
-      !(mac ? event.metaKey : event.ctrlKey && !event.altKey) ||
+      event.code !== findCode ||
+      !commandKey(event, mac) ||
       document.querySelector(
         event.shiftKey ? "dialog:modal:not(#task-dialog)" : "dialog:modal",
       ) ||

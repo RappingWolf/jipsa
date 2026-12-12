@@ -1,6 +1,8 @@
 import {
   calendarDate,
   commitHash,
+  commitHashMaxLength,
+  commitHashMinLength,
   fail,
   serviceNameMaxLength,
 } from "../contracts";
@@ -8,9 +10,10 @@ import {
   DeployItemState,
   DeployState,
   OrderedItem,
+  deployLinkMaxLength,
   deployNameMaxLength,
   deployStates,
-  edgesOf,
+  deployEdges,
 } from "./shared";
 export * from "./shared";
 
@@ -76,7 +79,9 @@ export function deployServices(input: unknown): DeployService[] {
       fail("단계 번호와 먼저 나갈 서비스를 함께 적을 수 없습니다");
     const merge_commit = item.merge_commit ?? null;
     if (merge_commit !== null && !commitHash.test(merge_commit))
-      fail("머지 커밋은 7~40자리 커밋 해시로 적으세요");
+      fail(
+        `머지 커밋은 ${commitHashMinLength}~${commitHashMaxLength}자리 커밋 해시로 적으세요`,
+      );
     return after.length
       ? { service, step, after, merge_commit }
       : { service, step, merge_commit };
@@ -110,10 +115,12 @@ export function deployLink(value: unknown) {
   if (value === undefined || value === null || value === "") return "";
   if (
     typeof value !== "string" ||
-    value.length > 500 ||
+    value.length > deployLinkMaxLength ||
     !/^https?:\/\/\S+$/.test(value)
   )
-    fail("링크는 http:// 또는 https://로 시작하는 500자 이내 주소로 적으세요");
+    fail(
+      `링크는 http:// 또는 https://로 시작하는 ${deployLinkMaxLength}자 이내 주소로 적으세요`,
+    );
   return value;
 }
 
@@ -136,13 +143,7 @@ export function deployState(value: unknown): DeployState {
 }
 
 export function deployOrderLoop(items: OrderedItem[]) {
-  const edges = [...new Set(items.map((item) => item.work_id))].flatMap(
-      (work) =>
-        edgesOf(
-          items.filter((item) => item.work_id === work),
-          items,
-        ),
-    ),
+  const edges = deployEdges(items),
     clear = new Set<string>(),
     walk = (path: string[]): string[] | null => {
       const name = path.at(-1)!,
