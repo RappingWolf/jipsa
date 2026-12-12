@@ -3338,11 +3338,32 @@ dialog p {
   max-height: 116px;
   overflow: auto;
 }
+#macro-keyboard:not([hidden]) {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
 .macro-keys {
+  flex: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
+}
+.macro-manage {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--soft-line);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.icon-sliders {
+  --icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M4 7h9M17 7h3M4 17h3M11 17h9'/><circle cx='15' cy='7' r='2'/><circle cx='9' cy='17' r='2'/></svg>");
 }
 .macro-key {
   height: 28px;

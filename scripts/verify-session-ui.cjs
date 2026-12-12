@@ -208,6 +208,9 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           $('macros-dialog').close();
           $('macro-pad-toggle').click();
           assert(document.querySelectorAll('[data-macro-key]').length===(await rpc('macro_list',{language:document.documentElement.lang})).macros.filter(m=>!m.hidden).length,'expanded keyboard incomplete');
+          const manage=$('macro-manage'),keysBox=document.querySelector('#macro-keyboard .macro-keys').getBoundingClientRect(),manageBox=manage.getBoundingClientRect();
+          assert(manageBox.left>=keysBox.right&&manageBox.right<=$('macro-keyboard').getBoundingClientRect().right,'the macro row has no manage button at its right end');
+          manage.click();await wait(300);assert($('macros-dialog').open,'manage on the macro row did not open the macro window');$('macros-dialog').close();
           const keyOrder=()=>[...document.querySelectorAll('[data-macro-key]')].map(k=>k.dataset.macroKey);
           const shown=keyOrder(),moving=shown[2],source=document.querySelector('[data-macro-key="'+moving+'"]'),from=source.getBoundingClientRect(),onto=document.querySelector('[data-macro-key="'+shown[0]+'"]').getBoundingClientRect();
           source.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,clientX:from.x+5,clientY:from.y+5}));

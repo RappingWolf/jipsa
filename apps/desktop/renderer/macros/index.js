@@ -454,7 +454,13 @@ export function drawMacroKeyboard() {
     (macro) => !!macroPreference(macro.id).favorite,
   );
   host.hidden = macroFolded || (!macroPadExpanded && !keys.childElementCount);
-  host.replaceChildren(keys);
+  const manage = button(
+    languageText("관리", "Manage"),
+    () => openMacros().catch(error),
+    "macro-manage icon icon-sliders",
+  );
+  manage.id = "macro-manage";
+  host.replaceChildren(keys, manage);
 }
 $("macro-pad-toggle").onclick = () => {
   if (macroFolded) macroFolded = false;
