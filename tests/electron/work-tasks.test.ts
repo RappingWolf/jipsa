@@ -1483,7 +1483,7 @@ test("a wrong option, a wrong number of arguments or --help right after the comm
     );
     for (const [typed, reason] of [
       [["bogus"], "Unknown command: bogus"],
-      [["macro", "list"], "Unknown command: macro"],
+      [["gadget", "list"], "Unknown command: gadget"],
       [[], "Missing command"],
     ] as [string[], string][]) {
       const [first, words, ...more] = run(...typed).error.message.split("\n");

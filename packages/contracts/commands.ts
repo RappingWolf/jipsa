@@ -1049,6 +1049,58 @@ export const commands = {
     args: ["MEMO"],
     options: {},
   },
+  macroAdd: {
+    words: ["macro", "add"],
+    workless: true,
+    about:
+      "Adds an AI macro for the person, only when they ask for one. It shows under 'AI macros' and on the macro row, and pressing it sends the instruction to the AI of the conversation.",
+    args: ["NAME"],
+    options: {
+      "--instruction": {
+        ...text,
+        required: true,
+        help: "What the AI should do when the macro is pressed, written to the AI",
+      },
+      "--description": {
+        ...text,
+        help: "One line the person sees under the name",
+      },
+      "--context": {
+        value: "yes|no",
+        help: "yes appends the current Work and document lookup instructions when it is sent (default no)",
+      },
+    },
+  },
+  macroList: {
+    words: ["macro", "list"],
+    workless: true,
+    about: "Shows the person's own AI macros with their IDs and instructions.",
+    args: [],
+    options: {},
+  },
+  macroEdit: {
+    words: ["macro", "edit"],
+    workless: true,
+    about:
+      "Changes the name, description, instruction or context setting of one of the person's AI macros.",
+    args: ["ID"],
+    options: {
+      "--name": { ...text, help: "Macro name" },
+      "--instruction": { ...text, help: "What the AI should do" },
+      "--description": { ...text, help: "One line the person sees" },
+      "--context": {
+        value: "yes|no",
+        help: "Append the Work lookup instructions",
+      },
+    },
+  },
+  macroDelete: {
+    words: ["macro", "delete"],
+    workless: true,
+    about: "Deletes one of the person's AI macros, only when they ask.",
+    args: ["ID"],
+    options: {},
+  },
 } satisfies Record<string, Command>;
 export type CommandId = keyof typeof commands;
 type Group = { first: string[]; intro: string };
@@ -1099,6 +1151,11 @@ export const groups = {
     first: ["memo"],
     intro:
       "The memo pad works in conversations without a Work too (except attaching to a Work or card). memo list with --work only reads another Work's memos.",
+  },
+  macro: {
+    first: ["macro"],
+    intro:
+      "AI macros are the person's own buttons that send an instruction to the AI. Add, change or delete one only when the person asks.",
   },
   conversation: {
     first: ["conversation"],

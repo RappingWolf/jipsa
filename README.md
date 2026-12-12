@@ -33,7 +33,7 @@ To start, press **＋ New work**, give it a title and a request, and start a con
 - **Step boards**: what the AI read, changed and ran while it answered, step by step.
 - **Schedules**: due dates, reminders, and weekly and daily reports.
 - **Deploys**: the changes and PRs that ship together, and the order the services ship in.
-- **Macros**: instructions you use often, one button away.
+- **Macros**: instructions you use often, one button away. Ask the AI to add one and it does it with `jipsa macro add`.
 
 ## Good to know
 

@@ -19,7 +19,7 @@ import {
 } from "./documents/index.js";
 import { openHandoff } from "./handoff.js";
 import { t } from "./i18n.js";
-import { loadMacroItems } from "./macros/index.js";
+import { loadMacroItems, refreshMacros } from "./macros/index.js";
 import "./memos/conversation.js";
 import { refreshMemos } from "./memos/index.js";
 import { refreshGlance } from "./glance.js";
@@ -192,6 +192,7 @@ setInterval(() => {
     refreshDeploys().catch(error);
     stepBoardRefresh().catch(error);
     refreshMemos().catch(error);
+    refreshMacros().catch(error);
     refreshGlance().catch(error);
     refreshNotices().catch(error);
     refreshDaily().catch(error);

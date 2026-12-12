@@ -41,6 +41,9 @@ import {
   memoLinkPattern,
   memoReminder,
   openMemo,
+  readUserMacro,
+  saveUserMacro,
+  deleteUserMacro,
 } from "../../packages/application";
 import { SqliteRepository } from "../../packages/persistence";
 import {
@@ -1106,6 +1109,30 @@ try {
                   "ai",
                 ).note,
               );
+    } else if (id === "macroList") result = { macros: repo.listMacros() };
+    else if (id === "macroDelete") {
+      deleteUserMacro(repo, args[0]);
+      result = { deleted: args[0] };
+    } else if (id === "macroAdd" || id === "macroEdit") {
+      const before =
+          id === "macroEdit" ? readUserMacro(repo, args[0]) : undefined,
+        given = (name: string) => o.get(name)?.[0];
+      const context = given("--context");
+      if (context !== undefined && context !== "yes" && context !== "no")
+        fail("--context takes yes or no");
+      result = {
+        macro: saveUserMacro(repo, {
+          id: before?.id,
+          title:
+            id === "macroAdd" ? args[0] : (given("--name") ?? before!.title),
+          description: given("--description") ?? before?.description ?? "",
+          instruction: given("--instruction") ?? before?.instruction,
+          include_context:
+            context === undefined
+              ? (before?.include_context ?? false)
+              : context === "yes",
+        }),
+      };
     } else fail(usage());
     console.log(JSON.stringify(result));
   }

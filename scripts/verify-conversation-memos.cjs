@@ -221,6 +221,29 @@ const helpers = `
             },
           },
         );
+        execFileSync(
+          process.execPath,
+          [
+            join(__dirname, "../dist/apps/cli/index.js"),
+            join(dataDir, "work.db"),
+            "",
+            "macro",
+            "add",
+            "AI가 넣은 매크로",
+            "--instruction",
+            "Say hello.",
+          ],
+          {
+            env: {
+              ...process.env,
+              ELECTRON_RUN_AS_NODE: "1",
+              JIPSA_SESSION: here,
+            },
+          },
+        );
+        await js(
+          `await wait(()=>[...document.querySelectorAll('[data-macro-key]')].some(k=>k.textContent.includes('AI가 넣은 매크로')),'a macro the AI adds with jipsa macro shows on the macro row without a restart');`,
+        );
         await js(`
           await refreshMemos();
           await wait(()=>paper('AI가 붙인 목록'),'a note the AI adds with jipsa memo shows on the conversation');

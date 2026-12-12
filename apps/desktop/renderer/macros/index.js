@@ -73,6 +73,16 @@ export async function loadMacroItems(reload = false) {
     macroItems = (await rpc("macro_list")).macros;
   return macroItems;
 }
+export async function refreshMacros() {
+  const before = new Set(macroItems.map((macro) => macro.id)),
+    drawn = JSON.stringify(macroItems);
+  await loadMacroItems(true);
+  if (JSON.stringify(macroItems) === drawn) return;
+  for (const macro of macroItems)
+    if (!before.has(macro.id) && !macroPreferences[macro.id])
+      saveMacroPreference(macro.id, { favorite: true });
+  drawMacroKeyboard();
+}
 export let macroShortcutPending = false;
 export function macroDestination(workId) {
   const side =

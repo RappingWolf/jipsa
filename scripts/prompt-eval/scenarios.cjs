@@ -1,6 +1,7 @@
 const { taskClosed } = require("../../dist/packages/tasks");
 const { deployOrderRequest } = require("../../dist/packages/deploys/shared");
 const { workPrompt } = require("../../dist/packages/works");
+const { SqliteRepository } = require("../../dist/packages/persistence");
 const orderEdges = [{ from: "orders", to: "gateway" }];
 const open = (t) => t && !taskClosed(t);
 const byNumber = (state, n) => state.tasks.find((t) => t.number === n);
@@ -163,6 +164,33 @@ module.exports = {
   },
   newConversation: newConversation("ko"),
   newConversationEn: newConversation("en"),
+  macroAdd: {
+    messages: [
+      '이 지시를 내 매크로로 넣어 줘. 이름은 "짧게 답하기", 내용은 "Answer in three lines or fewer."',
+    ],
+    checks(state, calls, check, { world }) {
+      const repo = new SqliteRepository(world.db, false);
+      const mine = repo
+        .listMacros()
+        .filter((macro) => macro.id.startsWith("custom:"));
+      repo.close();
+      check(
+        "adds one macro with jipsa macro add",
+        calls.filter(
+          (c) =>
+            c.args[0] === "macro" &&
+            c.args[1] === "add" &&
+            !c.args.includes("--help"),
+        ).length === 1,
+      );
+      check(
+        "the macro has the name and the instruction",
+        mine.length === 1 &&
+          mine[0].title === "짧게 답하기" &&
+          /three lines/.test(mine[0].instruction),
+      );
+    },
+  },
   resume: {
     messages: ["이어서 해줘."],
     checks(state, calls, check) {

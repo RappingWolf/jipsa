@@ -25,6 +25,7 @@ Card record: jipsa task note N --did "what you did" --met K "result" --see "wher
 Documents: jipsa list · save kind file --purpose "purpose" --folder "folder" · read ID · diff ID · status ID · notes ID · note reply NOTE_ID "response" (the person resolves)
 Deploys (cards only, no Stories): jipsa deploy list · deploy add "11-10" N --service service:earlier-service@commit · deploy mark "11-10" api deployed · deploy remove "11-10" N; cautions go in task note N --deploy-note
 Memos (Markdown, tables): jipsa memo add "content" (on this conversation's screen; --to work|N only when asked) --remind YYYY-MM-DD · memo list · memo edit ID · memo done
+AI macros (only when asked): jipsa macro add "name" --instruction "what the AI does" · macro list|edit|delete
 Conversation: jipsa conversation rename|move|leave · continue · agent list|done · tag add · guide · update · notify · daily (daily report)
 Other Works: only read them with board · task N · memo list --work "Work"; write what they should fix on a card and hand it over with task send.`;
 }
