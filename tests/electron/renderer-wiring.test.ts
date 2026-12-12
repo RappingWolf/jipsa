@@ -899,7 +899,7 @@ test("every terminal on screen is built by createTerminal, so the side panel get
   assert.deepEqual(
     files(root).flatMap((file) =>
       [...readFileSync(file, "utf8").matchAll(/new Terminal\(/g)].map(() =>
-        file.slice(root.length + 1),
+        file.slice(root.length + 1).replaceAll("\\", "/"),
       ),
     ),
     ["terminal/index.js"],
