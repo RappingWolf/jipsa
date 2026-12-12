@@ -58,6 +58,14 @@ async function finish(error) {
       },
     );
   }
+  const { WorkDocuments } = require("../dist/packages/application");
+  for (const [kind, name] of [
+    ["goal", "목표.md"],
+    ["plan", "기획.md"],
+  ]) {
+    fs.writeFileSync(path.join(dir, name), "# " + name + "\n");
+    new WorkDocuments(repo).register(work.id, kind, path.join(dir, name));
+  }
   repo.close();
   const fixture = path.join(dir, "fixture-cli");
   fs.writeFileSync(
@@ -673,6 +681,11 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           const id=selected,{work:target}=await rpc('create_work',{title:'옮길 업무',brief:'b',references:[]});
           await refresh();collapsedWorks.delete('${work.id}');collapsedWorks.delete(target.id);draw();
           const menu=label=>{const row=document.querySelector('.session-row[data-session="'+id+'"]');row.querySelector('.session-more').click();[...row.querySelectorAll('[role=menuitem]')].find(b=>b.textContent===t(label)).click();};
+          menu('다른 업무로 이어 가기…');
+          await until(()=>$('continue-work-dialog').open&&$('continue-work-documents').querySelector('input'),'continue dialog did not list the Work documents');
+          const docChoices=[...$('continue-work-documents').querySelectorAll('label')].map(l=>l.textContent);
+          assert(docChoices.includes('기획.md')&&!docChoices.includes('목표.md'),'the continue dialog offers the goal document, which cannot be sent to another Work: '+docChoices);
+          $('continue-work-dialog').close();
           menu('다른 업무로 옮기기…');
           assert($('link-work-dialog').open&&![...$('link-work-select').options].some(o=>o.value==='${work.id}'),'move dialog offers the current Work');
           $('link-work-select').value=target.id;$('link-work-select').dispatchEvent(new Event('change'));

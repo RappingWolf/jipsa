@@ -20,6 +20,7 @@ import {
 } from "../packages/works/shared.js";
 import { documentWork, refreshDocuments } from "../documents/index.js";
 import { latestDocuments } from "../documents/status.js";
+import { documentSendable } from "../packages/documents/shared.js";
 import { t, uiLanguage } from "../i18n.js";
 import {
   insertIntoConversation,
@@ -543,7 +544,9 @@ export async function openContinueWork(session) {
   );
   choices(
     $("continue-work-documents"),
-    latestDocuments(documents).map((doc) => [doc.document_id, doc.name]),
+    latestDocuments(documents)
+      .filter(documentSendable)
+      .map((doc) => [doc.document_id, doc.name]),
   );
   choices(
     $("continue-work-tasks"),
