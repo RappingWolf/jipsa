@@ -12,6 +12,20 @@ export function installedBuild(root: string): string {
   );
 }
 
+export function finishUpdate(root: string) {
+  const script = join(
+    mkdtempSync(join(tmpdir(), "jipsa-update-")),
+    installer.name,
+  );
+  copyFileSync(join(root, installer.name), script);
+  const shell = installer.run(script);
+  spawn(shell[0], [...shell.slice(1), "finish"], {
+    cwd: tmpdir(),
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true,
+  }).unref();
+}
 export function update(root: string) {
   const source = join(root, installer.name),
     shell = installer.run(source),
@@ -34,17 +48,7 @@ export function update(root: string) {
       build: installed,
       next: "Already the latest build. Tell the person so.",
     };
-  const script = join(
-    mkdtempSync(join(tmpdir(), "jipsa-update-")),
-    installer.name,
-  );
-  copyFileSync(source, script);
-  spawn(shell[0], [...installer.run(script).slice(1), "finish"], {
-    cwd: tmpdir(),
-    detached: true,
-    stdio: "ignore",
-    windowsHide: true,
-  }).unref();
+  finishUpdate(root);
   return {
     update: "ready",
     installed,

@@ -27,7 +27,7 @@ function Switch-Version($from) {
   }
 }
 if ($mode -eq 'finish') {
-  while (Test-Running) { Start-Sleep -Seconds 2 }
+  while (Test-Running) { Start-Sleep -Milliseconds 100 }
   $claimed = Join-Path $programs ('.Jipsa.installing.' + $PID)
   try { Move-Item $pending $claimed } catch { return }
   Switch-Version $claimed

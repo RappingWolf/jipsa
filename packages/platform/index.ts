@@ -270,3 +270,11 @@ export const installer = windows
       ],
     }
   : { name: "install.sh", run: (script: string) => ["/bin/sh", script] };
+export function pendingBuild(env: NodeJS.ProcessEnv = process.env) {
+  const apps =
+    env.JIPSA_APPS ||
+    (windows
+      ? join(env.LOCALAPPDATA ?? "", "Programs")
+      : join(homedir(), "Applications"));
+  return join(apps, windows ? ".Jipsa.installing" : ".Jipsa.installing.app");
+}

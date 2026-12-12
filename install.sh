@@ -25,7 +25,7 @@ replace() {
   fi
 }
 if [ "$mode" = finish ]; then
-  while running; do sleep 2; done
+  while running; do sleep 0.1; done
   claimed="$apps/.Jipsa.installing.$$.app"
   if mv "$pending" "$claimed" 2>/dev/null; then replace "$claimed"; fi
   exit 0

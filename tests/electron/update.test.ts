@@ -11,7 +11,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import {
   ChildProcess,
@@ -20,6 +20,7 @@ import {
   spawnSync,
 } from "node:child_process";
 import { SqliteRepository } from "../../packages/persistence";
+import { installer, pendingBuild } from "../../packages/platform";
 import { within } from "./deadline";
 import { removeTemp } from "./temp";
 
@@ -254,3 +255,17 @@ test(
     }
   },
 );
+test("the app looks for a waiting new build where each installer leaves it", () => {
+  const root = join(__dirname, "../../..");
+  const apps = mkdtempSync(join(tmpdir(), "jipsa-apps-"));
+  try {
+    const name = basename(pendingBuild({ JIPSA_APPS: apps }));
+    assert.equal(dirname(pendingBuild({ JIPSA_APPS: apps })), apps);
+    assert.ok(
+      readFileSync(join(root, installer.name), "utf8").includes(name),
+      `${installer.name} leaves the new build somewhere other than ${name}`,
+    );
+  } finally {
+    removeTemp(apps);
+  }
+});
