@@ -57,7 +57,7 @@ const source = resolve(
 );
 const target = join(homedir(), "Applications", "Jipsa.app");
 if (!existsSync(source)) throw Error("Run npm run package first.");
-const processes = execFileSync("/bin/ps", ["-axo", "command="], {
+const processes = execFileSync("/bin/ps", ["-axo", "comm="], {
   encoding: "utf8",
 }).split("\n");
 if (

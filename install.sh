@@ -8,7 +8,7 @@ target="$apps/Jipsa.app"
 pending="$apps/.Jipsa.installing.app"
 previous="$apps/.Jipsa.previous.app"
 running() {
-  processes=$(/bin/ps -axo command=) || return 0
+  processes=$(/bin/ps -axo comm=) || return 0
   printf '%s\n' "$processes" | grep -F -e "$target/Contents/" -e "$previous/Contents/" >/dev/null
 }
 replace() {

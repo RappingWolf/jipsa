@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  symlinkSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -40,8 +41,7 @@ function world() {
       const app = join(root, "Jipsa.app/Contents");
       mkdirSync(join(app, "MacOS"), { recursive: true });
       writeFileSync(join(app, "build"), build);
-      writeFileSync(join(app, "MacOS/Jipsa"), "#!/bin/sh\nsleep 60\n");
-      chmodSync(join(app, "MacOS/Jipsa"), 0o755);
+      symlinkSync("/bin/sleep", join(app, "MacOS/Jipsa"));
     },
     publish = (build: string) => {
       rmSync(release, { recursive: true, force: true });
@@ -88,7 +88,7 @@ test(
   { skip: process.platform !== "darwin" },
   async () => {
     const w = world(),
-      app = spawn(join(w.apps, "Jipsa.app/Contents/MacOS/Jipsa"), {
+      app = spawn(join(w.apps, "Jipsa.app/Contents/MacOS/Jipsa"), ["60"], {
         detached: true,
         stdio: "ignore",
       });
@@ -132,6 +132,35 @@ test(
 );
 
 test(
+  "a conversation whose command line names the app does not hold the update after Jipsa quits",
+  { skip: process.platform !== "darwin" },
+  async () => {
+    const w = world(),
+      conversation = spawn(
+        "/bin/sh",
+        [
+          "-c",
+          "sleep 60; true",
+          join(w.apps, "Jipsa.app/Contents/MacOS/Jipsa"),
+        ],
+        { stdio: "ignore" },
+      );
+    try {
+      assert.equal(w.sh("prepare", "old").stdout, "ready new\n");
+      const waiter = spawnSync("/bin/sh", [script, "finish"], {
+        env: w.env,
+        timeout: 5000,
+      });
+      assert.equal(waiter.status, 0);
+      assert.deepEqual([w.installed(), w.kept()], ["new", "old"]);
+    } finally {
+      conversation.kill();
+      removeTemp(w.dir);
+    }
+  },
+);
+
+test(
   "an install leaves the app alone when Jipsa started during the download, and puts the old app back when the last move fails",
   { skip: process.platform !== "darwin" },
   () => {
@@ -147,7 +176,7 @@ test(
     try {
       writeFileSync(
         join(shims, "cp"),
-        `#!/bin/sh\n[ -f "${started}" ] || { "${w.apps}/Jipsa.app/Contents/MacOS/Jipsa" >/dev/null 2>&1 & echo $! > "${started}"; }\nexec /bin/cp "$@"\n`,
+        `#!/bin/sh\n[ -f "${started}" ] || { "${w.apps}/Jipsa.app/Contents/MacOS/Jipsa" 60 >/dev/null 2>&1 & echo $! > "${started}"; }\nexec /bin/cp "$@"\n`,
       );
       chmodSync(join(shims, "cp"), 0o755);
       const late = run();
