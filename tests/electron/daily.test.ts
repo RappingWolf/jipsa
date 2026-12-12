@@ -342,6 +342,54 @@ test("the daily report holds post-its of three kinds in the order written, the A
   }
 });
 
+test("a title marker can follow its paper or keep its own colour across edits and a new daily report", () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-daily-markers-")),
+    repo = new SqliteRepository(join(dir, "work.db")),
+    daily = new DailyReport(repo),
+    read = () => daily.read().notes[0],
+    write = (look = {}) =>
+      daily.put(
+        "codex",
+        "list",
+        "todo",
+        {
+          title: "오늘 할 일",
+          ...look,
+          body: daily.list(["Task:text"], ["Review"], undefined, undefined),
+        },
+        {},
+      );
+  try {
+    write({ color: "sky" });
+    assert.equal(read().marker, undefined);
+    daily.move("todo", {}, { marker: "pink" });
+    const checked = daily.check("todo", 1, true).notes[0].done;
+    daily.row("todo", { add: ["Deploy"] });
+    assert.equal(read().marker, "pink");
+    write({ color: "green" });
+    assert.deepEqual(
+      [read().color, read().marker, read().done],
+      ["green", "pink", checked],
+    );
+    assert.throws(() => write({ marker: "red" }), /사인펜/);
+    assert.throws(() => daily.move("todo", {}, { marker: "red" }), /사인펜/);
+    daily.start("claude");
+    write();
+    assert.deepEqual(
+      [read().color, read().marker, read().done],
+      ["green", "pink", {}],
+    );
+    write({ marker: "purple" });
+    assert.equal(read().marker, "purple");
+    daily.move("todo", {}, { marker: "auto", color: "yellow" });
+    assert.deepEqual([read().color, read().marker], ["yellow", undefined]);
+    assert.deepEqual(read().rows, [["Review"]]);
+  } finally {
+    repo.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a list check belongs to one row: identical rows check apart, removing a row moves the checks below it up, and checks saved by row text still read", () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-daily-rows-")),
     repo = new SqliteRepository(join(dir, "work.db")),

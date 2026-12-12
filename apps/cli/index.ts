@@ -671,6 +671,7 @@ try {
         },
         look = {
           ...(o.has("--color") ? { color: o.get("--color")![0] } : {}),
+          ...(o.has("--marker") ? { marker: o.get("--marker")![0] } : {}),
           ...(o.has("--width") ? { width: o.get("--width")![0] } : {}),
         },
         put = (kind: Parameters<DailyReport["put"]>[1], body: object) =>

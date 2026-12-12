@@ -419,6 +419,7 @@ export function drawMacroKeyboard() {
         ]),
   );
   toggle.replaceChildren(label);
+  toggle.title = label.textContent;
   toggle.setAttribute("aria-expanded", String(macroPadExpanded));
   fold.className = "icon " + (macroFolded ? "icon-chev-down" : "icon-chev-up");
   fold.title = macroFolded

@@ -492,10 +492,11 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
         if (smallScreen) await foldList();
         if (
           !wideIcons.labels ||
-          wideIcons.buttons.some((icon) => icon !== wideIcons.plus)
+          wideIcons.buttons.join() !==
+            [wideIcons.note, wideIcons.terminal, wideIcons.plus].join()
         )
           throw Error(
-            "with labels, the memo, new terminal and new conversation buttons do not all show the plus icon",
+            "the labelled buttons should use the same distinct icons as the compact toolbar",
           );
         win.setSize(900, 600);
         await new Promise((resolve) => setTimeout(resolve, 150));
@@ -513,18 +514,24 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           window.topRowBefore=selected;
           await selectSession('${session.id}');
           window.topRowName=async title=>{await rpc('rename_session',{session_version:listing.sessions.find(s=>s.id==='${session.id}').version,title});await refresh()};
-          window.topRowSeen=()=>{const row=document.querySelector('.conversation-title').getBoundingClientRect(),end=Math.min(row.right,document.querySelector('.conversation-actions').getBoundingClientRect().left)+1,seen=id=>{const r=$(id).getBoundingClientRect();return r.width>0&&r.left>=row.left-1&&r.right<=end};return {pencil:seen('rename-session'),state:seen('conversation-activity')&&$('conversation-activity').textContent.length>0,shortened:$('agent-label').scrollWidth>$('agent-label').clientWidth}};
+          window.topRowSeen=()=>{
+            const row=document.querySelector('.conversation-title').getBoundingClientRect(),actions=document.querySelector('.conversation-actions').getBoundingClientRect();
+            const end=(actions.top>=row.bottom?row.right:Math.min(row.right,actions.left))+1;
+            const seen=id=>{const r=$(id).getBoundingClientRect();return r.width>0&&r.left>=row.left-1&&r.right<=end};
+            return {pencil:seen('rename-session'),state:seen('conversation-activity')&&$('conversation-activity').textContent.length>0,shortened:seen('agent-label')&&$('agent-label').scrollWidth>$('agent-label').clientWidth,actions:actions.right<=innerWidth};
+          };
           await topRowName('가'.repeat(120));
         })()`);
         for (const [width, height] of [
           [1440, 900],
           [1176, 885],
+          [610, 600],
           [900, 600],
         ]) {
           win.setSize(width, height);
           await new Promise((resolve) => setTimeout(resolve, 150));
           await win.webContents.executeJavaScript(
-            `(async()=>{const seen=topRowSeen();if(!seen.pencil||!seen.state||!seen.shortened)throw Error('with a 120-character conversation name in a ${width} px window the top row does not keep the rename pencil and the AI state in view with only the name shortened: '+JSON.stringify(seen))})()`,
+            `(async()=>{const seen=topRowSeen();if(!seen.pencil||!seen.state||!seen.shortened||!seen.actions)throw Error('with a 120-character conversation name in a ${width} px window the top row does not keep the rename pencil and the AI state in view with only the name shortened: '+JSON.stringify(seen))})()`,
           );
         }
         await win.webContents.executeJavaScript(`(async()=>{

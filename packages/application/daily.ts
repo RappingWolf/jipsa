@@ -3,6 +3,7 @@ import {
   calendarDate,
   dailyIdMaxLength,
   dailyTitleMaxLength,
+  dailyMarkers,
   dailyWidths,
   fail,
   noteColors,
@@ -31,6 +32,18 @@ const withChecks = (body: ListBody, checked: (number | null)[]) => ({
   done: undefined,
   checked,
 });
+
+function checkLook({ color, marker, width }: Data) {
+  if (color !== undefined && !noteColors.includes(color))
+    fail(`포스트잇 색은 ${noteColors.join("·")} 중 하나입니다`);
+  if (marker !== undefined && !dailyMarkers.includes(marker))
+    fail(`제목 사인펜 색은 ${dailyMarkers.join("·")} 중 하나입니다`);
+  if (width !== undefined && !dailyWidths.includes(width))
+    fail(`포스트잇 너비는 ${dailyWidths.join("·")} 중 하나입니다`);
+}
+
+const markedBody = (body: Data, marker: string | undefined) =>
+  JSON.stringify({ ...body, marker: marker === "auto" ? undefined : marker });
 
 export class DailyReport {
   constructor(private repo: Repository) {}
@@ -150,13 +163,11 @@ export class DailyReport {
       input.title.length > dailyTitleMaxLength
     )
       fail(`포스트잇 제목은 ${dailyTitleMaxLength}자 이내로 쓰세요`);
-    if (input.color !== undefined && !noteColors.includes(input.color))
-      fail(`포스트잇 색은 ${noteColors.join("·")} 중 하나입니다`);
-    if (input.width !== undefined && !dailyWidths.includes(input.width))
-      fail(`포스트잇 너비는 ${dailyWidths.join("·")} 중 하나입니다`);
+    checkLook(input);
     return this.repo.transaction(() => {
       this.stamp(agent, writer);
       const old = this.repo.rows("daily_notes", { id })[0],
+        previous = old && JSON.parse(old.body_json),
         last = (key: string) =>
           Math.max(0, ...this.repo.rows("daily_notes").map((n) => n[key])) + 1,
         row = {
@@ -164,10 +175,11 @@ export class DailyReport {
           title: input.title.trim(),
           color: input.color ?? old?.color ?? noteColors[0],
           width: input.width ?? old?.width ?? "normal",
-          body_json: JSON.stringify(
+          body_json: markedBody(
             kind === "list" && old?.shown && old.kind === "list"
-              ? this.carry(JSON.parse(old.body_json), input.body)
+              ? this.carry(previous, input.body)
               : input.body,
+            input.marker ?? previous?.marker,
           ),
           shown: 1,
           updated: Date.now() / 1000,
@@ -378,13 +390,13 @@ export class DailyReport {
   }
   move(id: string, place: Place, look: Data) {
     return this.repo.transaction(() => {
-      this.note(id);
-      if (look.color !== undefined && !noteColors.includes(look.color))
-        fail(`포스트잇 색은 ${noteColors.join("·")} 중 하나입니다`);
-      if (look.width !== undefined && !dailyWidths.includes(look.width))
-        fail(`포스트잇 너비는 ${dailyWidths.join("·")} 중 하나입니다`);
-      if (Object.keys(look).length)
-        this.repo.update("daily_notes", { id }, look);
+      const note = this.note(id);
+      checkLook(look);
+      const { marker, ...changes } = look;
+      if (marker !== undefined)
+        changes.body_json = markedBody(JSON.parse(note.body_json), marker);
+      if (Object.keys(changes).length)
+        this.repo.update("daily_notes", { id }, changes);
       this.place(id, place);
       return { id, moved: true };
     });

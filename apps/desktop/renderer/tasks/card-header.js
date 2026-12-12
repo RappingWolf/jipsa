@@ -47,9 +47,7 @@ export function taskHeader(card) {
           showGlance(false);
           return locateTask(work, task.number);
         })
-      : workInfo
-        ? [workInfo.title + " › "]
-        : []),
+      : []),
     ...(story
       ? go(
           t("스토리") + " #" + story.number + " " + story.title,
@@ -58,7 +56,8 @@ export function taskHeader(card) {
         )
       : []),
     [
-      ...(kind !== "story" ? ["Task"] : task ? [] : [t("스토리")]),
+      ...(!task && workInfo ? [workInfo.title] : []),
+      ...(task && kind !== "story" ? ["Task"] : []),
       ...(workInfo?.tickets ?? []),
     ].join(" · "),
   );

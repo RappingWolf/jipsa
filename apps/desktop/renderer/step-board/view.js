@@ -5,14 +5,12 @@ import {
   stepBoardAgentBusy,
   stepBoardAgentColor,
   stepBoardBetween,
-  stepBoardClip,
   stepBoardClock,
   stepBoardEnd,
   stepBoardEnding,
   stepBoardFailColor,
   stepBoardFailed,
-  stepBoardIcon,
-  stepBoardIndex,
+  stepBoardSpan,
   stepBoardKinds,
   stepBoardLines,
   stepBoardNow,
@@ -29,7 +27,12 @@ import { stepBoardPick } from "./panel.js";
 export const stepBoardView = (() => {
   const svg = $("step-board-svg");
   let fresh = false,
-    key = "",
+    board,
+    boardWidth,
+    actionTile,
+    tileWidth,
+    count,
+    summary,
     tiles = [],
     points = [],
     road,
@@ -41,12 +44,12 @@ export const stepBoardView = (() => {
     hop = { at: -1, from: 0, progress: 1 };
   function chickToken(color) {
     const g = stepBoardSvg("g", { class: "step-board-chick" });
+
     stepBoardSvg(
       "ellipse",
-      { cx: 0, cy: 2, rx: 23, ry: 8, fill: "#00000022" },
+      { class: "token", cx: 0, cy: -1, rx: 19, ry: 5, fill: color },
       g,
     );
-    stepBoardSvg("ellipse", { cx: 0, cy: -1, rx: 21, ry: 7, fill: color }, g);
     const body = stepBoardSvg("g", { class: "bw" }, g);
     body.innerHTML = `
       <ellipse cx="-15" cy="-20" rx="5" ry="8" fill="#ffcd2e" transform="rotate(20 -15 -20)"/>
@@ -57,79 +60,86 @@ export const stepBoardView = (() => {
       <circle cx="-5.2" cy="-27" r="0.9" fill="#fff"/><circle cx="6.8" cy="-27" r="0.9" fill="#fff"/>
       <ellipse cx="-11" cy="-21" rx="3.2" ry="2" fill="#ffad9e"/><ellipse cx="11" cy="-21" rx="3.2" ry="2" fill="#ffad9e"/>
       <path d="M-3,-22L0,-17.5L3,-22Z" fill="#f59e3b"/>`;
-    const say = stepBoardSvg(
-      "g",
-      { class: "say", transform: "translate(0,-60)" },
-      g,
-    );
-    stepBoardSvg(
-      "rect",
-      {
-        x: -62,
-        y: -15,
-        width: 124,
-        height: 30,
-        rx: 15,
-        fill: "#fff",
-        stroke: "#f0b46a",
-        "stroke-width": 2,
-      },
-      say,
-    );
-    stepBoardSvg(
-      "text",
-      {
-        "text-anchor": "middle",
-        "dominant-baseline": "central",
-        y: 1,
-        "font-size": 15,
-        fill: "#a8500a",
-      },
-      say,
-    ).textContent = languageText("확인해 주세요!", "Your turn!");
     return g;
   }
-  function fitRect(rect, text, pad, left) {
-    const width = text.getComputedTextLength() + pad;
-    rect.setAttribute("width", width.toFixed(0));
-    rect.setAttribute("x", (left ? 0 : -width / 2).toFixed(0));
-  }
-  function build(b, session) {
-    const cols = Math.max(
-      2,
-      Math.min(6, Math.floor((svg.clientWidth || 600) / 150)),
+  function textLine(parent, x, y, size, fill, weight = 500, anchor = "middle") {
+    return stepBoardSvg(
+      "text",
+      {
+        x,
+        y,
+        fill,
+        "font-size": size,
+        "font-weight": weight,
+        "text-anchor": anchor,
+      },
+      parent,
     );
+  }
+  function fit(text, value, width) {
+    text.textContent = value;
+    if (text.getComputedTextLength() <= width) return;
+    const chars = Array.from(value);
+    let low = 0,
+      high = chars.length;
+    while (low + 1 < high) {
+      const n = Math.floor((low + high) / 2);
+      text.textContent = chars.slice(0, n).join("") + "…";
+      if (text.getComputedTextLength() <= width) low = n;
+      else high = n;
+    }
+    text.textContent = chars.slice(0, low).join("") + "…";
+    stepBoardSvg("title", {}, text).textContent = value;
+  }
+  function build(b, session, width) {
     const all = stepBoardTiles(b, session.cwd);
-    const rows = Math.ceil(all.length / cols),
-      width = 80 + cols * 170,
-      height = 183 + rows * 172;
+    const cols = Math.max(2, Math.min(5, Math.floor(width / 124)));
+    const rows = Math.ceil(all.length / cols);
+    const actionRow = actionTile === null ? -1 : Math.floor(actionTile / cols);
+    const actionSpace = actionRow < 0 ? 0 : 52;
+    const pitch = (width - 32) / cols;
+    tileWidth = Math.min(109, pitch - 26);
+    const rowHeight = 128,
+      top = 93;
     svg.replaceChildren();
-    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute(
+      "viewBox",
+      `0 0 ${width} ${top + (rows - 1) * rowHeight + 84 + actionSpace}`,
+    );
     points = all.map((_, i) => {
-      const r = Math.floor(i / cols),
-        c = r % 2 ? cols - 1 - (i % cols) : i % cols;
-      return { x: 120 + c * 170, y: 236 + r * 172 };
+      const row = Math.floor(i / cols);
+      const col = row % 2 ? cols - 1 - (i % cols) : i % cols;
+      const x = 16 + pitch * (col + 0.5),
+        y = top + row * rowHeight + (row > actionRow ? actionSpace : 0);
+      const edge = row % 2 ? width - 16 : 16;
+      const bend = row % 2 ? 22 : -22;
+      const path =
+        i === 0
+          ? `M${x},${y}`
+          : i % cols
+            ? `H${x}`
+            : `H${edge - bend}q${bend} 0 ${bend} 22V${y - 22}q0 22 ${-bend} 22H${x}`;
+      return { x, y, path, edge };
     });
     road = stepBoardSvg(
-      "polyline",
+      "path",
       {
+        class: "step-board-road",
         fill: "none",
         stroke: "var(--line)",
-        "stroke-width": 42,
+        "stroke-width": 15,
         "stroke-linecap": "round",
-        "stroke-linejoin": "round",
       },
       svg,
     );
     dash = stepBoardSvg(
-      "polyline",
+      "path",
       {
         fill: "none",
         stroke: "var(--surface)",
-        "stroke-width": 4,
-        "stroke-dasharray": "2 12",
+        "stroke-width": 3,
+        "stroke-dasharray": "1 8",
         "stroke-linecap": "round",
-        "stroke-linejoin": "round",
       },
       svg,
     );
@@ -138,11 +148,13 @@ export const stepBoardView = (() => {
     tiles = all.map((tile, k) => {
       const g = stepBoardSvg(
         "g",
-        { transform: `translate(${points[k].x},${points[k].y})` },
+        {
+          transform: `translate(${points[k].x},${points[k].y})`,
+        },
         layer,
       );
       g.addEventListener("click", () =>
-        stepBoardPick(k > 0 && tile.kind === "step" ? { tile: k } : null),
+        stepBoardPick(tile.kind === "step" ? { tile: k } : null),
       );
       g.addEventListener("animationend", (e) => {
         if (
@@ -151,70 +163,16 @@ export const stepBoardView = (() => {
         )
           g.classList.remove("new");
       });
-      return { ...tile, g, sig: "", pill: null, pillText: "" };
+      return { ...tile, g, sig: "" };
     });
     chick = chickToken(stepBoardAgentColor(session.agent));
     svg.append(chick);
     hop = { at: -1, from: 0, progress: 1 };
     started = -1;
     fresh = true;
-    stepBoardSvg(
-      "circle",
-      {
-        cx: 44,
-        cy: 52,
-        r: 22,
-        fill: "#fff",
-        stroke: "var(--line)",
-        "stroke-width": 3,
-      },
-      svg,
-    );
-    stepBoardSvg(
-      "text",
-      {
-        x: 44,
-        y: 53,
-        "text-anchor": "middle",
-        "dominant-baseline": "central",
-        "font-size": 22,
-      },
-      svg,
-    ).textContent = stepBoardState.agent ? "🤖" : "🙋";
-    const bubble = stepBoardSvg("g", { transform: "translate(76,52)" }, svg);
-    const rect = stepBoardSvg(
-      "rect",
-      {
-        y: -21,
-        height: 42,
-        rx: 16,
-        fill: "#fff",
-        stroke: "var(--line)",
-        "stroke-width": 2.5,
-      },
-      bubble,
-    );
-    const text = stepBoardSvg(
-      "text",
-      {
-        x: 14,
-        y: 1,
-        "dominant-baseline": "central",
-        "font-size": 17,
-        fill: "var(--ink)",
-      },
-      bubble,
-    );
-    text.textContent = stepBoardClip(
-      b.question || languageText("(질문 없음)", "(no question)"),
-      Math.floor((width - 130) / 17),
-    );
-    fitRect(rect, text, 28, true);
-    meta = stepBoardSvg(
-      "text",
-      { x: 26, y: 102, "font-size": 15, fill: "var(--muted)" },
-      svg,
-    );
+    count = textLine(svg, 16, 24, 13, "var(--ink)", 620, "start");
+    meta = textLine(svg, width - 16, 24, 12, "var(--muted)", 450, "end");
+    summary = "";
   }
   function tileState(tile, b, T) {
     if (tile.kind === "start") return { on: true, status: "done", items: [] };
@@ -232,194 +190,154 @@ export const stepBoardView = (() => {
       items,
     };
   }
-  function draw(tile, k, state, b, session) {
+  function face(tile, state) {
+    if (tile.kind === "start")
+      return {
+        kind: "start",
+        color: "#586372",
+        band: stepBoardState.agent
+          ? languageText("맡긴 일", "Task")
+          : languageText("내 질문", "My question"),
+        art: `<path d="M-7 -9h14q6 0 6 6v5q0 6 -6 6H0l-6 5V8h-1q-6 0 -6 -6v-5q0 -6 6 -6Z" stroke="#586170" fill="#edf0f4"/>
+        <path d="M-6 0h.1 M0 0h.1 M6 0h.1" stroke="#586170" stroke-width="3"/>`,
+      };
+    if (tile.kind === "turn")
+      return {
+        kind: "turn",
+        color: "#db811c",
+        band: stepBoardState.agent
+          ? languageText("보고", "Report")
+          : languageText("내 차례", "My turn"),
+        art: "",
+      };
+    const first = state.items[0],
+      type = stepBoardKinds[first.kind];
+    if (state.status === "run")
+      return {
+        kind: "run",
+        color: type.color,
+        band: languageText(...type.doing),
+        art: type.art,
+      };
+    if (state.items.some(stepBoardFailed))
+      return {
+        kind: "fail",
+        color: stepBoardFailColor,
+        band: languageText("실패", "Failed"),
+        art: `<circle r="12" fill="#d14c47" stroke="#c63732"/>
+        <path d="M-5 -5L5 5 M-5 5L5 -5" stroke="white" stroke-width="2.8"/>`,
+      };
+    if (first.kind === "command")
+      return {
+        kind: "win",
+        color: "#b77917",
+        band: languageText("명령 성공", "Success"),
+        art: `<rect x="-11" y="-11" width="22" height="22" rx="6" fill="#36a467" stroke="#258452"/>
+        <path d="M-6 0l4 4l8 -9" stroke="white" stroke-width="2.8"/>`,
+      };
+    return {
+      kind: first.kind,
+      color: type.color,
+      band: languageText(...type.band),
+      art: type.art,
+    };
+  }
+  function labels(tile, state, b) {
+    if (tile.kind === "start") return [stepBoardClock(b.asked)];
+    if (tile.kind === "turn")
+      return [
+        stepBoardState.agent
+          ? languageText("보고함", "Reported")
+          : stepBoardWaiting(b)
+            ? languageText("확인 기다림", "Waiting")
+            : languageText("답변 완료", "Answered"),
+      ];
+    const first = state.items[0],
+      n = state.items.length;
+    if (n === 1) return stepBoardLines(first);
+    const amount = languageText(`${n}개`, `${n} steps`);
+    return [
+      stepBoardKinds[first.kind].place
+        ? amount
+        : first.place.replace(/^📁 /, "") + " · " + amount,
+    ];
+  }
+  function draw(tile, state, b) {
     const g = tile.g;
     g.replaceChildren();
-    const first = state.items[0];
-    let kind = tile.kind;
-    if (kind === "step")
-      kind =
-        state.status === "run"
-          ? "run"
-          : state.items.some(stepBoardFailed)
-            ? "fail"
-            : first.kind === "command"
-              ? "win"
-              : first.kind;
+    const { kind, color, band, art } = face(tile, state);
     g.setAttribute("class", `step-board-tile ${kind}`);
     const tf = stepBoardSvg("g", { class: "tf" }, g);
-    const color =
-      kind === "fail"
-        ? stepBoardFailColor
-        : kind === "win"
-          ? "#e9b44c"
-          : kind === "start"
-            ? "var(--muted)"
-            : kind === "turn"
-              ? "#e5932b"
-              : stepBoardKinds[first.kind].color;
+    const w = tileWidth;
+    const ring = { x: -w / 2 - 4, y: -47, width: w + 8, height: 95, rx: 14 };
     if (kind === "turn")
-      stepBoardSvg(
-        "rect",
-        {
-          class: "glow",
-          x: -72,
-          y: -72,
-          width: 144,
-          height: 144,
-          rx: 30,
-          fill: "#ffc876",
-        },
-        tf,
-      );
-    stepBoardSvg(
-      "rect",
-      { class: "tsel", x: -68, y: -68, width: 136, height: 136, rx: 27 },
-      tf,
-    );
-    stepBoardSvg(
-      "rect",
-      { x: -59, y: -53, width: 118, height: 118, rx: 20, fill: "var(--line)" },
-      tf,
-    );
+      stepBoardSvg("rect", { ...ring, class: "glow", fill: color }, tf);
+    stepBoardSvg("rect", { ...ring, class: "tsel" }, tf);
+    const base = { x: -w / 2, width: w, height: 87, rx: 11 };
+    stepBoardSvg("rect", { ...base, y: -39, fill: "var(--line)" }, tf);
+    const paper =
+      kind === "fail"
+        ? "var(--danger-soft)"
+        : kind === "turn"
+          ? "var(--attention-soft)"
+          : "var(--surface)";
     stepBoardSvg(
       "rect",
       {
+        ...base,
+        y: -43,
         class: "tbase",
-        x: -59,
-        y: -59,
-        width: 118,
-        height: 118,
-        rx: 20,
-        fill: kind === "fail" ? "#fdeceb" : kind === "win" ? "#fffbea" : "#fff",
+        fill: paper,
         stroke: color,
-        "stroke-width": 5,
+        "stroke-width": 2,
       },
       tf,
     );
     stepBoardSvg(
       "path",
       {
-        d: "M-59,-33V-39A20,20 0 0 1 -39,-59H39A20,20 0 0 1 59,-39V-33Z",
-        fill: color,
+        d: `M${-w / 2} -20v-12q0 -11 11 -11h${w - 22}q11 0 11 11v12Z`,
+        fill: `color-mix(in srgb, ${color} 85%, #101729)`,
       },
       tf,
     );
-    const band =
-      kind === "start"
-        ? stepBoardState.agent
-          ? languageText("🤖 맡긴 일", "🤖 Task")
-          : languageText("🙋 내 질문", "🙋 Question")
-        : kind === "turn"
-          ? stepBoardState.agent
-            ? languageText("📨 보고", "📨 Report")
-            : languageText("🙋 내 차례", "🙋 My turn")
-          : first.place;
-    stepBoardSvg(
-      "text",
+    fit(textLine(tf, 0, -27, 12, "white", 630), band, w - 8);
+    const lines = labels(tile, state, b);
+    const icon = stepBoardSvg(
+      "g",
       {
-        y: -45,
-        "text-anchor": "middle",
-        "dominant-baseline": "central",
-        "font-size": 14,
-        fill: "#fff",
+        transform:
+          lines.length > 1 ? "translate(0,-5) scale(.75)" : "translate(0,3)",
+        fill: "none",
+        "stroke-width": 1.5,
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
       },
       tf,
-    ).textContent = stepBoardClip(band, 14);
-    const ico = stepBoardSvg("g", { class: "ico" }, tf);
-    stepBoardSvg(
-      "text",
-      {
-        y: 2,
-        "text-anchor": "middle",
-        "dominant-baseline": "central",
-        "font-size": 40,
-      },
-      ico,
-    ).textContent =
-      kind === "start"
-        ? "💬"
-        : kind === "turn"
-          ? stepBoardState.agent
-            ? "📨"
-            : "🙋"
-          : stepBoardIcon(first, state.status === "run");
-    if (state.items.length > 1)
-      stepBoardSvg(
-        "text",
-        {
-          x: 34,
-          y: 20,
-          "text-anchor": "middle",
-          "font-size": 18,
-          fill: "var(--ink)",
-        },
-        tf,
-      ).textContent = `×${state.items.length}`;
-    const label =
-      kind === "start"
-        ? stepBoardClock(b.asked)
-        : kind === "turn"
-          ? stepBoardState.agent
-            ? languageText("보고함", "Reported")
-            : languageText("확인 기다림", "Waiting for me")
-          : state.items.length > 1
-            ? languageText(
-                `${state.items.length}개`,
-                `${state.items.length} steps`,
-              )
-            : stepBoardLines(first);
-    const lines = [label].flat();
-    for (const [n, line] of lines.entries())
-      stepBoardSvg(
-        "text",
-        {
-          y: 40 + (2 * n + 1 - lines.length) * 9,
-          "text-anchor": "middle",
-          "dominant-baseline": "central",
-          "font-size": 14,
-          fill: kind === "fail" ? "#b42318" : "var(--ink)",
-        },
-        tf,
-      ).textContent = stepBoardClip(line, 13);
-    tile.pill = null;
-    if (kind === "start") return;
-    if (kind !== "turn") {
-      const number =
-        state.items.length > 1
-          ? `${first.i + 1}–${state.items.at(-1).i + 1}`
-          : `${first.i + 1}`;
-      const badge = stepBoardSvg("g", { transform: "translate(-50,-52)" }, tf);
-      const rect = stepBoardSvg(
-        "rect",
-        {
-          y: -15,
-          height: 30,
-          rx: 15,
-          fill: stepBoardAgentColor(session.agent),
-          stroke: "#fff",
-          "stroke-width": 3,
-        },
-        badge,
+    );
+    stepBoardSvg("g", { class: "ico" }, icon).innerHTML = art;
+    for (const [i, line] of lines.entries())
+      fit(
+        textLine(
+          tf,
+          0,
+          34 - (lines.length - 1 - i) * 15,
+          11.8,
+          kind === "fail" ? "var(--danger)" : "var(--ink)",
+        ),
+        line,
+        w - 8,
       );
-      const text = stepBoardSvg(
-        "text",
-        {
-          "text-anchor": "middle",
-          "dominant-baseline": "central",
-          y: 1,
-          "font-size": 15,
-          fill: "#fff",
-        },
-        badge,
-      );
-      text.textContent = number;
-      fitRect(rect, text, 18);
-      if (Number(rect.getAttribute("width")) < 30) {
-        rect.setAttribute("width", 30);
-        rect.setAttribute("x", -15);
-      }
-    }
+    if (tile.kind === "start") return;
+    tile.caption = textLine(
+      g,
+      0,
+      64,
+      11.5,
+      kind === "turn" ? "var(--attention)" : "var(--muted)",
+      kind === "turn" ? 600 : 450,
+    );
+    tile.captionText = "";
     const sign = stepBoardTileSign(tile.items),
       noted = sign.replace("★", "");
     if (noted) {
@@ -428,7 +346,7 @@ export const stepBoardView = (() => {
           "g",
           {
             class: "step-board-tile-note",
-            transform: "translate(47,-58) rotate(7)",
+            transform: `translate(${w / 2 - 3},-41) rotate(7) scale(.7)`,
           },
           tf,
         );
@@ -466,7 +384,9 @@ export const stepBoardView = (() => {
     if (sign.startsWith("★")) {
       const star = stepBoardSvg(
         "g",
-        { transform: `translate(${noted ? 20 : 50},-54)` },
+        {
+          transform: `translate(${noted ? -w / 2 + 3 : w / 2 - 3},-41) scale(.75)`,
+        },
         tf,
       );
       stepBoardSvg(
@@ -491,84 +411,96 @@ export const stepBoardView = (() => {
         star,
       ).textContent = "★";
     }
-    tile.pill = stepBoardSvg("g", { transform: "translate(0,78)" }, g);
-    tile.pillRect = stepBoardSvg(
-      "rect",
-      { y: -13, height: 26, rx: 13, "stroke-width": 1.5 },
-      tile.pill,
-    );
-    tile.pillText = "";
-    tile.pillLabel = stepBoardSvg(
-      "text",
-      {
-        "text-anchor": "middle",
-        "dominant-baseline": "central",
-        y: 1,
-        "font-size": 14,
-      },
-      tile.pill,
-    );
   }
-  function pill(tile, state, b, T) {
+  function caption(tile, state, b, T) {
     if (tile.kind === "turn") {
       const next = stepBoardState.boards[stepBoardState.boards.indexOf(b) + 1];
-      if (next)
-        return [
-          languageText(
-            `💬 ${duration(next.asked - b.answered)} 뒤 답함`,
-            `💬 replied after ${duration(next.asked - b.answered)}`,
-          ),
-          "turn",
-        ];
-      if (stepBoardWaiting(b))
-        return [
-          languageText(
-            `🙋 ${duration(stepBoardNow() - b.answered)}째 기다림`,
-            `🙋 waiting ${duration(stepBoardNow() - b.answered)}`,
-          ),
-          "turn",
-        ];
-      if (stepBoardState.agent)
-        return [`📨 ${stepBoardClock(b.answered)}`, "turn"];
-      return [languageText("답 없음", "No reply"), ""];
+      if (next) {
+        const gap = duration(next.asked - b.answered);
+        return languageText(`${gap} 뒤 답함`, `Replied in ${gap}`);
+      }
+      if (stepBoardWaiting(b)) {
+        const gap = duration(stepBoardNow() - b.answered);
+        return languageText(`${gap}째 기다림`, `Waiting ${gap}`);
+      }
+      return stepBoardState.agent
+        ? stepBoardClock(b.answered)
+        : languageText("답 없음", "No reply");
     }
-    const agent = state.items.length === 1 && state.items[0].agent;
-    if (agent) {
-      const busy = stepBoardAgentBusy(state.items[0]),
-        at = stepBoardState.time ?? stepBoardNow();
-      if (!busy && agent.ended === null)
-        return [languageText("■ 멈춤", "■ stopped"), ""];
-      const took = Math.min(agent.ended ?? at, at) - agent.started;
-      return [
-        `🤖 ${duration(took)}${busy ? languageText("째", "") : ""}`,
-        busy ? "run" : took >= 10 ? "long" : "",
-      ];
-    }
-    const took = state.items.reduce(
-      (n, x) => n + (Math.min(x.ended ?? T, T) - x.started),
-      0,
+    const first = state.items[0],
+      last = state.items.at(-1);
+    const n =
+      first === last ? `${first.i + 1}` : `${first.i + 1}–${last.i + 1}`;
+    const number = languageText(`${n}번`, `#${n}`);
+    if (first.agent && first.agent.ended === null && !stepBoardAgentBusy(first))
+      return number + languageText(" · 멈춤", " · stopped");
+    const took = state.items.reduce((total, item) => {
+      const span = stepBoardSpan(item);
+      const at = item.agent ? (stepBoardState.time ?? stepBoardNow()) : T;
+      return total + Math.max(0, Math.min(span.ended ?? at, at) - span.started);
+    }, 0);
+    return (
+      number +
+      " · " +
+      duration(took) +
+      (state.status === "run" ? languageText("째", "") : "")
     );
-    if (state.status === "run")
-      return [
-        `⏱ ${duration(took)}${languageText("째", "")}`,
-        took >= 10 ? "long" : "run",
-      ];
-    return [`⏱ ${duration(took)}`, took >= 10 ? "long" : ""];
   }
-  const tones = {
-    "": ["#fff", "var(--line)", "var(--ink)"],
-    long: ["#fff4e0", "#f0c48a", "#9a5b0a"],
-    run: ["#eef2ff", "#b9c7f3", "#2a46b0"],
-    turn: ["#fff1dc", "#f0c48a", "#a8500a"],
-  };
-  function render(b, session, smooth, dt) {
-    const nextKey = `${stepBoardState.session}|${stepBoardIndex()}|${b.steps.length}|${b.answered}|${Math.max(2, Math.min(6, Math.floor((svg.clientWidth || 600) / 150)))}`;
-    if (nextKey !== key) {
-      key = nextKey;
-      build(b, session);
+  function route(b, on) {
+    think.replaceChildren();
+    for (let k = 1; k <= on; k++) {
+      const prev = tiles[k - 1],
+        tile = tiles[k];
+      const prevEnd =
+        prev.kind === "start" ? b.asked : prev.items.at(-1)?.ended;
+      const begin = tile.kind === "turn" ? b.answered : tile.items[0].started;
+      if (prevEnd == null || begin - prevEnd < 8) continue;
+      const a = points[k - 1],
+        c = points[k];
+      const x = a.y === c.y ? (a.x + c.x) / 2 : c.edge;
+      const gap = stepBoardSvg(
+        "g",
+        { transform: `translate(${x},${(a.y + c.y) / 2})` },
+        think,
+      );
+      const seconds = begin - prevEnd;
+      stepBoardSvg("title", {}, gap).textContent = languageText(
+        `${duration(seconds)} 생각`,
+        `Thought for ${duration(seconds)}`,
+      );
+      stepBoardSvg(
+        "rect",
+        {
+          x: -13,
+          y: -9,
+          width: 26,
+          height: 18,
+          rx: 7,
+          fill: "var(--surface)",
+          stroke: "var(--line)",
+        },
+        gap,
+      );
+      fit(textLine(gap, 0, 3.5, 10, "var(--muted)"), duration(seconds, 1), 25);
+    }
+    const path = points
+      .slice(0, on + 1)
+      .map((p) => p.path)
+      .join(" ");
+    road.setAttribute("d", path);
+    dash.setAttribute("d", path);
+  }
+  function render(b, session, smooth, dt, actions) {
+    const width = Math.max(280, svg.clientWidth);
+    if (b !== board || width !== boardWidth || actions !== actionTile) {
+      actionTile = actions;
+      board = b;
+      boardWidth = width;
+      build(b, session, width);
     }
     const T = stepBoardTime(b);
-    let on = 0;
+    let on = 0,
+      stepCount = 0;
     tiles.forEach((tile, k) => {
       const state = tileState(tile, b, T);
       if (!state.on) {
@@ -579,80 +511,28 @@ export const stepBoardView = (() => {
         return;
       }
       on = k;
-      tile.g.style.display = "";
-      const sig = `${state.status}|${state.items.length}|${stepBoardTileSign(tile.items)}`;
+      stepCount += state.items.length;
+      const waiting = tile.kind === "turn" && stepBoardWaiting(b);
+      const sig = `${state.status}|${state.items.length}|${stepBoardTileSign(tile.items)}|${waiting}`;
       if (sig !== tile.sig) {
+        tile.g.style.display = "";
         tile.sig = sig;
-        draw(tile, k, state, b, session);
+        draw(tile, state, b);
         if (smooth && k > 0 && !fresh) tile.g.classList.add("new");
       }
       tile.g.classList.toggle("selected", stepBoardState.pick?.tile === k);
-      tile.g.classList.toggle(
-        "wait",
-        tile.kind === "turn" && stepBoardWaiting(b),
-      );
-      if (tile.pill) {
-        const [text, tone] = pill(tile, state, b, T);
-        if (text !== tile.pillText) {
-          tile.pillText = text;
-          const [fill, stroke, color] = tones[tone];
-          tile.pillRect.setAttribute("fill", fill);
-          tile.pillRect.setAttribute("stroke", stroke);
-          tile.pillLabel.setAttribute("fill", color);
-          tile.pillLabel.textContent = text;
-          fitRect(tile.pillRect, tile.pillLabel, 22);
+      tile.g.classList.toggle("wait", waiting);
+      if (tile.caption) {
+        const text = caption(tile, state, b, T);
+        if (text !== tile.captionText) {
+          tile.captionText = text;
+          fit(tile.caption, text, tileWidth + 18);
         }
       }
     });
     if (on !== started) {
       started = on;
-      think.replaceChildren();
-      for (let k = 1; k <= on; k++) {
-        const prev = tiles[k - 1],
-          tile = tiles[k];
-        const prevEnd =
-          prev.kind === "start" ? b.asked : prev.items.at(-1)?.ended;
-        const begin = tile.kind === "turn" ? b.answered : tile.items[0].started;
-        if (prevEnd == null || begin - prevEnd < 8) continue;
-        const a = points[k - 1],
-          c = points[k];
-        const g = stepBoardSvg(
-          "g",
-          { transform: `translate(${(a.x + c.x) / 2},${(a.y + c.y) / 2})` },
-          think,
-        );
-        const rect = stepBoardSvg(
-          "rect",
-          {
-            y: -12,
-            height: 24,
-            rx: 12,
-            fill: "var(--surface)",
-            stroke: "var(--line)",
-            "stroke-width": 1.5,
-          },
-          g,
-        );
-        const text = stepBoardSvg(
-          "text",
-          {
-            "text-anchor": "middle",
-            "dominant-baseline": "central",
-            y: 1,
-            "font-size": 13,
-            fill: "var(--muted)",
-          },
-          g,
-        );
-        text.textContent = `💭 ${duration(begin - prevEnd)}`;
-        fitRect(rect, text, 14);
-      }
-      const line = points
-        .slice(0, on + 1)
-        .map((p) => `${p.x},${p.y}`)
-        .join(" ");
-      road.setAttribute("points", line);
-      dash.setAttribute("points", line);
+      route(b, on);
     }
     if (on !== hop.at)
       hop = {
@@ -661,9 +541,16 @@ export const stepBoardView = (() => {
         progress: 0,
       };
     hop.progress = Math.min(1, hop.progress + dt / 0.55);
-    const corner = (k) => ({ x: points[k].x + 52, y: points[k].y - 44 });
-    const a = corner(hop.from),
-      c = corner(hop.at),
+    const spot = (k) =>
+      tiles[k].kind === "turn"
+        ? { x: points[k].x, y: points[k].y + 20, scale: 0.78 }
+        : {
+            x: points[k].x + tileWidth / 2 - 6,
+            y: points[k].y + 13,
+            scale: 0.6,
+          };
+    const a = spot(hop.from),
+      c = spot(hop.at),
       e =
         hop.progress < 0.5
           ? 2 * hop.progress ** 2
@@ -672,24 +559,35 @@ export const stepBoardView = (() => {
       y =
         a.y +
         (c.y - a.y) * e -
-        (hop.from !== hop.at ? Math.sin(Math.PI * hop.progress) * 50 : 0);
+        (hop.from !== hop.at ? Math.sin(Math.PI * hop.progress) * 45 : 0);
     chick.setAttribute(
       "transform",
-      `translate(${x.toFixed(1)},${y.toFixed(1)})`,
+      `translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${a.scale + (c.scale - a.scale) * e})`,
     );
     chick.classList.toggle(
       "wave",
-      tiles[on]?.kind === "turn" && stepBoardWaiting(b),
+      tiles[on].kind === "turn" && stepBoardWaiting(b),
     );
     const end = stepBoardEnd(b);
-    meta.textContent =
-      stepBoardStatus(b) === "live"
-        ? languageText(
-            `🕒 ${stepBoardClock(b.asked)} 시작 · 진행 중 ${stepBoardBetween(b.asked, stepBoardNow())}째 · ${stepBoardSteps(b.steps.filter((s) => T >= s.started).length)}`,
-            `🕒 ${stepBoardClock(b.asked)} · in progress ${stepBoardBetween(b.asked, stepBoardNow())} · ${stepBoardSteps(b.steps.filter((s) => T >= s.started).length)}`,
-          )
-        : `🕒 ${stepBoardClock(b.asked)} → ${stepBoardClock(end)} · ${languageText("걸린 시간", "took")} ${stepBoardBetween(b.asked, end)} · ${stepBoardSteps(b.steps.length)}${stepBoardEnding(b)}`;
+    const live = stepBoardStatus(b) === "live";
+    const signature = `${stepCount}|${Math.floor(end)}|${live}`;
+    if (signature !== summary) {
+      summary = signature;
+      count.textContent = languageText(
+        `작업 ${stepCount}단계`,
+        stepBoardSteps(stepCount),
+      );
+      const span = stepBoardBetween(b.asked, end);
+      const time = live
+        ? languageText(`진행 중 · ${span}`, `Live · ${span}`)
+        : `${stepBoardClock(b.asked)} → ${stepBoardClock(end)} · ${span}`;
+      fit(
+        meta,
+        time + stepBoardEnding(b),
+        width - 46 - count.getComputedTextLength(),
+      );
+    }
     fresh = false;
   }
-  return { render, reset: () => (key = ""), tile: (k) => tiles[k].g };
+  return { render, reset: () => (board = null), tile: (k) => tiles[k].g };
 })();

@@ -538,6 +538,7 @@ function sessionAgents(s) {
             element(
               "small",
               [agent.model, agent.effort].filter(Boolean).join(" · "),
+              "agent-model",
             ),
           ]
         : []),

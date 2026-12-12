@@ -3,6 +3,10 @@ import { languageText, uiLanguage } from "../i18n.js";
 import { duration } from "../time.js";
 export const stepBoardKinds = {
   read: {
+    band: ["파일 읽기", "Read file"],
+    art: `<path d="M-13 -8h26v18H-13Z" stroke="#7357b2" fill="#bfa5f1"/>
+      <path d="M-12 -10Q-5 -12 0 -8Q5 -12 12 -10V7Q6 5 0 9Q-6 5 -12 7Z M0 -8V9" stroke="#7053ad" fill="#faf8ff"/>
+      <path d="M-9 -5l5 1 M-9 -1l5 1 M4 -4l5 -1 M4 0l5 -1" stroke="#9673d5"/>`,
     icon: "📖",
     color: "#8b6cc9",
     what: ["파일", "file"],
@@ -12,6 +16,15 @@ export const stepBoardKinds = {
     codexSource: "parsed_cmd: read",
   },
   edit: {
+    band: ["파일 수정", "Edit file"],
+    art: `<g transform="rotate(42)" stroke="#8b642c" stroke-width="1.2">
+      <rect x="-4" y="-14" width="8" height="23" rx="2" fill="#ffc855"/>
+      <rect x="-4" y="-14" width="8" height="5" rx="1" fill="#fa9796" stroke="#93544c"/>
+      <path d="M-4 -7H4" stroke="#f6f7ff" stroke-width="3"/>
+      <path d="M-4 9L0 15L4 9Z" fill="#fff2d1"/>
+      <path d="M0 12V15" stroke="#3d4352" stroke-width="2"/>
+      <path d="M-1 -4V7" stroke="#fff1bc"/></g>
+      <path d="M-2 11H12" stroke="#486eda"/>`,
     icon: "✏️",
     color: "#4a6fd8",
     what: ["파일", "file"],
@@ -21,6 +34,10 @@ export const stepBoardKinds = {
     codexSource: "FileChange · unified_diff",
   },
   search: {
+    band: ["검색", "Search"],
+    art: `<circle cx="-3" cy="-3" r="9" fill="#daf6f5" stroke="#257e83" stroke-width="2"/>
+      <path d="M-8 -3Q-8 -8 -3 -8" stroke="white" stroke-width="3"/>
+      <path d="M4 4L12 12" stroke="#257e83" stroke-width="4"/>`,
     icon: "🔍",
     color: "#2f9c9c",
     what: ["", ""],
@@ -30,6 +47,9 @@ export const stepBoardKinds = {
     codexSource: "parsed_cmd: search / list_files",
   },
   command: {
+    band: ["명령 실행", "Command"],
+    art: `<rect x="-13" y="-10" width="26" height="20" rx="4" fill="#525963" stroke="#353b44"/>
+      <path d="M-8 -4l5 4-5 4M0 4h7" stroke="#fff" stroke-width="2"/>`,
     icon: "⚙️",
     color: "#7a5a46",
     what: ["명령", "command"],
@@ -41,6 +61,10 @@ export const stepBoardKinds = {
     codexSource: "CommandExecution · exit_code, aggregated_output",
   },
   web: {
+    band: ["웹 탐색", "Browse"],
+    art: `<g stroke="#377fbb">
+      <circle r="12" fill="#ddf4fc"/><ellipse rx="5" ry="12"/>
+      <path d="M-12 0H12 M-10 -6Q0 -3 10 -6 M-10 6Q0 3 10 6"/></g>`,
     icon: "🌐",
     color: "#d0743c",
     what: ["웹", "the web"],
@@ -51,6 +75,10 @@ export const stepBoardKinds = {
     codexSource: "web.search",
   },
   agent: {
+    band: ["맡긴 일", "Delegated"],
+    art: `<g stroke="#905395"><path d="M0 -9V-13 M-13 -2v4 M13 -2v4" stroke-width="2"/>
+      <rect x="-11" y="-9" width="22" height="18" rx="5" fill="#fbe4f5"/>
+      <path d="M-5 -3v3 M5 -3v3 M-3 4h6" stroke-width="2.5"/></g>`,
     icon: "🤖",
     color: "#c2549a",
     what: ["일", "work"],
@@ -61,6 +89,8 @@ export const stepBoardKinds = {
     codexSource: "CollabAgentToolCall / SubAgentActivity",
   },
   other: {
+    band: ["도구 사용", "Tool"],
+    art: `<path d="M-11 -9H-4a4 4 0 1 1 8 0h6v6a4 4 0 1 0 0 8v6h-21v-6a4 4 0 1 0 0 -8Z" fill="#e1e8f5" stroke="#667792"/>`,
     icon: "🧩",
     color: "#6b7486",
     what: ["도구", "a tool"],

@@ -11,7 +11,7 @@ export function taskPlan(card, draft) {
     if (!entries.some((entry) => entry.heading === heading))
       entries.push({ heading, text: "" });
   for (const [index, entry] of entries.entries()) {
-    const row = element("div", undefined, "paper-plan-row");
+    const row = element(task ? "div" : "label", undefined, "paper-plan-row");
     let control;
     if (task) {
       control = editable("plan", entry.text, (text) => {
@@ -24,9 +24,10 @@ export function taskPlan(card, draft) {
       control.dataset.item = entry.heading;
     } else {
       control = taskTextArea("");
-      draft["plan" + index] = control;
+      control.name = "plan" + index;
+      draft[control.name] = control;
     }
-    row.append(element("h3", t(entry.heading)), control);
+    row.append(element(task ? "h3" : "span", t(entry.heading)), control);
     plan.append(row);
   }
   return { plan, entries };

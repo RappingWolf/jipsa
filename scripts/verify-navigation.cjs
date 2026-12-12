@@ -260,7 +260,7 @@ const timer = setTimeout(() => {
         })()`);
         await js(`(async()=>{
           const quick=$('quick'),boxes=()=>[...$('quick-options').querySelectorAll('input')],shown=id=>getComputedStyle($(id)).display!=='none';
-          if(quick.firstElementChild.textContent.replace(/\\s+/g,' ').trim()!=='바로 보기 메뉴 선택'||!quick.contains($('open-glance'))||!quick.contains($('deploys'))||quick.contains($('work-list')))throw Error('the top of the left list sits on one sheet apart from the Works: '+quick.firstElementChild.textContent);
+          if(quick.firstElementChild.textContent.replace(/\\s+/g,' ').trim()!=='바로 보기 메뉴 선택'||!quick.contains($('open-glance'))||!quick.contains($('deploys'))||quick.contains($('work-list')))throw Error('the quick links stay separate from the Works: '+quick.firstElementChild.textContent);
           if(!$('quick-options').hidden)throw Error('the row chooser starts closed');
           $('quick-choose').click();
           if($('quick-options').hidden||$('quick-choose').getAttribute('aria-expanded')!=='true'||boxes().map(b=>b.parentElement.textContent).join('|')!=='주간 보고|당일 보고|결재판|백로그|리마인더(카드)|리마인더(메모)|PR 현황|배포'||!boxes().every(b=>b.checked))throw Error('the chooser lists the eight rows, all on: '+boxes().map(b=>b.parentElement.textContent+b.checked));
@@ -270,10 +270,10 @@ const timer = setTimeout(() => {
           if(shown('open-glance')||localStorage.getItem('jipsa.quick.off')!=='open-glance')throw Error('turning a row off takes it out of the list and is remembered: '+localStorage.getItem('jipsa.quick.off'));
           for(const id of ['my-decisions','due-soon'])$(id).hidden=false;
           boxes().find(b=>b.value==='open-daily').click();
-          if(getComputedStyle($('my-decisions')).borderTopWidth!=='0px'||getComputedStyle($('due-soon')).borderTopWidth!=='1px')throw Error('a thin line sits between rows that show, and none above the first: '+getComputedStyle($('my-decisions')).borderTopWidth+' '+getComputedStyle($('due-soon')).borderTopWidth);
+          if(getComputedStyle($('my-decisions')).borderTopWidth!=='0px'||getComputedStyle($('due-soon')).borderTopWidth!=='0px'||getComputedStyle(quick).borderBottomWidth!=='1px')throw Error('one line separates quick links from Works, with no frames between the visible rows');
           boxes().find(b=>b.value==='open-daily').click();
           boxes().find(b=>b.value==='open-glance').click();
-          if(!shown('open-glance')||localStorage.getItem('jipsa.quick.off')!==''||getComputedStyle($('my-decisions')).borderTopWidth!=='1px')throw Error('turning it back on brings the row and its line back');
+          if(!shown('open-glance')||localStorage.getItem('jipsa.quick.off')!==''||getComputedStyle($('my-decisions')).borderTopWidth!=='0px')throw Error('turning it back on brings the row back without an extra separator');
           boxes().find(b=>b.value==='backlog').click();
           if(shown('backlog'))throw Error('turning 백로그 off in 메뉴 선택 hides it');
           boxes().find(b=>b.value==='backlog').click();

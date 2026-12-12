@@ -86,12 +86,13 @@ setTimeout(() => process.exit(0), 300000);
       path.join(agents, `agent-${agent}.meta.json`),
       JSON.stringify({
         toolUseId: use,
+        ...(name && { model: "claude-opus-5-5" }),
         ...(teammate && { taskKind: "in_process_teammate" }),
       }),
     );
     fs.writeFileSync(
       path.join(agents, `agent-${agent}.jsonl`),
-      user(s, description, true),
+      user(s, description, true) + line({ effort: "medium" }),
     );
     return (
       tool(s, use, "Agent", {
@@ -179,6 +180,12 @@ setTimeout(() => process.exit(0), 300000);
           await wait(() => rows().length === 2 && fold(), "working agent row, the idle teammate and the fold");
           const [first, idle] = rows();
           if (idle.querySelector(".agent-name").textContent !== "fixtures-c · 쉬는 일" || idle.querySelector("small:last-child").textContent !== "쉼" || idle.querySelector(".agent-done").textContent !== "◯") throw Error("a teammate that finished its turn shows as idle outside the fold: " + idle.textContent);
+          first.style.width = "143px";
+          const name = first.querySelector(".agent-name"), model = first.querySelector("small"), time = first.querySelector("small[data-since]");
+          if (model.textContent !== "Opus 5.5 · medium") throw Error("missing model and effort: " + first.textContent);
+          if (name.clientWidth < 90 || model.getBoundingClientRect().top < name.getBoundingClientRect().bottom - 1 || time.getBoundingClientRect().right > first.getBoundingClientRect().right + 1)
+            throw Error("the model and elapsed time leave no room for the agent name and description: " + name.clientWidth + "px in " + first.clientWidth + "px");
+          first.style.width = "";
           const shown = {
             first: [first.querySelector(".agent-name").textContent, !!first.querySelector(".status-dot.work"), !!first.querySelector("small[data-since]")],
             fold: [fold().textContent, fold().getAttribute("aria-expanded")],

@@ -123,13 +123,13 @@
             ><span id="conversation-activity"></span
           ></span>
           <span class="conversation-actions">
-            <button id="conversation-make-work" type="button" hidden>
+            <button id="conversation-make-work" class="icon icon-link" title="업무로 만들기" type="button" hidden>
               업무로 만들기
             </button>
             <span class="macro-switch">
               <button
                 id="macro-pad-toggle"
-                class="icon icon-spark"
+                class="icon icon-keyboard"
                 type="button"
               ></button
               ><button id="macro-fold" class="icon" type="button"></button>
@@ -153,13 +153,13 @@
             </button>
             <button
               id="conversation-memo"
-              class="icon icon-plus"
+              class="icon icon-note"
               type="button"
               hidden
             ></button>
             <button
               id="conversation-terminal"
-              class="icon icon-plus"
+              class="icon icon-terminal"
               type="button"
               title="지금 업무의 새 터미널을 사이드 패널에 엽니다"
             >
@@ -241,7 +241,7 @@
                     <button id="work-reference-files" type="button">＋ 파일</button>
                   </div>
                 </details>
-                <details class="work-background">
+                <details>
                   <summary>요청과 배경</summary>
                   <p id="work-brief"></p>
                 </details>
@@ -412,8 +412,10 @@
             <div class="step-board-scene">
               <div class="step-board-scene-in">
                 <div id="step-board-shelf" class="step-board-shelf" hidden></div>
-                <svg id="step-board-svg" role="img" aria-label="기보"></svg>
-                <div id="step-board-pop" class="step-board-pop" hidden></div>
+                <div class="step-board-map">
+                  <svg id="step-board-svg" role="img" aria-label="기보"></svg>
+                  <div id="step-board-pop" class="step-board-pop" hidden></div>
+                </div>
               </div>
             </div>
             <div class="step-board-timeline">

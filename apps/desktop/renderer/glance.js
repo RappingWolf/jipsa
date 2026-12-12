@@ -15,8 +15,9 @@ import { t, uiLanguage } from "./i18n.js";
 import { localDate } from "./time.js";
 import "./memos/reminders.js";
 import { noteColorOf } from "./packages/contracts/shared.js";
-import { taskStatusSymbols, taskStatuses } from "./packages/tasks/shared.js";
+import { taskStatusSymbols } from "./packages/tasks/shared.js";
 import { savedChoice, viewChoice, viewChoices } from "./settings/choices.js";
+import { taskColumnStatuses } from "./tasks/views.js";
 import { openWorkTask } from "./tasks/decisions.js";
 import {
   openWorkBoard,
@@ -38,7 +39,6 @@ import { draw as drawWorkspace } from "./workspace.js";
 
 const page = $("glance"),
   entry = $("open-glance"),
-  statuses = taskStatuses.filter((status) => status !== "cancelled"),
   viewKey = "jipsa.glance.view",
   kindKey = "jipsa.glance.kind",
   sortKey = "jipsa.glance.sort",
@@ -204,7 +204,8 @@ function top(task) {
 }
 function board() {
   const columns = element("div", undefined, "glance-columns");
-  for (const status of statuses) {
+  columns.style.setProperty("--task-status-count", taskColumnStatuses.length);
+  for (const status of taskColumnStatuses) {
     const items = listed().filter((task) => task.status === status),
       column = element("section", undefined, "task-column"),
       head = element("h3", undefined, "task-column-head");
@@ -241,7 +242,7 @@ function list() {
     rows = element("div", undefined, "glance-list"),
     shown = listed().filter((task) => only === "all" || task.status === only);
   tabs.setAttribute("role", "tablist");
-  for (const key of ["all", ...statuses]) {
+  for (const key of ["all", ...taskColumnStatuses]) {
     const tab = button(
       (key === "all" ? t("전체") : taskStatusText(key)) + " ",
       () => {

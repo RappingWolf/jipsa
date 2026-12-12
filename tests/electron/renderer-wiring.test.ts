@@ -8,6 +8,7 @@ import {
   Request,
   commitHashMaxLength,
   commitHashMinLength,
+  dailyMarkers,
   dailyWidths,
   requests,
   serviceNameMaxLength,
@@ -229,6 +230,7 @@ test("every Korean label a definition hands to t() has an English translation", 
     "새 Task의 상태: " + taskStartStatuses.join(", "),
     `메모 색은 ${noteColors.join(", ")} 중 하나입니다`,
     `포스트잇 색은 ${noteColors.join("·")} 중 하나입니다`,
+    `제목 사인펜 색은 ${dailyMarkers.join("·")} 중 하나입니다`,
     `포스트잇 너비는 ${dailyWidths.join("·")} 중 하나입니다`,
     `리스트의 칸은 '이름:종류'로 쓰고 종류는 ${reportCells.join("·")} 중 하나입니다`,
     `달력의 일정은 '2026-12-10|파트너 회의'처럼 날짜(YYYY-MM-DD, 여러 날은 시작~끝)와 내용을 |로 나눠 쓰고, 색은 그 뒤에 |${noteColors.join("·")} 중 하나로 붙입니다`,
@@ -801,8 +803,16 @@ test("every step kind and subagent state has its step board and session list wor
     Object.keys(stepBoardKinds).sort(),
     [...activityKinds].sort(),
   );
-  for (const [kind, words] of Object.entries(stepBoardKinds))
-    assert.ok((words as { codexSource?: string }).codexSource, kind);
+  for (const [kind, words] of Object.entries(stepBoardKinds)) {
+    const { codexSource, band, art } = words as {
+      codexSource: string;
+      band: string[];
+      art: string;
+    };
+    assert.ok(codexSource && art, kind);
+    assert.equal(band.length, 2, kind);
+    assert.ok(band.every(Boolean), kind);
+  }
   assert.deepEqual(
     Object.keys(stepBoardAgentWords).sort(),
     [...activityAgentStates].sort(),

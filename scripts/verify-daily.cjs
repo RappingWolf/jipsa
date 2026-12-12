@@ -15,6 +15,11 @@ const helpers = `
   const notes=(host)=>[...document.querySelectorAll(host+' .daily-note')];
   const ids=(host)=>notes(host).map(n=>n.dataset.id).join();
   const note=(host,id)=>q(host+' .daily-note[data-id="'+id+'"]');
+  const marker=(host,id)=>{
+    const paper=note(host,id),title=paper.querySelector('header > span');
+    const ink=getComputedStyle(title,'::before');
+    return [ink.content,ink.getPropertyValue("--paper").trim(),getComputedStyle(paper).getPropertyValue('--paper').trim()];
+  };
   const drag=(host,from,to,side)=>{
     const data=new DataTransfer(),source=note(host,from).querySelector('header'),target=note(host,to),at=target.getBoundingClientRect();
     const fire=(node,type,x,y)=>node.dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer:data,clientX:x,clientY:y}));
@@ -115,6 +120,8 @@ const helpers = `
           "narrow",
           "--color",
           "sky",
+          "--marker",
+          "pink",
         );
         jipsa(
           alone,
@@ -169,6 +176,9 @@ const helpers = `
           assert(ids('#glance')==='summary,reviews,prs,cards','they sit in the order written: '+ids('#glance'));
           assert(/ · 결제 실패 알림 › .+ · Codex · .+ · 방금$/.test(q('#glance .daily > header p').textContent),'the header says which Work and conversation wrote it, which AI, when, and how long ago: '+q('#glance .daily > header p').textContent);
           assert(q('#glance .daily > header p button')?.textContent.startsWith('결제 실패 알림 › '),'the Work and conversation are a link to the conversation that wrote the report');
+          const painted=marker('#glance','reviews'),auto=marker('#glance','summary');
+          assert(painted[0]!=='none'&&painted[1]!==painted[2]&&painted[1]===getComputedStyle(note('#glance','reviews')).getPropertyValue('--memo-pink').trim(),'the title uses pink on sky paper: '+painted);
+          assert(auto[0]!=='none'&&auto[1]===auto[2],'without a marker the title inherits the paper colour');
           const wide=note('#glance','summary').getBoundingClientRect(),narrow=note('#glance','reviews').getBoundingClientRect(),normal=note('#glance','prs').getBoundingClientRect();
           const columns=getComputedStyle(q('#glance .daily-grid')).gridTemplateColumns.split(' ').length;
           assert([4,2].includes(columns)&&Math.abs(wide.width/narrow.width-columns)<0.4&&Math.abs(normal.width/narrow.width-2)<0.2,'narrow is one column, normal two and wide the whole row, of four columns or of two in a narrow window: '+[columns,wide.width,normal.width,narrow.width]);
@@ -208,6 +218,7 @@ const helpers = `
           await selectSession(${JSON.stringify(session)});
           q('.side-switch [data-side="daily"]').click();
           await wait(()=>notes('#daily-side').length===4,'the side panel shows the same report');
+          assert(note('#daily-side','reviews').querySelector('header > span').dataset.color==='pink','the side panel keeps the independent marker');
           assert(ids('#daily-side')==='summary,reviews,prs,cards','the side panel keeps its own order, untouched by the page: '+ids('#daily-side'));
           assert(!q('#daily-side .daily-width')&&!q('#daily-side .daily-columns'),'the side panel has no width button and no column heads');
           const srow=note('#daily-side','prs').querySelector('.daily-row');

@@ -1,5 +1,6 @@
 require("./hidden-windows.cjs");
 const { app } = require("electron");
+const { taskStatuses } = require("../dist/packages/tasks/shared");
 const { mkdtempSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { execFileSync } = require("node:child_process");
@@ -136,7 +137,8 @@ const day = (offset) => {
           await wait(()=>!page.hidden&&page.querySelector('.glance-columns .task-card'),'the glance entry opens the page with a board');
           await wait(()=>q('#agent-label').textContent==='주간 보고','the title line names the page');
           const column=(status)=>[...page.querySelectorAll('.task-column[data-status="'+status+'"] .task-card')].map(c=>c.querySelector('.task-title').textContent+'|'+c.querySelector('.glance-sub').textContent);
-          assert(page.querySelectorAll('.task-column').length===5,'the board has the five status columns');
+          const statuses=all('#glance .task-column').map(c=>c.dataset.status);
+          assert(statuses.join()==='${taskStatuses.filter((status) => status !== "cancelled").join()}','the weekly board has a column for each active status and done');
           const sub=(title)=>[...page.querySelectorAll('.task-card')].find(c=>c.querySelector('.task-title').textContent===title);
           assert(JSON.stringify(column('doing'))==='["재시도 설정|결제 알림 ↗스토리 없음"]','a card without a Story sits in its status column with its Work and says it has no Story');
           assert(sub('스토리 안 카드').querySelector('.glance-story').textContent==='스토리 #3 · 알림 스토리','a card in a Story names the Story');

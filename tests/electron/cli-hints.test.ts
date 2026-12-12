@@ -16,6 +16,7 @@ import {
   Data,
   english,
   commands,
+  dailyMarkers,
   dailyWidths,
   groups,
   reportCells,
@@ -180,7 +181,7 @@ test("command results carry a next hint only when its condition holds, and finis
     run("daily", "list", "prs", "--column", "이름:text", "--row", "PR 하나");
     for (const [command, options] of [
       ["note", "--text, --big"],
-      ["move", "--after, --first, --width, --color"],
+      ["move", "--after, --first, --width, --color, --marker"],
       ["row", "--add, --set, --remove"],
     ]) {
       const [reason, usage] = run("daily", command, "prs").error.message.split(
@@ -198,6 +199,10 @@ test("command results carry a next hint only when its condition holds, and finis
     );
     assert.equal(run("daily", "note", "prs", "--big", "3").kind, "note");
     assert.equal(run("daily", "move", "prs", "--first", "yes").moved, true);
+    assert.equal(run("daily", "move", "prs", "--marker", "pink").moved, true);
+    assert.equal(run("daily").notes[0].marker, "pink");
+    assert.equal(run("daily", "move", "prs", "--marker", "auto").moved, true);
+    assert.equal(run("daily").notes[0].marker, undefined);
     for (const written of [
       ["--merged", "api@a1b2c3d"],
       ["--deploy-note", "18시 이후"],
@@ -353,6 +358,7 @@ test("help and errors that spell out a definition's members name every member", 
     commands.dailyCalendar,
     commands.dailyMove,
   ]) {
+    assert.equal(add.options["--marker"].value, dailyMarkers.join("|"));
     assert.equal(add.options["--width"].value, dailyWidths.join("|"));
     for (const width of dailyWidths)
       has(add.options["--width"].help, `${width}=`);

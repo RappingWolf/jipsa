@@ -8,7 +8,6 @@ import { drawBoardAsk } from "./ask.js";
 import { stepBoardBoardSign, stepBoardMark, stepBoardMarked } from "./notes.js";
 import { stepBoardDraw, stepBoardShowAgent } from "./index.js";
 import {
-  stepBoardAgentColor,
   stepBoardAgentWords,
   stepBoardBetween,
   stepBoardClip,
@@ -105,7 +104,7 @@ export function stepBoardGo(k, i = null) {
   if (i !== null) stepBoardSeekStep(i);
   stepBoardDraw();
 }
-export function stepBoardStrip(b) {
+export function stepBoardStrip(b, picked) {
   const start = b.asked,
     end = stepBoardEnd(b),
     span = Math.max(1, end - start),
@@ -135,7 +134,7 @@ export function stepBoardStrip(b) {
     seg.style.left = `${Math.min(99.4, left)}%`;
     seg.style.width = `${Math.max(0.6, right - left)}%`;
     seg.classList.toggle("future", T < step.started);
-    seg.classList.toggle("selected", stepBoardPicked()?.i === i);
+    seg.classList.toggle("selected", picked?.i === i);
   });
   $("step-board-head").style.left =
     `${Math.min(100, Math.max(0, ((T - start) / span) * 100))}%`;
@@ -555,9 +554,8 @@ function stepBoardTalk(b) {
   }
   return talk;
 }
-export function stepBoardPanel(b) {
-  const T = stepBoardTime(b),
-    picked = stepBoardPicked();
+export function stepBoardPanel(b, picked) {
+  const T = stepBoardTime(b);
   const live =
     stepBoardStatus(b) === "live" ||
     stepBoardWaiting(b) ||
@@ -590,7 +588,6 @@ export function stepBoardPanel(b) {
   );
   $("step-board-detail").hidden = !picked && !tile;
   drawBoardAsk();
-  const color = stepBoardAgentColor(stepBoardSession()?.agent);
   $("step-board-steps").replaceChildren(
     ...b.steps.map((step, i) => {
       const running = step.ended === null && T >= step.started;
@@ -600,7 +597,6 @@ export function stepBoardPanel(b) {
         picked?.i === i ? "selected" : "",
       );
       const number = element("span", String(i + 1), "step-board-n");
-      number.style.background = color;
       entry.append(
         number,
         `${stepBoardIcon(step, running)} ${stepBoardSentence(step, running)}`,

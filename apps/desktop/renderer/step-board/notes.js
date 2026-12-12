@@ -17,7 +17,7 @@ import {
   stepBoardSession,
   stepBoardState,
 } from "./model.js";
-import { stepBoardGo, stepBoardPicked } from "./panel.js";
+import { stepBoardGo } from "./panel.js";
 import { stepBoardView } from "./view.js";
 
 let marks = new Set(),
@@ -432,9 +432,8 @@ export function stepBoardNotes() {
   if (b) shelf(b, k);
   else $("step-board-shelf").hidden = true;
 }
-export function stepBoardPop() {
-  const step = stepBoardState.agent ? null : stepBoardPicked(),
-    pop = $("step-board-pop"),
+export function stepBoardPop(step) {
+  const pop = $("step-board-pop"),
     sign = step
       ? [
           step.id,
@@ -460,7 +459,9 @@ export function stepBoardPop() {
   const tile = stepBoardView
       .tile(stepBoardState.pick.tile)
       .getBoundingClientRect(),
-    box = pop.parentElement.getBoundingClientRect();
-  pop.style.left = tile.left + tile.width / 2 - box.left + "px";
+    box = pop.parentElement.getBoundingClientRect(),
+    center = tile.left + tile.width / 2 - box.left,
+    edge = pop.offsetWidth / 2 + 4;
+  pop.style.left = Math.max(edge, Math.min(box.width - edge, center)) + "px";
   pop.style.top = tile.bottom - box.top + 6 + "px";
 }

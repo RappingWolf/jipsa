@@ -205,6 +205,8 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
           const nums=s=>[...col(s).querySelectorAll('.task-card')].map(c=>c.dataset.task);
           assert(JSON.stringify(nums('todo'))==='["3","4"]','column follows the server position order');
           assert(col('todo').querySelector('.task-column-count').textContent==='2','column count');
+          const grid=col('todo').parentElement;
+          assert(getComputedStyle(grid).gridTemplateColumns.split(' ').length===grid.children.length,'each board status is in its own column');
           assert(col('backlog').textContent.includes('백로그 후보'),'backlog column');
           assert(col('review').textContent.includes('★')&&col('review').textContent.includes('설치 로그 확인'),'review card');
           assert(col('todo').textContent.includes('🚩 범위를 정해 주세요'),'blocked question');
@@ -508,9 +510,28 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
           assert([5,15,25,35].map(at=>stepBoardAt(turns,at)).join()==='0,0,1,1','a log link opens the turn that took up a message sent between turns');
           assert(group.textContent.includes('한 질문')&&group.textContent.includes('한 답'),'AI question and matching reply are grouped');
           group.open=false;assert(group.querySelector('summary .paper-activity-label').textContent==='질문 · 답 1','folded AI question summarizes its answer');d.close();
-          $('task-new').click();assert(d.querySelector('.paper-create')&&!d.querySelector('.paper-sidebar'),'new Task uses the short paper form');d.close();
-          $('story-new').click();const form=d.querySelector('.paper-create');form.querySelector('[name="title"]').value='화면의 새 스토리';form.querySelector('[name="criteria"]').value='c';form.requestSubmit();await wait(()=>!d.open);
-          await refreshTaskBoard();assert(taskBoardTasks.some(task=>task.title==='화면의 새 스토리'&&task.kind==='story'&&task.important),'new Story defaults to requiring AI completion permission');
+          const checkCreate = (title) => {
+            const form = d.querySelector('.paper-create'), name = form.querySelector('[name="title"]');
+            assert(!d.querySelector('.paper-sidebar')&&document.activeElement===name&&name.placeholder===title,'new '+title+' starts in the title field without the existing card sidebar');
+            assert([...form.querySelectorAll('textarea:not([name="title"])')].every(area=>area.labels.length&&area.placeholder),'every optional input has a label and a hint');
+            const submit = form.querySelector('button[type=submit]'), visible = () => submit.getBoundingClientRect().bottom <= d.getBoundingClientRect().bottom + 1;
+            assert(visible(),'the create button is visible on opening');
+            const why=form.querySelector('[name="why"]');
+            why.value='긴 배경을 입력합니다.\\n'.repeat(80);
+            assert(d.scrollHeight>d.clientHeight&&visible(),'a long background does not push the create button out of view');
+            why.value='';
+          };
+          $('task-new').click();checkCreate('Task 제목');
+          d.style.width='638px';
+          await wait(()=>localStorage.getItem('jipsa.view.createWidth')==='638px');
+          assert(!localStorage.getItem('jipsa.view.cardWidth'),'resizing the create form does not change the width of existing cards');
+          d.close();
+          $('story-new').click();checkCreate('스토리 제목');
+          assert(d.style.width==='638px','new Stories and Tasks share a form width');
+          const form=d.querySelector('.paper-create');
+          form.querySelector('[name="title"]').value='화면의 새 스토리';
+          form.requestSubmit();await wait(()=>!d.open);
+          await refreshTaskBoard();assert(taskBoardTasks.some(task=>task.title==='화면의 새 스토리'&&task.kind==='story'&&task.important&&!task.criteria),'a title alone creates a Story that requires AI completion permission');
         })()`);
         await shot("card-board.png");
         check(
@@ -983,6 +1004,8 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
           await wait(()=>card()?.textContent.includes('체크리스트 0/2'));
           assert(card().querySelector('.task-checklist-count').textContent==='체크리스트 0/2','open sub-tasks on the board card');
           document.querySelector('#task-view [data-view="map"]').click();
+          const mapHead=document.querySelector('.task-map-head');
+          assert(getComputedStyle(mapHead).gridTemplateColumns.split(' ').length===mapHead.children.length,'the map header lays out the Story and all status columns');
           document.querySelector('.task-card[data-task="3"]').dispatchEvent(new PointerEvent('pointerenter'));
           assert($('task-map-preview').matches(':popover-open')&&[...$('task-map-preview').querySelector('.task-preview-subtasks').children].map(node=>node.textContent).join('|')==='체크리스트 0/2|☐ 카드 목록|☐ 보드 표시','map preview lists each open checklist item');
           document.querySelector('.task-card[data-task="3"]').dispatchEvent(new Event('blur'));document.querySelector('#task-view [data-view="board"]').click();

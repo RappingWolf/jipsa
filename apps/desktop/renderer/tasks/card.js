@@ -39,6 +39,7 @@ export function openTaskCard(
 ) {
   const dialog = $("task-dialog");
   dialog.dataset.card = task ? JSON.stringify([work, task.number]) : "";
+  dialog.style.width = localStorage.getItem(cardWidthKey(dialog)) || "";
   const state = { current: task, tasks };
   const paper = element("div", undefined, "task-paper"),
     layout = element("div", undefined, "paper-layout"),
@@ -48,7 +49,6 @@ export function openTaskCard(
   paper.tabIndex = -1;
   const saving = cardSaving(task, work, versions, dialog, paper, state);
   followed = task ? saving.follow : null;
-  closing = saving.close;
   const card = {
     task,
     kind,
@@ -93,23 +93,20 @@ export function openTaskCard(
   if (task) layout.append(side);
   else layout.classList.add("creating");
   if (task) cardMemos(card, layout);
-  const footer = element("footer", undefined, "paper-footer");
-  footer.append(
-    element(
-      "small",
-      t(
-        task
-          ? "글을 눌러 수정 · 칸을 벗어나면 저장됩니다"
-          : "제목·배경·작업 내용을 적어 주세요 · 완료 조건은 완료하기 전까지 적으면 됩니다",
-      ),
-    ),
-  );
+  closing = card.close;
   const closer = button("×", card.close);
   closer.title = t("닫기");
   closer.setAttribute("aria-label", closer.title);
   const pinned = element("div", undefined, "paper-close");
   pinned.append(closer);
-  paper.append(pinned, layout, footer);
+  paper.append(pinned, layout);
+  if (task) {
+    const footer = element("footer", undefined, "paper-footer");
+    footer.append(
+      element("small", t("글을 눌러 수정 · 칸을 벗어나면 저장됩니다")),
+    );
+    paper.append(footer);
+  }
   dialog.replaceChildren(paper);
   dialog.oncancel = (event) => {
     event.preventDefault();
@@ -119,6 +116,7 @@ export function openTaskCard(
     dialog.showModal();
     paper.focus();
   }
+  if (!task) draft.title.focus();
   dialog.scrollTop = 0;
 }
 escapeTakesBackTyping($("task-dialog"));
@@ -131,11 +129,11 @@ $("task-dialog").addEventListener("close", () => {
       )
       ?.focus();
 });
-const cardWidthKey = "jipsa.view.cardWidth";
-const savedWidth = localStorage.getItem(cardWidthKey);
-if (savedWidth) $("task-dialog").style.width = savedWidth;
+const cardWidthKey = (dialog) =>
+  dialog.dataset.card ? "jipsa.view.cardWidth" : "jipsa.view.createWidth";
 new ResizeObserver(() => {
-  const width = $("task-dialog").style.width;
-  if (width) localStorage.setItem(cardWidthKey, width);
+  const dialog = $("task-dialog");
+  if (dialog.style.width)
+    localStorage.setItem(cardWidthKey(dialog), dialog.style.width);
 }).observe($("task-dialog"));
 exposeToScripts({ openTaskCard }, {});

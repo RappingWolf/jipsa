@@ -1,4 +1,5 @@
 import {
+  dailyMarkers,
   dailyWidths,
   imageMaxBytes,
   looseDocumentsMax,
@@ -45,6 +46,10 @@ const dailyLook = {
   "--color": {
     value: noteColors.join("|"),
     help: `Color. Give post-its of different kinds different colors and post-its of the same kind the same color (if all are one color they cannot be told apart). Without it, the color used before; the first time, ${noteColors[0]}`,
+  },
+  "--marker": {
+    value: dailyMarkers.join("|"),
+    help: "Choose a marker color for the title independently of the paper. Use auto to follow the paper color. Omit to keep the previous choice. New post-its start on auto.",
   },
   "--width": {
     value: dailyWidths.join("|"),
@@ -108,7 +113,7 @@ export const commands = {
     words: ["daily", "list"],
     workless: true,
     about:
-      "List post-it: set the columns and fill the rows (PRs, to-dos, collected results, etc. Today's events with a set time go in daily times, events by date in daily calendar). Writing the same ID again replaces the columns and rows entirely; to fix only rows use daily row, to change only position, color or width use daily move, and to take it down use daily remove. For lists whose order means something, like today's to-dos, write the most important rows first.",
+      "List post-it: set the columns and fill the rows (PRs, to-dos, collected results, etc. Today's events with a set time go in daily times, events by date in daily calendar). Writing the same ID again replaces the columns and rows entirely; to fix only rows use daily row, to change only position, paper color, title marker or width use daily move, and to take it down use daily remove. For lists whose order means something, like today's to-dos, write the most important rows first.",
     args: ["ID"],
     options: {
       "--column": {
@@ -218,15 +223,16 @@ export const commands = {
     words: ["daily", "move"],
     workless: true,
     about:
-      "Changes only a post-it's position, width or color. Use it when the person says things like 'put the schedule next to the PRs' or 'make it wide'. Do not change a position the person set by dragging unless the person says so.",
+      "Changes only a post-it's position, width, paper color or title marker. Use it when the person says things like 'put the schedule next to the PRs' or 'make it wide'. Do not change a position the person set by dragging unless the person says so.",
     args: ["ID"],
     options: {
       "--after": dailyLook["--after"],
       "--first": dailyLook["--first"],
       "--width": dailyLook["--width"],
       "--color": dailyLook["--color"],
+      "--marker": dailyLook["--marker"],
     },
-    oneOf: ["--after", "--first", "--width", "--color"],
+    oneOf: ["--after", "--first", "--width", "--color", "--marker"],
   },
   dailyPicture: {
     words: ["daily", "picture"],
@@ -1191,7 +1197,7 @@ export const groups = {
   daily: {
     first: ["daily"],
     intro:
-      "The daily report is a post-it report that gathers today's to-dos, work in progress and upcoming items on one board. It belongs to no Work, so any conversation writes and reads it. There are five kinds of post-it: simple (note), list (list), board (board), timetable (times) and calendar (calendar); they are placed in the order written, and the person moves them by dragging. Jipsa draws the fonts and layout, so decide only content, kind, color and width. Start a new report with daily new and write the post-its one by one, putting a one-line summary of the day first as a wide simple post-it. When done, look at the real result with daily picture and fix it.",
+      "The daily report is a post-it report that gathers today's to-dos, work in progress and upcoming items on one board. It belongs to no Work, so any conversation writes and reads it. There are five kinds of post-it: simple (note), list (list), board (board), timetable (times) and calendar (calendar); they are placed in the order written, and the person moves them by dragging. Jipsa draws the fonts and layout, so choose the content, kind, paper color, title marker and width. Start a new report with daily new and write the post-its one by one, putting a one-line summary of the day first as a wide simple post-it. When done, look at the real result with daily picture and fix it.",
   },
   notify: {
     first: ["notify"],

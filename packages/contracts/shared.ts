@@ -88,6 +88,7 @@ export const reportBoardMaxColumns = 5;
 export const reportCalendarWeekLines = 3;
 export const looseDocumentsMax = 5;
 export const noteColors = ["yellow", "pink", "sky", "green", "purple"] as const;
+export const dailyMarkers = ["auto", ...noteColors] as const;
 export type NoteColor = (typeof noteColors)[number];
 export function noteColorOf(text: string) {
   return noteColors[
@@ -429,8 +430,15 @@ export const translations: Record<string, string> = {
     "The note changed meanwhile, so this was not saved. The change and what you wrote are both kept here; check them and save again",
   "그 사이 대화 이름이 바뀌어 저장하지 못했습니다. 바뀐 이름과 쓰던 이름을 함께 남겨 두었으니 확인하고 다시 저장해 주세요":
     "The conversation name changed meanwhile, so this was not saved. The new name and what you wrote are both kept here; check them and save again",
-  "제목·배경·작업 내용을 적어 주세요 · 완료 조건은 완료하기 전까지 적으면 됩니다":
-    "Write the title, background and work plan · acceptance criteria can wait until you complete it",
+  "스토리 제목": "Story title",
+  "Task 제목": "Task title",
+  "해결하려는 문제": "What problem needs solving?",
+  "이 작업이 필요한 이유": "Why is this needed?",
+  "사용자가 할 수 있게 될 일": "What will people be able to do?",
+  "이번에 할 작업": "What work is included?",
+  "이번에 다루지 않을 내용": "What can wait?",
+  "확인할 결과를 한 줄에 하나씩 적어 주세요": "One expected result per line",
+  "제목만 먼저 적어도 됩니다.": "Only the title is required.",
   title: "Title",
   why: "Background",
   plan: "Work",
@@ -588,6 +596,7 @@ export const translations: Record<string, string> = {
     "A post-it width is narrow, normal or wide",
   "포스트잇 색은 yellow·pink·sky·green·purple 중 하나입니다":
     "A post-it colour is yellow, pink, sky, green or purple",
+  [`제목 사인펜 색은 ${dailyMarkers.join("·")} 중 하나입니다`]: `The title marker must be one of ${dailyMarkers.join(", ")}`,
   "포스트잇 순서는 ID 목록으로 보내세요":
     "Send the post-it order as a list of IDs",
   "포스트잇 제목은 {n}자 이내로 쓰세요":

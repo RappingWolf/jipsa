@@ -136,7 +136,7 @@ if (!process.argv.includes("--print")) {
           document.querySelector('#dock-pane .side-switch [data-side="step-board"]').click();
           await wait(()=>stepBoardState.session===selected&&stepBoardState.boards.length===1);
           assert($('document-split').dataset.pane==='step-board'&&$('conversation-dock').getAttribute('aria-pressed')==='true','the side pane switch opens the board');
-          const road=$('step-board-svg').querySelector('polyline'),stroke=getComputedStyle(road).stroke;
+          const road=$('step-board-svg').querySelector('.step-board-road'),stroke=getComputedStyle(road).stroke;
           document.documentElement.dataset.theme='latte';
           assert(getComputedStyle(road).stroke!==stroke,'board drawing follows the theme');
           document.documentElement.dataset.theme='github';
@@ -164,8 +164,11 @@ if (!process.argv.includes("--print")) {
           await wait(()=>terminal.buffer.active.length>200&&!document.querySelector('#terminal .terminal-find:not([hidden])'));
           await wait(()=>document.querySelector('.step-board-chick.wave'));
           await new Promise(r=>setTimeout(r,1000));
-          const say=document.querySelector('.step-board-chick .say').getBoundingClientRect(),time=[...$('step-board-svg').querySelectorAll(':scope > text')].at(-1).getBoundingClientRect();
-          assert(say.top>=time.bottom,'the bubble over the waiting chick covers the time line: '+say.top+' < '+time.bottom);
+          const board=$('step-board-svg'),chick=board.querySelector('.step-board-chick .bw').getBoundingClientRect();
+          const turn=board.querySelector('.step-board-tile.turn'),labels=[...turn.querySelectorAll('text')].map(t=>t.getBoundingClientRect());
+          assert(chick.top>=labels[0].bottom&&chick.bottom<=labels[1].top,'the waiting chick fits between the turn heading and its label');
+          assert(board.querySelector('.step-board-tile.read')?.textContent.includes('파일 읽기')&&board.textContent.includes('1번 · '),'the file action and ordinal are visible on the board');
+          assert(!board.textContent.includes($('step-board-talk').querySelector('.step-board-question').textContent),'the board does not repeat the question above the path');
           assert($('step-board-talk').querySelector('.step-board-me')&&![...$('step-board-talk').querySelectorAll('button')].some(b=>/터미널/.test(b.textContent)),'the step board question has no show-in-terminal link');
           await rpc('stop');
         })()`);
@@ -334,6 +337,7 @@ if (!process.argv.includes("--print")) {
           await show('questions');
           assert(rows().map(b=>b.textContent).join('|')==='1판 · 보드를 고쳐 주세요|2판 · 목록을 정리해 주세요','my questions list '+rows().map(b=>b.textContent).join('|'));
           const chips=$('step-board-chips'),inView=()=>{const box=chips.getBoundingClientRect(),chip=chips.querySelector('.selected').getBoundingClientRect();return chip.left>=box.left-1&&chip.right<=box.right+1;};
+          chips.style.width='min-content';
           chips.style.width=Math.round(chips.querySelector('button').getBoundingClientRect().width*1.5)+'px';
           rows()[0].click();
           await wait(()=>stepBoardState.index===0&&chip()?.textContent.startsWith('1판'));
@@ -364,6 +368,12 @@ if (!process.argv.includes("--print")) {
           assert(/^앞 단계 끝 \\d\\d:\\d\\d:12 → 💭 1초 생각 → \\d\\d:\\d\\d:13 시작$/.test(command.querySelector('.step-board-meta').textContent),'a later step says when the step before it ended: '+command.querySelector('.step-board-meta').textContent);
           const pop=()=>[...$('step-board-pop').querySelectorAll('button')];
           await wait(()=>{if($('step-board-pop').hidden)return false;const under=$('step-board-pop').getBoundingClientRect(),tile=$('step-board-svg').querySelector('.step-board-tile.selected')?.getBoundingClientRect();return tile&&pop().map(b=>b.textContent).join('|')==='★ 즐겨찾기|+ 메모'&&under.top>=tile.bottom&&under.top<tile.bottom+20&&Math.abs(under.left+under.width/2-tile.left-tile.width/2)<3;});
+          const actionBox=$('step-board-pop').getBoundingClientRect(), boardBox=$('step-board-svg').getBoundingClientRect();
+          assert(actionBox.left>=boardBox.left&&actionBox.right<=boardBox.right&&actionBox.bottom<=boardBox.bottom,'the actions under a tile stay on the board and clear of replay controls');
+          $('step-board-play').click();
+          await wait(()=>stepBoardState.playing&&$('step-board-pop').hidden);
+          $('step-board-live').click();
+          await wait(()=>!stepBoardState.playing&&!$('step-board-pop').hidden);
           assert($('step-board-shelf').hidden&&!chip().querySelector('.step-board-piece'),'no notes yet, so the board keeps its full width');
           document.querySelector('#step-board-finds .step-board-add').click();
           await type('판 전체 메모');

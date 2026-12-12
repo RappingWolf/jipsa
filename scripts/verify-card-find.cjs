@@ -64,6 +64,17 @@ const helpers = `
           await wait(()=>build&&listing.works?.length===2,'the Works load');
           openWorkBoard(${JSON.stringify(pay)});
           await wait(()=>q('#task-board-title').textContent==='결제 알림'&&q('.task-card'),'the Work board opens');
+          q('#task-new').click();
+          const title=q('.paper-create [name=title]'), originalConfirm=window.confirm;
+          title.value='아직 적는 중';
+          let confirmations=0;
+          window.confirm=()=>++confirmations===2;
+          press(title,'f',command({shiftKey:true}));
+          assert(confirmations===1&&q('#task-dialog').open&&title.value==='아직 적는 중'&&!find().open,'declining to discard a new card keeps its draft when using the find shortcut');
+          press(title,'f',command({shiftKey:true}));
+          await wait(()=>find().open&&!q('#task-dialog').open,'confirming the discard opens the card find');
+          window.confirm=originalConfirm;
+          find().close();
           assert(q('#task-find').textContent==='카드 찾기 · 번호나 말'+(mac?'⌘F':'Ctrl+F'),'the board box names the card find and its shortcut');
           press(document.body,'f',command());
           await wait(()=>find().open&&document.activeElement===box(),'the find shortcut on the board opens the card find');

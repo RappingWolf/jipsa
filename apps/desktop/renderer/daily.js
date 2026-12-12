@@ -430,7 +430,9 @@ function paper(note, side) {
   });
   head.draggable = true;
   head.title = t("끌어서 옮기기");
-  head.append(element("span", note.title));
+  const title = element("span", note.title);
+  if (note.marker) title.dataset.color = note.marker;
+  head.append(title);
   if (note.kind === "list")
     head.append(element("em", String(note.rows.length)));
   if (report.written && note.updated > report.written + 60)

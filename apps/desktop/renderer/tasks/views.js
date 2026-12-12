@@ -34,7 +34,7 @@ export function taskColumnStatus(task) {
   return task.status === "cancelled" ? "done" : task.status;
 }
 export const taskSort = { by: "status", direction: 1 };
-const statuses = taskStatuses.filter(
+export const taskColumnStatuses = taskStatuses.filter(
   (status) => taskColumnStatus({ status }) === status,
 );
 const folds = new Map(),
@@ -141,7 +141,7 @@ function storyHead(story, tasks, lane, context) {
 }
 function storyCounts(head, tasks, story, context) {
   const counts = element("div", undefined, "task-story-counts");
-  for (const status of statuses) {
+  for (const status of taskColumnStatuses) {
     const count = element(
       "span",
       taskStatusText(status) +
@@ -299,7 +299,7 @@ function attentionGroup(tasks, story, context) {
   return group;
 }
 function taskColumns(host, tasks, map = false) {
-  for (const status of statuses) {
+  for (const status of taskColumnStatuses) {
     const items = tasks.filter(
         (task) => (map ? task.status : taskColumnStatus(task)) === status,
       ),
@@ -404,7 +404,7 @@ function taskRow(task) {
         current.disabled = true;
         select.add(current);
       }
-      for (const choice of statuses)
+      for (const choice of taskColumnStatuses)
         select.add(new Option(taskStatusName(choice), choice));
       select.value = task.status;
       select.onchange = async () => {
@@ -488,6 +488,7 @@ export function drawTaskViews(host, tasks, context) {
     folds.set(details.dataset.fold, details.open);
   host.replaceChildren();
   host.className = "task-columns task-lanes";
+  host.style.setProperty("--task-status-count", taskColumnStatuses.length);
   host.dataset.view = context.view;
   const stories = tasks
       .filter((task) => task.kind === "story")
@@ -496,7 +497,7 @@ export function drawTaskViews(host, tasks, context) {
   if (context.view === "map") {
     const head = element("div", undefined, "task-map-head");
     head.append(element("span", t("스토리 지도")));
-    for (const status of statuses) {
+    for (const status of taskColumnStatuses) {
       const cell = element(
         "span",
         taskStatusText(status) +

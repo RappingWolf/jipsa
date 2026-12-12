@@ -1,25 +1,44 @@
 import { element, error, rpc } from "../common.js";
 import { t } from "../i18n.js";
-import { section, taskTextArea, taskTitleArea } from "./card-parts.js";
+import { taskTextArea, taskTitleArea } from "./card-parts.js";
 export function taskCreateForm(card, plan, entries, draft) {
   const { work, kind, parent, dialog, refreshAll } = card;
   const form = element("form", undefined, "paper-create");
-  const draftField = (name, label, required = false) => {
-    const area = (name === "title" ? taskTitleArea : taskTextArea)("");
+  const story = kind === "story";
+  const title = taskTitleArea("");
+  title.name = "title";
+  title.required = true;
+  title.placeholder = t(story ? "스토리 제목" : "Task 제목");
+  title.setAttribute("aria-label", t("제목"));
+  draft.title = title;
+  const field = (name, label, hint) => {
+    const row = element("label"),
+      area = taskTextArea("");
     area.name = name;
-    area.required = required;
+    area.placeholder = t(hint);
     draft[name] = area;
-    return section(label, area);
+    row.append(element("span", t(label)), area);
+    return row;
   };
-  form.append(
-    draftField("title", "제목", true),
-    draftField("why", "배경"),
-    section("작업 내용", plan),
-    draftField("criteria", "완료 조건"),
-  );
+  const hints = {
+    "할 것": story ? "사용자가 할 수 있게 될 일" : "이번에 할 작업",
+    "범위 밖": "이번에 다루지 않을 내용",
+  };
+  for (const [index, entry] of entries.entries()) {
+    const hint = hints[entry.heading];
+    if (hint) draft["plan" + index].placeholder = t(hint);
+  }
+  const footer = element("footer", undefined, "paper-footer");
   const create = element("button", t("만들기"), "primary");
   create.type = "submit";
-  form.append(create);
+  footer.append(element("small", t("제목만 먼저 적어도 됩니다.")), create);
+  form.append(
+    title,
+    field("why", "배경", story ? "해결하려는 문제" : "이 작업이 필요한 이유"),
+    plan,
+    field("criteria", "완료 조건", "확인할 결과를 한 줄에 하나씩 적어 주세요"),
+    footer,
+  );
   let createdNumber = null;
   form.onkeydown = (event) => {
     if (event.key === "Escape") event.stopPropagation();

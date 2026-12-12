@@ -11,7 +11,12 @@ import {
   stepBoardVisible,
 } from "./model.js";
 import { stepBoardNotes, stepBoardNotesLoad, stepBoardPop } from "./notes.js";
-import { stepBoardChips, stepBoardPanel, stepBoardStrip } from "./panel.js";
+import {
+  stepBoardChips,
+  stepBoardPanel,
+  stepBoardPicked,
+  stepBoardStrip,
+} from "./panel.js";
 import { stepBoardView } from "./view.js";
 let pendingSeek = null;
 export async function stepBoardSeek(at) {
@@ -64,12 +69,30 @@ export function stepBoardDraw() {
       ),
     );
     stepBoardState.panel = "";
+    stepBoardPop(null);
     return;
   }
-  stepBoardView.render(b, session, false, 1);
-  stepBoardStrip(b);
-  stepBoardPanel(b);
-  stepBoardPop();
+  renderBoard(b, session, false, 1);
+}
+function renderBoard(b, session, smooth, dt) {
+  const picked = stepBoardPicked();
+  const actions =
+    picked &&
+    !stepBoardState.agent &&
+    !stepBoardState.playing &&
+    picked.started <= stepBoardTime(b)
+      ? picked
+      : null;
+  stepBoardView.render(
+    b,
+    session,
+    smooth,
+    dt,
+    actions ? stepBoardState.pick.tile : null,
+  );
+  stepBoardStrip(b, picked);
+  stepBoardPanel(b, picked);
+  stepBoardPop(actions);
 }
 function stepBoardFrame(now) {
   if (!stepBoardVisible()) {
@@ -91,15 +114,12 @@ function stepBoardFrame(now) {
         stepBoardState.time = null;
       }
     }
-    stepBoardView.render(
+    renderBoard(
       b,
       session,
       stepBoardState.playing || stepBoardState.time === null,
       dt,
     );
-    stepBoardStrip(b);
-    stepBoardPanel(b);
-    stepBoardPop();
   }
   requestAnimationFrame(stepBoardFrame);
 }
