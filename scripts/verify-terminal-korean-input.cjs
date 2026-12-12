@@ -176,6 +176,21 @@ process.stdin.on('data', data => process.stdout.write(data.toString('hex')));
           "ordinary typing was taken for a broken input method",
         );
 
+        await typed(["ime", "끝"]);
+        await js(`terminal.textarea.addEventListener("compositionend", () => {
+          terminal.textarea.dispatchEvent(new KeyboardEvent("keypress", {
+            key: "Enter", code: "Enter", keyCode: 13, charCode: 13, bubbles: true, cancelable: true,
+          }));
+        }, { once: true })`);
+        await typed(["commit", "끝"]);
+        await expectReceived("끝\r", "Enter overtook the composition commit");
+        await typed(["ime", "한"]);
+        await pressed(13, "Enter");
+        await expectReceived(
+          "한\r",
+          "Enter during a settled composition changed",
+        );
+
         const keys = [..."ㅇㅣㄹㅓㅎㄱㅔ"];
         await typed(["ime", keys[0]]);
         for (let i = 1; i < keys.length; i++)
@@ -220,9 +235,10 @@ process.stdin.on('data', data => process.stdout.write(data.toString('hex')));
         };
         await send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...bare });
         await send("Input.dispatchKeyEvent", { type: "keyUp", ...bare });
+        await pressed(13, "Enter");
         await expectReceived(
-          "ㅇ",
-          "a jamo that went past the input method was lost or sent twice",
+          "ㅇ\r",
+          "recovering from a plain jamo lost the next Enter or sent extra input",
         );
         assert(
           (await resets()) === 1,
@@ -235,17 +251,75 @@ process.stdin.on('data', data => process.stdout.write(data.toString('hex')));
           "noticing a jamo that went past the input method moved the focus",
         );
 
+        await pause(3200);
+        await typed(["ime", "하"]);
+        await js("dispatchEvent(new FocusEvent('focus'))");
+        await typed(["ime", "한"]);
+        await typed(["commit", "한"]);
+        await expectReceived("한", "window focus interrupted a composition");
+        assert((await resets()) === 1, "window focus reset an active input");
         assert(
           await js(`(async()=>{
-            await new Promise(r=>setTimeout(r,3200));
             const textarea=terminalSessions.get(selected).term.textarea;textarea.focus();
             const other=document.createElement('input');document.body.append(other);
-            dispatchEvent(new FocusEvent('focus'));other.focus();
+            dispatchEvent(new FocusEvent('focus'));
+            const ready=document.activeElement===textarea;
+            other.focus();
             await new Promise(r=>setTimeout(r,600));
-            const kept=document.activeElement===other;other.remove();textarea.focus();return kept;
+            const kept=document.activeElement===other;other.remove();textarea.focus();return ready&&kept;
           })()`),
-          "the terminal took the focus back from a box the person moved to right after the window came back",
+          "window focus left a gap in typing or took focus from another input",
         );
+        assert(
+          (await resets()) === 2,
+          "window focus did not refresh the input once",
+        );
+        await pause(200);
+        const draw = (text) =>
+          js(`new Promise(resolve => terminal.write(${JSON.stringify(text)},
+            () => requestAnimationFrame(() => resolve(true))))`);
+        const preedit = () =>
+          js(`(() => {
+            const box = terminal.element.querySelector('.composition-view');
+            const { x, y, width } = box.getBoundingClientRect();
+            const area = terminal.textarea.getBoundingClientRect();
+            return { text: box.textContent, rest: box.dataset.rest, placeholder: box.classList.contains('ime-placeholder'),
+              x, y, width, areaX: area.x, areaY: area.y };
+          })()`);
+        await draw("\x1b[?1049h\x1b[?25l\x1b[4;1H❯ 가다\x1b[2D");
+        await draw("\x1b[?2026h\r\x1b[2K❯ 바뀐글\x1b[4;5H");
+        await typed(["ime", "ㄴ"]);
+        const start = await preedit();
+        assert(
+          start.rest === "다",
+          "starting a composition exposed text from an unfinished redraw",
+        );
+        await draw("\x1b[Hstatus");
+        await typed(["ime", "나"]);
+        const updating = await preedit();
+        assert(
+          updating.text === "나" &&
+            updating.x === start.x &&
+            updating.y === start.y &&
+            updating.areaX === start.x &&
+            updating.areaY === start.y,
+          "the preedit jumped to the redraw cursor before the frame was visible",
+        );
+        await draw("\x1b[4;1H\x1b[2K❯ 가다\x1b[?2026l");
+        const end = await preedit();
+        assert(
+          end.text === "나" && end.rest === "" && end.x === start.x + end.width,
+          "the previous suffix followed the composing syllable to the end",
+        );
+        await draw("\r\x1b[2K❯ \x1b[2mTry asking\x1b[0m\x1b[4;3H");
+        assert((await preedit()).placeholder, "a redrawn hint was visible");
+        await draw("\r\x1b[2K❯ 다음\x1b[4;3H");
+        const middle = await preedit();
+        assert(
+          !middle.placeholder && middle.rest === "다음",
+          "the hint cover hid the new text at the same cursor position",
+        );
+        await typed(["commit", "나"]);
         console.log(
           JSON.stringify({
             result: "pass",
@@ -253,11 +327,14 @@ process.stdin.on('data', data => process.stdout.write(data.toString('hex')));
               "a lone consonant and a lone vowel each committed with an arrow key both reach the CLI, with the arrows, for all four arrows",
               "ㅋㅋ, a space and ㅠㅠ reach the CLI whole and are not taken for a broken input method",
               "ordinary syllables reach the CLI unchanged",
+              "Enter follows the final syllable even in the same compositionend event",
+              "a composing syllable follows the redrawn suffix and hides only dim hints",
+              "the preedit and hidden input stay at the visible cursor during a synchronized update",
               "a syllable typed after an arrow key left the hidden input's caret before its end reaches the CLI as typed",
               "when every key is committed as its own jamo, every jamo reaches the CLI, the CLI gets no focus report and the focus stays in the terminal",
               "Ctrl+U pressed in the Hangul layout reaches the CLI and is not taken for a broken input method",
-              "when the window comes back the terminal refreshes its input once, without taking the focus from a box the person moved to",
-              "a jamo that arrives as a plain key, past the input method, is sent once and makes the terminal take its input again, without a focus report reaching the CLI",
+              "window focus preserves composition, immediate typing and a move to another input",
+              "a plain jamo and the Enter immediately after it reach the CLI once, without a focus report",
             ],
           }),
         );

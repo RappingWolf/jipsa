@@ -10,6 +10,7 @@ test("Shift+Enter translation preserves committed Korean before newline and leav
   const sent: string[] = [];
   api.attachTerminalInput(
     {
+      textarea: new EventTarget(),
       onKey: (handler: typeof onKey) => {
         onKey = handler;
       },
@@ -42,11 +43,69 @@ test("Shift+Enter translation preserves committed Korean before newline and leav
     "\x1b[200~붙여넣기\x1b[201~",
   ]);
 });
+test("a Shift+Enter keypress between two IME commits stays between them when xterm sends both at once", () => {
+  const textarea = new EventTarget();
+  const sent: string[] = [];
+  let key: (event: any) => void = () => {};
+  let data: (text: string) => void = () => {};
+  api.attachTerminalInput(
+    {
+      textarea,
+      onKey: (handler: typeof key) => (key = handler),
+      onData: (handler: typeof data) => (data = handler),
+    },
+    (text: string) => sent.push(text),
+  );
+  const commit = (text: string) =>
+    textarea.dispatchEvent(
+      Object.assign(new Event("compositionend"), { data: text }),
+    );
+  commit("끝");
+  const domEvent = Object.assign(new Event("keypress", { cancelable: true }), {
+    key: "Enter",
+    shiftKey: true,
+  });
+  key({ key: "\r", domEvent });
+  data("\r");
+  assert.equal(domEvent.defaultPrevented, true);
+  commit("다");
+  data("끝다");
+  assert.deepEqual(sent, ["끝", "\x1b\r", "다"]);
+});
+test("Enter recovers an empty xterm commit only for text confirmed by the IME and the textarea", () => {
+  for (const [text, value, expected] of [
+    ["끝", "맨끝", "끝\r"],
+    ["", "맨끝", "\r"],
+    ["끝", "맨", "\r"],
+  ]) {
+    const textarea = Object.assign(new EventTarget(), { value });
+    let key: (event: any) => void = () => {};
+    let data: (text: string) => void = () => {};
+    let sent = "";
+    api.attachTerminalInput(
+      {
+        textarea,
+        onKey: (handler: typeof key) => (key = handler),
+        onData: (handler: typeof data) => (data = handler),
+      },
+      (input: string) => (sent += input),
+    );
+    textarea.dispatchEvent(
+      Object.assign(new Event("compositionend"), { data: text }),
+    );
+    data("");
+    assert.equal(sent, "");
+    key({ key: "\r", domEvent: { type: "keydown", key: "Enter" } });
+    data("\r");
+    assert.equal(sent, expected);
+  }
+});
 test("a mouse report whose position is not a number never reaches the CLI, and ordinary mouse reports still do", () => {
   let onData: (data: string) => void = () => {};
   const sent: string[] = [];
   api.attachTerminalInput(
     {
+      textarea: new EventTarget(),
       onKey: () => {},
       onData: (handler: typeof onData) => {
         onData = handler;
@@ -120,9 +179,16 @@ test("preedit presentation ends on composition commit and blur without writing t
         remove: (name: string) => classes.delete(name),
       },
     };
-  const screen = { prepend: () => {}, clientHeight: 320 },
+  const screen = {
+      prepend: () => {},
+      clientWidth: 640,
+      clientHeight: 320,
+      style: { setProperty: () => {} },
+    },
     band = { setAttribute: () => {}, style: {}, hidden: true };
   const term = {
+    cols: 80,
+    rows: 16,
     element: {
       querySelector: (selector: string) =>
         selector === ".xterm-screen" ? screen : composition,
@@ -131,6 +197,7 @@ test("preedit presentation ends on composition commit and blur without writing t
     buffer: {
       active: {
         baseY: 0,
+        viewportY: 0,
         cursorY: 0,
         cursorX: 2,
         getLine: () => line("› Ask Codex", 2),

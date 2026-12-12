@@ -340,11 +340,6 @@ export async function selectSession(sid) {
     };
     terminalSessions.set(sid, state);
     state.scroll = attachTerminalScroll(term, host, updateTerminalBottom);
-    attachTerminalInput(term, (data) => {
-      state.scroll.bottom();
-      if (data === "\r") $("attachment-status").textContent = "";
-      sendInput(state, data);
-    });
     term.onResize(() => tellSize(state));
   }
   showTerminalStatus(state);
@@ -358,6 +353,11 @@ export async function selectSession(sid) {
     $("terminal").replaceChildren(state.host);
   if (!terminal.element) {
     terminal.open(state.host);
+    attachTerminalInput(terminal, (data) => {
+      state.scroll.bottom();
+      if (data === "\r") $("attachment-status").textContent = "";
+      sendInput(state, data);
+    });
     const agent = () =>
       listing.sessions.find((session) => session.id === sid)?.agent;
     attachInputPresentation(terminal, agent);

@@ -5,21 +5,56 @@ const promptPrefix = new RegExp(
     .join("")}]\\s`,
 );
 export function attachTerminalInput(term, send) {
-  let shiftEnter = false;
+  let enter,
+    committed = "",
+    emptyCommit = false,
+    queuedEnter = "",
+    timer = 0;
+  const flushEnter = () => {
+    clearTimeout(timer);
+    committed = "";
+    emptyCommit = false;
+    if (queuedEnter) send(queuedEnter);
+    queuedEnter = "";
+  };
+  term.textarea.addEventListener("compositionend", (event) => {
+    emptyCommit = false;
+    if (!queuedEnter) committed += event.data;
+    clearTimeout(timer);
+    timer = setTimeout(flushEnter, 0);
+  });
   term.onKey(({ key, domEvent }) => {
-    shiftEnter =
+    enter =
       key === "\r" &&
       domEvent.key === "Enter" &&
-      domEvent.shiftKey &&
       !domEvent.altKey &&
       !domEvent.ctrlKey &&
-      !domEvent.metaKey;
+      !domEvent.metaKey
+        ? domEvent
+        : null;
+    if (emptyCommit && enter?.type === "keydown") {
+      send(committed);
+      flushEnter();
+    }
+    if (committed && enter?.type === "keypress") enter.preventDefault();
   });
   term.onData((data) => {
     if (/^\x1b\[<\d+;(?!\d+;\d+[mM]$)/.test(data)) return;
-    const input = shiftEnter && data === "\r" ? "\x1b\r" : data;
-    shiftEnter = false;
-    send(input);
+    emptyCommit =
+      !data && !!committed && term.textarea.value.endsWith(committed);
+    if (emptyCommit) return;
+    const input = enter?.shiftKey && data === "\r" ? "\x1b\r" : data;
+    const defer = committed && enter?.type === "keypress" && data === "\r";
+    enter = null;
+    if (defer) {
+      queuedEnter += input;
+      return;
+    }
+    if (!committed || !input.startsWith(committed)) return send(input);
+    const end = queuedEnter ? committed.length : input.length;
+    send(input.slice(0, end));
+    flushEnter();
+    if (end < input.length) send(input.slice(end));
   });
 }
 
@@ -58,16 +93,41 @@ export function attachInputPresentation(term, agent) {
   band.setAttribute("aria-hidden", "true");
   band.hidden = true;
   screen.prepend(band);
-  const paint = () => {
+  const cursor = () => {
     const buffer = term.buffer.active;
+    const x = buffer.cursorX;
     const y = buffer.baseY + buffer.cursorY;
     const line = buffer.getLine(y);
-    const visibleY = y - buffer.viewportY;
-    const valid =
-      line &&
-      terminalPromptStart(line, kind()) >= 0 &&
-      visibleY >= 0 &&
-      visibleY < term.rows;
+    const agent = kind();
+    const start = line ? terminalPromptStart(line, agent) : -1;
+    return {
+      x,
+      y: y - buffer.viewportY,
+      prompt: start >= 0,
+      placeholder: start === x && isTerminalPlaceholder(line, x, agent),
+      rest: compositionRest(line, x, agent),
+    };
+  };
+  let rendered = cursor();
+  const paintComposition = () => {
+    const { x, y, placeholder, rest } = rendered;
+    const width = screen.clientWidth;
+    const left = (width * Math.min(x, term.cols - 1)) / term.cols;
+    screen.style.setProperty("--ime-left", left + "px");
+    screen.style.setProperty(
+      "--ime-top",
+      (screen.clientHeight * y) / term.rows + "px",
+    );
+    composition.style.setProperty("--ime-cover-width", width - left + "px");
+    composition.classList.toggle("ime-placeholder", placeholder);
+    composition.dataset.rest = rest;
+  };
+  const paint = () => {
+    if (term.modes.synchronizedOutputMode) return;
+    rendered = cursor();
+    if (composition.classList.contains("active")) paintComposition();
+    const { prompt, y: visibleY } = rendered;
+    const valid = prompt && visibleY >= 0 && visibleY < term.rows;
     band.hidden = !valid;
     if (!valid) return;
     const height = screen.clientHeight / term.rows;
@@ -87,43 +147,44 @@ export function attachInputPresentation(term, agent) {
       },
       true,
     );
-  const reenter = (why) => {
-    if (reentering || Date.now() - reenteredAt < 3000) return;
+  const reenter = () => {
+    if (
+      reentering ||
+      Date.now() - reenteredAt < 3000 ||
+      composition.classList.contains("active")
+    )
+      return;
     reentering = true;
     term.textarea.blur();
-    setTimeout(() => {
-      window.jipsa
-        .refocus()
-        .catch(() => {})
-        .finally(() => {
-          if (
-            !document.activeElement ||
-            document.activeElement === document.body
-          )
-            term.textarea.focus();
-          reentering = false;
-          reenteredAt = Date.now();
-        });
-    }, 150);
+    if (!document.activeElement || document.activeElement === document.body)
+      term.focus();
+    window.jipsa
+      .refocus()
+      .catch(() => {})
+      .finally(() => {
+        reentering = false;
+        reenteredAt = Date.now();
+      });
   };
   globalThis.addEventListener?.("focus", (event) => {
     if (
       event.target === event.currentTarget &&
       document.activeElement === term.textarea
     )
-      reenter("window focus");
+      reenter();
   });
   term.textarea.addEventListener(
     "keydown",
     (event) => {
       if (
         event.keyCode !== 229 &&
+        !event.isComposing &&
         !event.ctrlKey &&
         !event.metaKey &&
         !event.altKey &&
         /^[\u3131-\u318e]$/.test(event.key ?? "")
       ) {
-        reenter("plain jamo");
+        reenter();
       }
     },
     true,
@@ -137,19 +198,7 @@ export function attachInputPresentation(term, agent) {
     },
     true,
   );
-  term.textarea.addEventListener("compositionstart", () => {
-    const buffer = term.buffer.active;
-    const line = buffer.getLine(buffer.baseY + buffer.cursorY);
-    composition.style.setProperty(
-      "--ime-cover-width",
-      (screen.clientWidth * (term.cols - buffer.cursorX)) / term.cols + "px",
-    );
-    composition.classList.toggle(
-      "ime-placeholder",
-      !!line && isTerminalPlaceholder(line, buffer.cursorX, kind()),
-    );
-    composition.dataset.rest = compositionRest(line, buffer.cursorX, kind());
-  });
+  term.textarea.addEventListener("compositionstart", paintComposition);
   term.textarea.addEventListener("compositionend", () =>
     composition.classList.remove("ime-placeholder"),
   );

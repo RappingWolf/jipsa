@@ -1773,6 +1773,12 @@ dialog p {
   border-left: 3px solid var(--accent);
   border-radius: 4px;
 }
+.terminal-input-band
+  ~ .xterm-helpers:has(.composition-view.active)
+  > :is(textarea, .composition-view) {
+  left: var(--ime-left) !important;
+  top: var(--ime-top) !important;
+}
 .xterm .composition-view {
   background: var(--terminal-input-bg);
   color: var(--ink);
