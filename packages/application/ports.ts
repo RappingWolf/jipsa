@@ -217,11 +217,15 @@ export interface ActivityDetail {
   total: number | null;
   truncated: boolean;
 }
-export interface ActivityFound {
+export interface ActivitySaid {
   who: "user" | "ai";
   at: number;
   text: string;
+}
+export interface ActivityFound extends ActivitySaid {
   count: number;
+  before: ActivitySaid | null;
+  after: ActivitySaid | null;
 }
 export interface ActivitySource {
   boards(

@@ -32,6 +32,12 @@ export function date(value) {
     uiLanguage === "ko" ? "ko-KR" : "en-US",
   );
 }
+export function clockTime(value) {
+  return new Date(value * 1000).toLocaleTimeString(
+    uiLanguage === "ko" ? "ko-KR" : "en-US",
+    { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
+  );
+}
 export function shortTime(value) {
   return new Date(value * 1000).toLocaleString(
     uiLanguage === "ko" ? "ko-KR" : "en-US",

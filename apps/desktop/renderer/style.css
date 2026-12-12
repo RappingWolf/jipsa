@@ -9928,9 +9928,6 @@ button.nav-group-label:not([aria-expanded="false"])::before,
 .conversation-find-hit:hover {
   background: var(--soft);
 }
-.conversation-find-hit[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--attention-soft) 50%, var(--surface));
-}
 .conversation-find-hit > small {
   display: flex;
   gap: 8px;
@@ -9941,19 +9938,93 @@ button.nav-group-label:not([aria-expanded="false"])::before,
   color: color-mix(in srgb, var(--ink) 70%, var(--muted));
   font-weight: 500;
 }
-.conversation-find-hit mark {
+.conversation-find-hit mark,
+.conversation-find-said mark {
   border-radius: 3px;
   padding: 0 2px;
   background: var(--attention-soft);
   box-shadow: 0 0 0 1px var(--attention-line);
   color: inherit;
 }
-.conversation-find-text {
-  display: block;
-  max-height: 260px;
-  overflow: auto;
-  white-space: pre-wrap;
+.conversation-find-open {
+  margin: 6px 8px;
+  border-radius: 14px;
+  padding: 0 8px 4px;
+  background: color-mix(in srgb, var(--soft) 45%, var(--surface));
+  word-break: keep-all;
   overflow-wrap: anywhere;
+}
+.conversation-find-open-head {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 10px 6px 8px;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+}
+.conversation-find-open-head > small {
+  display: flex;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.conversation-find-open-head > small b {
+  border-radius: 999px;
+  padding: 0 8px;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.conversation-find-open-head > small span:last-child {
+  color: var(--ink);
+  font-weight: 500;
+}
+.conversation-find-said {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px 8px;
+  line-height: 1.6;
+}
+.conversation-find-said > small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.conversation-find-said p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: 0;
+  white-space: pre-wrap;
+}
+.conversation-find-said.here {
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow:
+    0 2px 5px var(--shadow),
+    0 1px 1px var(--shadow);
+}
+.conversation-find-said.here p {
+  -webkit-line-clamp: 6;
+}
+.conversation-find-board {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 8px 6px 6px;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
 }
 .conversation-find-foot {
   display: flex;

@@ -124,6 +124,20 @@ test("finding in a conversation file gives the newest matches first from what th
         ],
       ],
     );
+    assert.deepEqual(
+      all.hits.map((hit) => [
+        hit.before?.who ?? null,
+        hit.before?.text.slice(0, 10) ?? null,
+        hit.after?.who ?? null,
+        hit.after?.text.slice(0, 10) ?? null,
+      ]),
+      [
+        ["ai", "고쳤습니다.\n설정이", null, null],
+        ["user", "재시도 횟수를 설정", "user", "작업 중에 보낸 말"],
+        ["user", "재시도 횟수를 설정", "user", "작업 중에 보낸 말"],
+        [null, null, "ai", "먼저 RetryPo"],
+      ],
+    );
     assert.equal(all.next, null);
     const first = findInTranscript(claude, "claude", "재시도", null, 1);
     assert.deepEqual([first.hits.length, first.hits[0].who], [1, "user"]);

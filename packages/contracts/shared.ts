@@ -645,6 +645,8 @@ export const translations: Record<string, string> = {
   "AI 질문": "AI's question",
   "내 답": "My answer",
   "내 질문": "My question",
+  "그즈음 대화": "Around then",
+  "기보에서 보기": "Open in step board",
   "완료 메모": "Completion note",
   "취소 이유": "Cancellation reason",
   "AI에게 묻기": "Ask the AI",

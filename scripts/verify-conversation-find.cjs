@@ -64,6 +64,11 @@ const timer = setTimeout(() => {
         43,
         "고쳤습니다.\n설정이 없으면 재시도 0번, 있으면 그 값만큼 재시도합니다.",
       ),
+      {
+        type: "user",
+        timestamp: at(50),
+        message: { role: "user", content: "좋아요 그렇게 가죠" },
+      },
     ]
       .map((line) => JSON.stringify(line))
       .join("\n") + "\n",
@@ -107,21 +112,18 @@ process.stdout.write('검증용 CLI — 실제 AI 아님\\r\\n> 재시도 횟수
           assert(rows().map(r=>r.querySelector('b').textContent).join('|')==='AI|AI|내 질문','the newest comes first and each result says who it is from: '+rows().map(r=>r.querySelector('b').textContent).join('|'));
           assert(panel().querySelector('.conversation-find-bar small').textContent==='3곳 · 최근부터'&&panel().querySelector('.conversation-find-foot').textContent==='대화의 처음까지 찾았습니다','the window says how many it found and that it reached the start');
           assert(rows()[0].querySelector('mark').textContent==='재시도'&&rows()[0].textContent.includes('2곳'),'the found word is marked and a text with two matches says so');
-          await wait(()=>terminal.buffer.active.length>200,'the CLI prints the question and two hundred lines after it');
-          const at=terminal.buffer.active.viewportY;
-          rows()[2].click();
-          await wait(()=>!bar().hidden,'a result printed in the terminal opens the terminal find bar');
-          const top=terminal.buffer.active.viewportY,line=[...Array(terminal.rows)].map((_,i)=>terminal.buffer.active.getLine(top+i).translateToString()).find(l=>l.includes('재시도 횟수를'));
-          assert(panel().hidden&&!window.stepBoardOpened,'the find window closes and the Step board stays shut');
-          assert(top<at&&line,'the terminal scrolls up to the question line: '+at+'→'+top);
-          assert(terminal.getSelection()==='재시도 횟수를 설정으로 빼 줘'&&bar().querySelector('input').value===terminal.getSelection(),'the question line is highlighted: '+terminal.getSelection());
-          bar().querySelector('button').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-          assert(bar().hidden&&!terminal.hasSelection(),'Escape on a button of the terminal find bar closes it and clears the line it selected: '+terminal.getSelection());
-          press();
-          await wait(()=>!panel().hidden,'the shortcut opens the find window again');
           rows()[1].click();
-          await wait(()=>window.stepBoardOpened,'a result not in the terminal opens the Step board');
-          assert(window.stepBoardOpened[0]===selected&&typeof window.stepBoardOpened[1]==='number'&&bar().hidden,'a result not in the terminal opens the Step board of this conversation at its turn');
+          await wait(()=>panel().querySelector('.conversation-find-open'),'clicking a result opens the conversation around it in the find window');
+          const said=()=>[...panel().querySelectorAll('.conversation-find-said')].map(s=>s.querySelector('small').textContent.split(' · ')[0]+':'+s.querySelector('p').textContent);
+          assert(JSON.stringify(said())===JSON.stringify(['내 질문:재시도 횟수를 설정으로 빼 줘','AI:먼저 읽겠습니다. 재시도는 지금 5번입니다.','내 질문:좋아요 그렇게 가죠']),'the found AI message sits between what the person said before and after it: '+JSON.stringify(said()));
+          assert(panel().querySelector('.conversation-find-said.here mark').textContent==='재시도'&&!panel().hidden&&bar().hidden,'the found word is marked, the window stays open and the terminal is not searched');
+          panel().querySelector('.conversation-find-board').click();
+          await wait(()=>window.stepBoardOpened,'the step board link opens the step board');
+          assert(window.stepBoardOpened[0]===selected&&typeof window.stepBoardOpened[1]==='number','it opens the step board of this conversation at that time');
+          panel().querySelector('.conversation-find-open-head').click();
+          await wait(()=>!panel().querySelector('.conversation-find-open')&&rows().length===3,'clicking the head of the opened result folds it back');
+          rows()[2].click();
+          await wait(()=>said().length===3&&said()[0]==='AI:반복 30'&&said()[2].startsWith('AI:먼저 읽겠습니다'),'a found question sits between the AI messages before and after it: '+JSON.stringify(said()));
           type('반복');
           await wait(()=>rows().length===20&&panel().querySelector('.conversation-find-more'),'a word found many times shows the newest part first');
           assert(rows()[0].textContent.includes('반복 30'),'the newest match is on top');

@@ -1,6 +1,6 @@
 import { button, element, error, marked, rpc } from "../common.js";
 import { t } from "../i18n.js";
-import { shortTime } from "../time.js";
+import { clockTime, shortTime } from "../time.js";
 
 const names = { user: "내 질문", ai: "AI" },
   enough = 8;
@@ -14,7 +14,7 @@ function around(text, needle) {
     (end < text.length ? "…" : "")
   );
 }
-export function conversationFind(term, session, reveal) {
+export function conversationFind(term, session) {
   const panel = element("div", undefined, "conversation-find"),
     bar = element("div", undefined, "conversation-find-bar"),
     input = element("input"),
@@ -47,40 +47,71 @@ export function conversationFind(term, session, reveal) {
         : hits.length
           ? hits.length + t("곳") + " · " + t("최근부터")
           : t("없습니다");
+    const toggle = (i) => {
+      opened = opened === i ? null : i;
+      draw();
+    };
     list.replaceChildren(
       ...hits.map((hit, i) => {
-        const row = button(
-            "",
-            () => {
-              if (reveal(hit.text, needle)) return (panel.hidden = true);
-              if (hit.at)
-                return window.jipsa
-                  .openStepBoard(session(), hit.at)
-                  .catch(error);
-              opened = opened === i ? null : i;
-              draw();
-            },
-            "conversation-find-hit",
-          ),
-          head = element("small");
+        const head = element("small");
         head.append(
           element("b", t(names[hit.who])),
           element("span", hit.at ? shortTime(hit.at) : ""),
-          element("span", hit.count > 1 ? hit.count + t("곳") : ""),
+          element(
+            "span",
+            opened === i
+              ? t("그즈음 대화")
+              : hit.count > 1
+                ? hit.count + t("곳")
+                : "",
+          ),
         );
-        row.append(head);
-        row.setAttribute("aria-expanded", String(opened === i));
-        if (opened !== i)
-          row.append(marked(element("span"), around(hit.text, needle), needle));
-        else
+        if (opened !== i) {
+          const row = button("", () => toggle(i), "conversation-find-hit");
+          row.setAttribute("aria-expanded", "false");
           row.append(
-            marked(
-              element("span", undefined, "conversation-find-text"),
-              hit.text,
-              needle,
+            head,
+            marked(element("span"), around(hit.text, needle), needle),
+          );
+          return row;
+        }
+        const open = element("div", undefined, "conversation-find-open"),
+          top = button("", () => toggle(i), "conversation-find-open-head"),
+          said = (message, here) => {
+            const line = element(
+              "div",
+              undefined,
+              "conversation-find-said" + (here ? " here" : ""),
+            );
+            line.append(
+              element(
+                "small",
+                t(names[message.who]) +
+                  (message.at ? " · " + clockTime(message.at) : ""),
+              ),
+              here
+                ? marked(element("p"), message.text, needle)
+                : element("p", message.text),
+            );
+            return line;
+          };
+        top.setAttribute("aria-expanded", "true");
+        top.append(head);
+        open.append(
+          top,
+          ...(hit.before ? [said(hit.before)] : []),
+          said(hit, true),
+          ...(hit.after ? [said(hit.after)] : []),
+        );
+        if (hit.at)
+          open.append(
+            button(
+              t("기보에서 보기") + " ↗",
+              () => window.jipsa.openStepBoard(session(), hit.at).catch(error),
+              "conversation-find-board",
             ),
           );
-        return row;
+        return open;
       }),
     );
     const more = button(

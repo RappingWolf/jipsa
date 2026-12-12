@@ -1,12 +1,14 @@
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { Data, fail } from "../contracts";
-import { ActivityFound } from "../application/ports";
+import { ActivityFound, ActivitySaid } from "../application/ports";
 import { commandLine, personSaid, queuedPrompt, texts } from "./claude";
 import { withoutGuide } from "../application";
 import { codexInjectedTurn } from "./codex";
 
 const chunkSize = 4 << 20,
-  textLimit = 6000;
+  textLimit = 6000,
+  nearLimit = 2000,
+  nearLines = 3000;
 const seconds = (time: unknown) =>
   typeof time === "string" ? Date.parse(time) / 1000 : 0;
 
@@ -131,6 +133,27 @@ export function findInTranscript(
         try {
           entry = JSON.parse(lines[i]);
         } catch {}
+        const near = (step: number, who: string): ActivitySaid | null => {
+          for (
+            let j = i + step, seen = 0;
+            j >= 0 && j < lines.length && seen < nearLines;
+            j += step, seen++
+          ) {
+            let other: Data | null = null;
+            try {
+              other = JSON.parse(lines[j]);
+            } catch {}
+            const said = other ? texts(other).filter(([w]) => w !== who) : [];
+            const [w, t] = (step < 0 ? said.at(-1) : said[0]) ?? [];
+            if (w)
+              return {
+                who: w,
+                at: seconds(other!.timestamp),
+                text: t!.slice(0, nearLimit),
+              };
+          }
+          return null;
+        };
         for (const [who, text] of entry ? texts(entry).reverse() : []) {
           const lower = text.toLowerCase(),
             count = lower.split(needle).length - 1,
@@ -144,6 +167,8 @@ export function findInTranscript(
               at: seconds(entry!.timestamp),
               text: (from ? "…" : "") + text.slice(from, from + textLimit),
               count,
+              before: near(-1, who),
+              after: near(1, who),
             });
         }
         if (hits.length >= limit) {

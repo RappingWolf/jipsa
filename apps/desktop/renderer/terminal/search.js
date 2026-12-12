@@ -129,7 +129,7 @@ export function attachTerminalSearch(term, send, agent, session) {
     }
     return false;
   }
-  const record = conversationFind(term, session, reveal);
+  const record = conversationFind(term, session);
   term.loadAddon({
     activate() {},
     dispose: () => {
