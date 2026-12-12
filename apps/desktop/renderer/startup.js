@@ -177,7 +177,9 @@ $("deploys").open = localStorage.getItem("jipsa.deploys.open") !== "0";
 $("deploys").addEventListener("toggle", () =>
   localStorage.setItem("jipsa.deploys.open", $("deploys").open ? "1" : "0"),
 );
-new ResizeObserver(fit).observe($("terminal-area"));
+const areaSize = new ResizeObserver(fit);
+areaSize.observe($("terminal-area"));
+areaSize.observe($("terminal"));
 setInterval(() => {
   if (build) {
     refresh();

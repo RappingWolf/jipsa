@@ -885,6 +885,11 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           assert(dock.sid!==asking,'the side terminal kept showing the shell that is now in the main terminal');
           await wait(500);
           assert(await centreWidth()===terminal.cols,'the shell opened in the main terminal at another width');
+          const boardCols=terminal.cols;chooseWork('${work.id}');await until(()=>$('terminal-area').dataset.work,'the task board did not open');
+          $('toggle-nav').click();await wait(700);chooseWork(null);await wait(700);
+          const fitted=terminalSessions.get(asking).addon.proposeDimensions().cols;
+          assert(fitted!==boardCols&&terminal.cols===fitted&&await centreWidth()===fitted,'closing the task board after the area width changed under it left the terminal at its old width: was '+boardCols+' now '+terminal.cols+' fits '+fitted);
+          $('toggle-nav').click();await wait(700);
           await selectSession(centre);
           await until(()=>selected===centre,'the conversation did not come back');
           await wait(600);
