@@ -125,6 +125,18 @@ async function start() {
   let language = savedLanguage();
   const tr = (ko: string, en: string) => (language === "ko" ? ko : en);
   const repo = new SqliteRepository(dbPath);
+  const untilChange = <T>(read: () => T) => {
+    let mark = "",
+      value: T;
+    return () => {
+      const now = repo.changeMark();
+      if (now !== mark) {
+        value = read();
+        mark = now;
+      }
+      return value;
+    };
+  };
   if (repo.backup)
     await Promise.allSettled(
       staleBackups(dbPath).map((file) => shell.trashItem(file)),
@@ -361,22 +373,22 @@ async function start() {
       pictures.remove(memo(required(data, "id")).id, data.file);
       return {};
     },
-    task_attention: () => ({ tasks: tasks.attention() }),
-    task_due: () => ({ tasks: tasks.due() }),
-    task_backlog: () => ({ tasks: tasks.backlog() }),
-    pr_progress: () => ({
+    task_attention: untilChange(() => ({ tasks: tasks.attention() })),
+    task_due: untilChange(() => ({ tasks: tasks.due() })),
+    task_backlog: untilChange(() => ({ tasks: tasks.backlog() })),
+    pr_progress: untilChange(() => ({
       tasks: deploys.progress(),
       states: deploys.prStates(),
-    }),
+    })),
     task_recent: (data) => ({ tasks: tasks.recent(data.since, data.until) }),
     task_find: (data) => tasks.find(data.query),
     said_list: () => ({ said: activity.said(repo.rows("sessions")) }),
     document_favorites: () => ({ documents: documentList.favorites() }),
     task_image: (data) => ({ url: taskImageFiles(dataDir).url(data.file) }),
-    deploy_list: () => ({
+    deploy_list: untilChange(() => ({
       deploys: deploys.all(),
       candidates: deploys.candidates(),
-    }),
+    })),
     deploy_mark: (data) =>
       data.all
         ? deploys.markAll(required(data, "deploy"), data.state)

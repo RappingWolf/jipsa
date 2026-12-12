@@ -573,6 +573,11 @@ export class SqliteRepository
       )
       .run(work, document, id);
   }
+  changeMark() {
+    const { data_version } = this.db.prepare("PRAGMA data_version").get()!,
+      { changes } = this.db.prepare("SELECT total_changes() AS changes").get()!;
+    return data_version + ":" + changes;
+  }
   close() {
     this.db.close();
   }

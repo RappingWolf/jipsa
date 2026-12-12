@@ -177,3 +177,24 @@ test("moving a document to another Work carries every table that holds its rows"
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("the change mark stays put while reading and moves when the app or the jipsa command writes", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-mark-"));
+  try {
+    const app = new SqliteRepository(join(dir, "work.db")),
+      cli = new SqliteRepository(join(dir, "work.db"), false),
+      work = { title: "t", brief: "b", references: [] };
+    const first = app.changeMark();
+    app.rows("works");
+    assert.equal(app.changeMark(), first);
+    await new Workspace(app).dispatch("create_work", work);
+    const own = app.changeMark();
+    assert.notEqual(own, first);
+    await new Workspace(cli).dispatch("create_work", work);
+    assert.notEqual(app.changeMark(), own);
+    app.close();
+    cli.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
