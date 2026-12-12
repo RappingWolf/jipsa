@@ -17,7 +17,7 @@ import { workReferences } from "../../packages/works";
 import { removeTemp } from "./temp";
 import { within } from "./deadline";
 
-test("a Work with Tasks on its board starts a new conversation by continuing them", async () => {
+test("a Work with Tasks on its board starts a new conversation on the board, not on setting up the goal", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-work-next-"));
   const repo = new SqliteRepository(join(dir, "db"));
   try {
@@ -32,11 +32,8 @@ test("a Work with Tasks on its board starts a new conversation by continuing the
       work_id: work.id,
       language: "en",
     });
-    assert.match(
-      prompt,
-      /^Continue this work\. Read the Task board with jipsa board/,
-    );
-    assert.doesNotMatch(prompt, /Do not start implementation yet/);
+    assert.match(prompt, /jipsa board/);
+    assert.doesNotMatch(prompt, /jipsa save goal/);
   } finally {
     repo.close();
     rmSync(dir, { recursive: true, force: true });

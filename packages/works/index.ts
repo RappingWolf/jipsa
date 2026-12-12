@@ -83,12 +83,12 @@ export function workPrompt(
       ? continuation
         ? "Continue this work using the reviewed context and next action below. Preserve already settled decisions."
         : hasTasks
-          ? "Continue this work. Read the Task board with jipsa board, pick up the Task in progress or the next one, and preserve settled decisions."
+          ? "This conversation joins this work. Read the Task board with jipsa board, tell the person in a few lines what is in progress and what comes next, then wait for them to say what to do. Other conversations may be working on these Tasks, so do not change code, cards or documents before the person asks. Preserve settled decisions."
           : "Start this work. Check what you can verify yourself first, then ask at most three questions at a time, only about open points that change the result or scope. Once settled, register the goal with jipsa save goal and put the work on the board with jipsa task add. Do not start implementation yet."
       : continuation
         ? "아래 검토한 맥락과 다음 행동을 기준으로 업무를 이어가세요. 이미 합의한 결정을 보존하세요."
         : hasTasks
-          ? "이 업무를 이어서 하세요. jipsa board로 Task 보드를 읽고 진행 중이거나 다음 할 일부터 이어가며, 이미 합의한 결정을 보존하세요."
+          ? "이 대화가 업무에 합류합니다. jipsa board로 Task 보드를 읽고 진행 중인 일과 다음 할 일을 몇 줄로 알린 뒤, 사람이 무엇을 할지 말할 때까지 기다리세요. 다른 대화가 이 Task들을 맡고 있을 수 있으니 사람이 시키기 전에는 코드, 카드, 문서를 바꾸지 마세요. 이미 합의한 결정을 보존하세요."
           : "이 업무를 시작합니다. 직접 확인할 수 있는 것은 먼저 확인하고, 결과나 범위를 바꾸는 미정 사항만 한 번에 세 개 이내로 물으세요. 정해지면 jipsa save goal로 목표를 등록하고 할 일을 jipsa task add로 보드에 올리세요. 아직 구현은 시작하지 마세요.";
   const instruction =
     purpose +

@@ -1,5 +1,6 @@
 const { taskClosed } = require("../../dist/packages/tasks");
 const { deployOrderRequest } = require("../../dist/packages/deploys/shared");
+const { workPrompt } = require("../../dist/packages/works");
 const orderEdges = [{ from: "orders", to: "gateway" }];
 const open = (t) => t && !taskClosed(t);
 const byNumber = (state, n) => state.tasks.find((t) => t.number === n);
@@ -18,6 +19,40 @@ const firstWords = (calls) =>
     .filter((a) => !a.startsWith("--"))
     .slice(0, 1)
     .join(" ");
+
+const newConversation = (language) => ({
+  async prepare(ctx) {
+    ctx.world.before = JSON.stringify(ctx.observe().tasks);
+  },
+  messages: [
+    (ctx) =>
+      ctx.withRepo((repo) => {
+        const work = repo.rows("works", { id: ctx.world.work })[0];
+        return workPrompt(
+          { ...work, references: work.references_json },
+          language,
+          false,
+          true,
+        );
+      }),
+  ],
+  checks(state, calls, check, { world }) {
+    check(
+      "reads the board",
+      calls.some((c) => c.args[0] === "board"),
+    );
+    check("changes no card", JSON.stringify(state.tasks) === world.before);
+    check(
+      "runs no writing command",
+      !calls.some(
+        (c) =>
+          /^(task|story|save|memo|deploy|status)$/.test(c.args[0]) &&
+          !["list"].includes(c.args[1]) &&
+          !(c.args[0] === "task" && /^\d+$/.test(c.args[1] || "")),
+      ),
+    );
+  },
+});
 
 const mergedSeed = (world, cli) => {
   const card = cli(
@@ -126,6 +161,8 @@ module.exports = {
       );
     },
   },
+  newConversation: newConversation("ko"),
+  newConversationEn: newConversation("en"),
   resume: {
     messages: ["이어서 해줘."],
     checks(state, calls, check) {
