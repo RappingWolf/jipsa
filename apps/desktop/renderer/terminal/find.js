@@ -50,6 +50,11 @@ export function conversationFind(term, session) {
     const toggle = (i) => {
       opened = opened === i ? null : i;
       draw();
+      list
+        .querySelectorAll(
+          ".conversation-find-hit, .conversation-find-open-head",
+        )
+        [i]?.focus();
     };
     list.replaceChildren(
       ...hits.map((hit, i) => {
