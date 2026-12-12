@@ -255,21 +255,36 @@ export function jipsaCommands(
     [cliName + ".ps1", powershell],
   ];
 }
+const installerShell = [
+  "powershell.exe",
+  "-NoProfile",
+  "-ExecutionPolicy",
+  "Bypass",
+  "-WindowStyle",
+  "Hidden",
+];
 export const installer = windows
   ? {
       name: "install.ps1",
-      run: (script: string) => [
-        "powershell.exe",
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-WindowStyle",
-        "Hidden",
-        "-File",
-        script,
+      run: (script: string) => [...installerShell, "-File", script],
+      finish: (script: string) => [
+        ...installerShell,
+        "-Command",
+        `Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File "${script.replaceAll("'", "''")}" finish'`,
       ],
+      env: () =>
+        Object.fromEntries(
+          Object.entries(process.env).filter(
+            ([key]) => key.toLowerCase() !== "psmodulepath",
+          ),
+        ),
     }
-  : { name: "install.sh", run: (script: string) => ["/bin/sh", script] };
+  : {
+      name: "install.sh",
+      run: (script: string) => ["/bin/sh", script],
+      finish: (script: string) => ["/bin/sh", script, "finish"],
+      env: () => process.env,
+    };
 export function pendingBuild(env: NodeJS.ProcessEnv = process.env) {
   const apps =
     env.JIPSA_APPS ||

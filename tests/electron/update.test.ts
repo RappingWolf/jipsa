@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -284,6 +285,51 @@ test(
     }
   },
 );
+test(
+  "on Windows the update finish outlives the process that started it and installs the waiting build, even from PowerShell 7",
+  { skip: process.platform !== "win32" },
+  async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "jipsa-update-"))),
+      apps = join(dir, "apps"),
+      root = join(dir, "root"),
+      build = (name: string, value: string) => {
+        mkdirSync(join(apps, name), { recursive: true });
+        writeFileSync(join(apps, name, "build"), value);
+      };
+    build("Jipsa", "old");
+    build(".Jipsa.installing", "new");
+    mkdirSync(root);
+    copyFileSync(
+      join(__dirname, "../../../install.ps1"),
+      join(root, "install.ps1"),
+    );
+    try {
+      const starter = spawnSync(
+        process.execPath,
+        [
+          "-e",
+          `require(${JSON.stringify(join(__dirname, "../../packages/application/update.js"))}).finishUpdate(${JSON.stringify(root)})`,
+        ],
+        {
+          env: {
+            ...process.env,
+            JIPSA_APPS: apps,
+            PSModulePath: join(dir, "powershell-7-modules"),
+          },
+          stdio: "ignore",
+        },
+      );
+      assert.equal(starter.status, 0);
+      await wait(
+        () => readFileSync(join(apps, "Jipsa", "build"), "utf8") === "new",
+        "the waiting build was not installed after the process that started the finish ended",
+      );
+    } finally {
+      removeTemp(dir);
+    }
+  },
+);
+
 test("the app looks for a waiting new build where each installer leaves it", () => {
   const root = join(__dirname, "../../..");
   const apps = mkdtempSync(join(tmpdir(), "jipsa-apps-"));

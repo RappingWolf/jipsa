@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { installer } from "../platform";
+import { installer, windows } from "../platform";
 import { fail } from "../contracts";
 
 export function installedBuild(root: string): string {
@@ -18,13 +18,15 @@ export function finishUpdate(root: string) {
     installer.name,
   );
   copyFileSync(join(root, installer.name), script);
-  const shell = installer.run(script);
-  spawn(shell[0], [...shell.slice(1), "finish"], {
-    cwd: tmpdir(),
-    detached: true,
-    stdio: "ignore",
-    windowsHide: true,
-  }).unref();
+  const [command, ...args] = installer.finish(script),
+    options = { cwd: tmpdir(), env: installer.env(), windowsHide: true };
+  if (windows) spawnSync(command, args, { ...options, stdio: "ignore" });
+  else
+    spawn(command, args, {
+      ...options,
+      detached: true,
+      stdio: "ignore",
+    }).unref();
 }
 export function update(root: string) {
   const source = join(root, installer.name),
@@ -32,6 +34,7 @@ export function update(root: string) {
     installed = installedBuild(root),
     prepared = spawnSync(shell[0], [...shell.slice(1), "prepare", installed], {
       encoding: "utf8",
+      env: installer.env(),
     });
   const reason = prepared.stderr?.trim().split(/\r?\n/)[0];
   if (prepared.status !== 0)
