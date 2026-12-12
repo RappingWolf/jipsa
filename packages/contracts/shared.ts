@@ -768,7 +768,6 @@ export const translations: Record<string, string> = {
   "드래그하면 복사": "Copy on drag",
   끔: "Off",
   켬: "On",
-  "제목 글꼴": "Heading font",
   작게: "Small",
   보통: "Normal",
   크게: "Large",

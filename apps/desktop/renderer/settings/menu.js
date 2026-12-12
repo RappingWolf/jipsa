@@ -11,15 +11,6 @@ import { applyDockView } from "../dock.js";
 import { t, uiLanguage } from "../i18n.js";
 import { applyTerminalView } from "../terminal/index.js";
 import { applyTheme, viewChoice, viewChoices } from "./choices.js";
-function applyHeadingFont() {
-  document.documentElement.style.setProperty(
-    "--heading",
-    viewChoice("jipsa.view.heading") === "serif"
-      ? '"AppleMyungjo", "Nanum Myeongjo", serif'
-      : "var(--ui-font)",
-  );
-}
-applyHeadingFont();
 const memoOpacityKey = "jipsa.view.memoOpacity";
 function memoOpacity() {
   const value = Number(localStorage.getItem(memoOpacityKey));
@@ -73,7 +64,6 @@ let activity = null,
 function choose(key, value) {
   localStorage.setItem(key, value);
   applyTheme();
-  applyHeadingFont();
   applyTerminalView().then(applyDockView);
   drawSettings();
 }

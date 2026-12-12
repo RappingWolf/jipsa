@@ -154,9 +154,9 @@ process.stdin.on('data', data => {
           (s=>{s.value='latte';s.dispatchEvent(new Event('change'))})($('settings-theme'));
           assert(document.documentElement.dataset.theme === 'latte' && token('--bg') === '#e6e9ef' && localStorage.getItem('jipsa.view.theme') === 'latte', 'view menu switches and keeps the theme');
           document.querySelector('[data-view="jipsa.view.terminalSize:16"]').click();
-          document.querySelector('[data-view="jipsa.view.heading:sans"]').click();
           await wait(() => shown.cols < before);
-          assert(shown.options.fontSize === 16 && shown.options.fontFamily.startsWith('"D2Coding"') && getComputedStyle(document.documentElement).getPropertyValue('--heading').includes('sans-serif'), 'view menu changes the terminal size and heading font');
+          assert(shown.options.fontSize === 16 && shown.options.fontFamily.startsWith('"D2Coding"') , 'view menu changes the terminal size');
+          assert(!document.querySelector('[data-view^="jipsa.view.heading:"]') && [...document.querySelectorAll('h1, h2, .decision-work')].every(e => getComputedStyle(e).fontFamily === getComputedStyle(document.body).fontFamily), 'titles and Work names use the one app font, with no separate heading font setting');
           const fonts = [...document.querySelectorAll('[data-view^="jipsa.view.terminalFont:"]')].map(item => item.dataset.view.split(':')[1]);
           const canvas = document.createElement('canvas').getContext('2d');
           for (const font of fonts) {

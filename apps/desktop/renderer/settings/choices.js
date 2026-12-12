@@ -90,16 +90,6 @@ export const viewChoices = [
       ["28", "4주"],
     ],
   },
-  {
-    title: "제목 글꼴",
-    key: "jipsa.view.heading",
-    place: "화면",
-    fallback: "sans",
-    options: [
-      ["serif", "명조"],
-      ["sans", "고딕"],
-    ],
-  },
 ];
 export function savedChoice(key, options, fallback = options[0][0]) {
   const value = localStorage.getItem(key);
