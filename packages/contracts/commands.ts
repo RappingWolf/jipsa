@@ -8,6 +8,8 @@ import {
   promptMaxLength,
   reportBoardMaxColumns,
   reportCalendarWeekLines,
+  reportCellRules,
+  reportCells,
   reportListMaxColumns,
 } from "./shared";
 export const guideMarker = "[Jipsa Work guide]";
@@ -152,7 +154,7 @@ export const commands = {
       "--column": {
         value: "NAME:KIND",
         repeat: true,
-        help: `One column, 1 to ${reportListMaxColumns} in the order written. The first column takes all the remaining width, so put the longest text (to-do, title) in the first column and numbers, keys and times in later columns. Kinds: text=text (addresses become links), state=current state pill (prefix the value with ok:=finished/normal, warn:=caution/waiting, bad:=blocked/overdue; use text for proposals or plans), time=time/date, number=number, link=address (shown as ↗)`,
+        help: `One column, 1 to ${reportListMaxColumns} in the order written. The first column takes all the remaining width, so put the longest text (to-do, title) in the first column and numbers, keys and times in later columns. Kinds: ${reportCells.map((kind) => kind + "=" + reportCellRules[kind].help).join(", ")}`,
       },
       "--row": {
         ...text,

@@ -96,22 +96,60 @@ export const reportKinds = [
   "calendar",
 ] as const;
 export const reportCells = ["text", "state", "time", "number", "link"] as const;
+export type ReportCell = (typeof reportCells)[number];
+export const reportStates = ["ok", "warn", "bad"] as const;
+const reportStateMeanings: Record<(typeof reportStates)[number], string> = {
+  ok: "finished/normal",
+  warn: "caution/waiting",
+  bad: "blocked/overdue",
+};
+export const reportLinkIcon = "↗";
 export const reportCellRules: Record<
-  (typeof reportCells)[number],
+  ReportCell,
   {
+    help: string;
     display: "plain" | "state" | "link";
     main: boolean;
     inline: boolean;
     digits: "tabular" | "right" | null;
   }
 > = {
-  text: { display: "plain", main: true, inline: false, digits: null },
-  state: { display: "state", main: false, inline: true, digits: null },
-  time: { display: "plain", main: false, inline: false, digits: "tabular" },
-  number: { display: "plain", main: false, inline: false, digits: "right" },
-  link: { display: "link", main: false, inline: false, digits: null },
+  text: {
+    help: "text (addresses become links)",
+    display: "plain",
+    main: true,
+    inline: false,
+    digits: null,
+  },
+  state: {
+    help: `current state pill (prefix the value with ${reportStates.map((state) => state + ":=" + reportStateMeanings[state]).join(", ")}; use text for proposals or plans)`,
+    display: "state",
+    main: false,
+    inline: true,
+    digits: null,
+  },
+  time: {
+    help: "time/date",
+    display: "plain",
+    main: false,
+    inline: false,
+    digits: "tabular",
+  },
+  number: {
+    help: "number",
+    display: "plain",
+    main: false,
+    inline: false,
+    digits: "right",
+  },
+  link: {
+    help: `address (shown as ${reportLinkIcon})`,
+    display: "link",
+    main: false,
+    inline: false,
+    digits: null,
+  },
 };
-export const reportStates = ["ok", "warn", "bad"] as const;
 export const dailyTitleMaxLength = 80;
 export const dailyIdMaxLength = 40;
 export const reportListMaxColumns = 6;

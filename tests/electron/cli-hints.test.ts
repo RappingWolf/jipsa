@@ -27,6 +27,7 @@ import {
   dailyWidths,
   groups,
   reportCells,
+  reportCellRules,
   reportKinds,
   reportStates,
   resultOptions,
@@ -394,7 +395,10 @@ test("help and errors that spell out a definition's members name every member", 
       has(add.options["--width"].help, `${width}=`);
   }
   const column = commands.dailyList.options["--column"].help;
-  for (const cell of reportCells) has(column.split("Kinds:")[1], `${cell}=`);
+  for (const cell of reportCells) {
+    assert.ok(reportCellRules[cell].help.trim());
+    has(column.split("Kinds:")[1], `${cell}=${reportCellRules[cell].help}`);
+  }
   for (const state of reportStates) has(column, `${state}:=`);
   for (const kind of reportKinds) has(groups.daily.intro, `(${kind})`);
   for (const kind of taskTypes)

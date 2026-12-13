@@ -15,6 +15,7 @@ import {
   dailyWidths,
   reportCalendarWeekLines,
   reportCellRules,
+  reportLinkIcon,
   reportStates,
 } from "./packages/contracts/shared.js";
 import { documentLink } from "./packages/documents/shared.js";
@@ -56,6 +57,7 @@ function when(value) {
     at.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" }),
   ];
 }
+/** @param {string} value @param {import("./packages/contracts/shared.js").ReportCell} type */
 function cell(value, type) {
   const node = element("span", undefined, "daily-cell");
   node.dataset.type = type;
@@ -72,7 +74,7 @@ function cell(value, type) {
       node.append(pill);
     }
   } else if (display === "link" && value) {
-    const link = element("a", "↗");
+    const link = element("a", reportLinkIcon);
     link.href = value;
     link.title = value;
     link.onclick = (event) => {

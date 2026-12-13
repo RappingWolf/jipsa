@@ -217,8 +217,9 @@ export class DailyReport {
   }
   list(columns: string[], rows: string[], show: unknown, doc: unknown) {
     const parsed = columns.map((column) => {
-      const [, name, type] = /^(.+):([a-z]+)$/.exec(column) ?? [];
-      if (!name?.trim() || !reportCells.includes(type as never))
+      const [, name, kind] = /^(.+):([^:]+)$/.exec(column) ?? [];
+      const type = reportCells.find((cell) => cell === kind);
+      if (!name?.trim() || !type)
         fail(
           `리스트의 칸은 '이름:종류'로 쓰고 종류는 ${reportCells.join("·")} 중 하나입니다`,
         );
