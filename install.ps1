@@ -24,7 +24,16 @@ function Switch-Version($from) {
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Programs') + '\Jipsa.lnk')
     $shortcut.TargetPath = Join-Path $target 'Jipsa.exe'
     $shortcut.Save()
-    Start-Process (Join-Path $target 'Jipsa.exe')
+    $dataDir = $env:JIPSA_DATA_DIR
+    $runAsNode = $env:ELECTRON_RUN_AS_NODE
+    try {
+      $env:JIPSA_DATA_DIR = $null
+      $env:ELECTRON_RUN_AS_NODE = $null
+      Start-Process (Join-Path $target 'Jipsa.exe')
+    } finally {
+      $env:JIPSA_DATA_DIR = $dataDir
+      $env:ELECTRON_RUN_AS_NODE = $runAsNode
+    }
   }
 }
 if ($mode -eq 'finish') {

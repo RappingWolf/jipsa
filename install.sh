@@ -22,6 +22,7 @@ replace() {
   echo "Installed $target. The previous version, if any, is kept at $previous."
   if [ -z "${JIPSA_APPS:-}" ]; then
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$target"
+    unset JIPSA_DATA_DIR ELECTRON_RUN_AS_NODE
     open "$target"
   fi
 }

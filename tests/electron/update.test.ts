@@ -389,6 +389,47 @@ test("only an explicit ready result with a staged directory schedules an update"
   }
 });
 
+test(
+  "a normal Mac relaunch uses the person's data and opens as an app even when the installer came from an isolated CLI",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const w = world();
+    try {
+      const home = w.dir,
+        target = join(home, "Applications/Jipsa.app"),
+        open = join(home, "open");
+      symlinkSync(w.apps, dirname(target));
+      writeFileSync(
+        open,
+        '#!/bin/sh\nprintf "%s\\n" "$1" "${JIPSA_DATA_DIR-unset}" "${ELECTRON_RUN_AS_NODE-unset}" > "$HOME/opened"\n',
+        { mode: 0o755 },
+      );
+      assert.equal(w.sh("prepare", "old").stdout, "ready new\n");
+      const shell = readFileSync(script, "utf8").replace(
+        /^ +\/System\/.*\/lsregister .*$/m,
+        "    :",
+      );
+      execFileSync("/bin/sh", ["-c", shell, script, "finish"], {
+        env: {
+          ...w.env,
+          HOME: home,
+          PATH: home + ":" + process.env.PATH,
+          JIPSA_APPS: undefined,
+          JIPSA_DATA_DIR: join(home, "test data"),
+          ELECTRON_RUN_AS_NODE: "1",
+        },
+      });
+      assert.equal(
+        readFileSync(join(home, "opened"), "utf8"),
+        target + "\nunset\nunset\n",
+      );
+      assert.deepEqual([w.installed(), w.kept()], ["new", "old"]);
+    } finally {
+      removeTemp(w.dir);
+    }
+  },
+);
+
 test("both installers publish the complete directory at the exact location checked on startup", () => {
   const root = join(__dirname, "../../.."),
     apps = join(tmpdir(), "apps");
@@ -417,6 +458,14 @@ test("both installers publish the complete directory at the exact location check
       ),
       file + " must reopen the new build after quitting",
     );
+    if (win)
+      for (const key of ["JIPSA_DATA_DIR", "ELECTRON_RUN_AS_NODE"]) {
+        const clear = script.indexOf("$env:" + key + " = $null");
+        assert.ok(
+          clear >= 0 && clear < script.indexOf("Start-Process (Join-Path"),
+          file + " must not relaunch with " + key,
+        );
+      }
     assert.doesNotMatch(
       script,
       /Expand-Archive .*\$pending|ditto .*"\$pending"/,
