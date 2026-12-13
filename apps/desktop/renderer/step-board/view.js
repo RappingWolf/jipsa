@@ -180,6 +180,7 @@ export const stepBoardView = (() => {
     const group = stepBoardGroup(tile.items, T);
     return { on: group.items.length > 0, ...group };
   }
+  /** @param {Pick<ReturnType<typeof stepBoardGroup>, "items" | "status">} state */
   function face(tile, state) {
     if (tile.kind === "start")
       return {
@@ -225,6 +226,7 @@ export const stepBoardView = (() => {
       ...type.success,
     };
   }
+  /** @param {Pick<ReturnType<typeof stepBoardGroup>, "items">} state */
   function labels(tile, state, b) {
     if (tile.kind === "start") return [stepBoardClock(b.asked)];
     if (tile.kind === "turn")

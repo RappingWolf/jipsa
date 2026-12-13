@@ -20,6 +20,7 @@ export function taskCreateForm(card, plan, entries, draft) {
     row.append(element("span", label), area);
     return row;
   };
+  /** @type {Partial<Record<string, string>>} */
   const hints = {
     "할 것": t(story ? "사용자가 할 수 있게 될 일" : "이번에 할 작업"),
     "범위 밖": t("이번에 다루지 않을 내용"),

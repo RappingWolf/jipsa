@@ -35,6 +35,8 @@ import {
   stepBoardTime,
   stepBoardWaiting,
 } from "./model.js";
+/** @import { ActivityBoard, ActivityStep } from "../packages/application/shared.js" */
+/** @import { BoardItem } from "./model.js" */
 export function stepBoardChips() {
   const host = $("step-board-chips");
   const signature = JSON.stringify([
@@ -109,7 +111,9 @@ export function stepBoardGo(k, i = null) {
   if (i !== null) stepBoardSeekStep(i);
   stepBoardDraw();
 }
+/** @type {ActivityBoard | undefined} */
 let stripBoard;
+/** @param {ActivityBoard} b */
 export function stepBoardStrip(b, picked) {
   const start = b.asked,
     end = stepBoardEnd(b),
@@ -240,6 +244,7 @@ async function stepBoardDetail(step) {
   }
   stepBoardState.panel = "";
 }
+/** @param {Pick<ActivityStep, "kind">} step */
 function stepBoardSource(step) {
   const claude = stepBoardSession()?.agent === "claude";
   const tools =
@@ -284,10 +289,11 @@ function stepBoardBox(label, text, open) {
       ]
     : [box];
 }
+/** @param {ActivityBoard} b @param {BoardItem} step @param {number} T */
 function stepBoardStepCard(b, step, T) {
-  const card = [];
   const progress = stepBoardProgress(step, T);
-  if (progress === "future") return card;
+  if (progress === "future") return [];
+  const card = [];
   const span = stepBoardSpan(step),
     running = progress === "run",
     failed = progress === "fail",
@@ -444,6 +450,7 @@ function stepBoardStepCard(b, step, T) {
   card.push(actions);
   return card;
 }
+/** @param {ActivityStep} step @param {number} T @param {HTMLButtonElement} entry */
 function stepBoardRow(step, T, entry) {
   const progress = stepBoardProgress(step, T);
   const { started, ended } = stepBoardSpan(step);
@@ -464,6 +471,7 @@ function stepBoardRow(step, T, entry) {
   li.append(entry);
   return li;
 }
+/** @param {number} T */
 function stepBoardGroupCard(tile, T) {
   const { items, status, elapsed } = stepBoardGroup(tile.items, T);
   const first = items[0];
@@ -503,6 +511,7 @@ function stepBoardGroupCard(tile, T) {
     list,
   ];
 }
+/** @param {ActivityBoard} b @param {number} T @param {boolean} showAnswer */
 function stepBoardTalk(b, T, showAnswer) {
   const me = element("div", undefined, "step-board-me"),
     label = element(
@@ -576,7 +585,9 @@ function stepBoardTalk(b, T, showAnswer) {
   }
   return talk;
 }
+/** @type {ActivityBoard | undefined} */
 let panelBoard;
+/** @param {ActivityBoard} b */
 export function stepBoardPanel(b, picked) {
   const T = stepBoardTime(b);
   const showAnswer = stepBoardAnswered(b) && T >= b.answered;

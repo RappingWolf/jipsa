@@ -1,6 +1,16 @@
 import { $, exposeToScripts, listing } from "../common.js";
 import { languageText, uiLanguage } from "../i18n.js";
 import { duration } from "../time.js";
+/** @import { ActivityAgent, ActivityBoard, ActivityStep } from "../packages/application/shared.js" */
+/** @typedef {ActivityStep & { i: number, place: string }} BoardItem */
+/** @typedef {{kind: "step", items: BoardItem[], started: number, ended: number | null}} StepTile */
+/** @typedef {[string, string]} Wording */
+/** @type {Record<ActivityStep["kind"], {
+ *   band: Wording, what: Wording, done: Wording, doing: Wording,
+ *   art: string, icon: string, color: string, codexSource: string,
+ *   grouped?: boolean, place?: Wording, claudeFields?: string,
+ *   success?: {kind: string, art: string, icon: string, color: string}
+ * }>} */
 export const stepBoardKinds = {
   read: {
     band: ["파일 읽기", "Read file"],
@@ -115,7 +125,7 @@ export const stepBoardState = {
   boards: [],
   signature: "",
   index: -1,
-  time: null,
+  time: /** @type {number | null} */ (null),
   playing: false,
   speed: 10,
   pick: null,
@@ -142,6 +152,7 @@ export function stepBoardClock(seconds) {
 }
 export const stepBoardBetween = (from, to) =>
   duration(to - from < 1 ? to - from : Math.floor(to) - Math.floor(from));
+/** @param {ActivityStep} step */
 export function stepBoardName(step) {
   if (step.note) return step.note;
   if (step.kind === "command")
@@ -159,6 +170,7 @@ export function stepBoardName(step) {
     ? parts.slice(-2).join("/")
     : last;
 }
+/** @param {ActivityStep} step */
 export function stepBoardLines(step) {
   if (!step.assignee) return [stepBoardName(step)];
   const named = step.assignee + " · ",
@@ -167,6 +179,7 @@ export function stepBoardLines(step) {
       : step.prompt?.split("\n")[0];
   return what ? [step.assignee, what] : [step.assignee];
 }
+/** @satisfies {Record<ActivityAgent["state"], Wording>} */
 export const stepBoardAgentWords = {
   working: ["일하는 중", "working"],
   done: ["끝남", "done"],
@@ -174,24 +187,29 @@ export const stepBoardAgentWords = {
 };
 export const stepBoardAgentColor = (agent) =>
   agent === "codex" ? "#2a9d8f" : "#e07a5f";
+/** @param {ActivityStep} step */
 export const stepBoardAgentBusy = (step) =>
   !!step.agent &&
   (step.agent.ended === null
     ? step.agent.state === "working"
     : (stepBoardState.time ?? stepBoardNow()) < step.agent.ended);
+/** @param {ActivityStep} step */
 export const stepBoardSpan = (step) =>
   step.agent && (step.agent.ended !== null || step.agent.state === "working")
     ? step.agent
     : step;
 export const stepBoardFailColor = "#e0574f";
+/** @param {ActivityStep} step @param {number} at */
 export function stepBoardProgress(step, at) {
   if (at < step.started) return "future";
   if (step.ended === null || at < step.ended || stepBoardAgentBusy(step))
     return "run";
   return step.ok === false ? "fail" : "done";
 }
+/** @param {ActivityStep} step @param {number} at */
 export const stepBoardCursor = (step, at) =>
   step.agent ? (stepBoardState.time ?? stepBoardNow()) : at;
+/** @param {BoardItem[]} steps @param {number} at */
 export function stepBoardGroup(steps, at) {
   const items = steps.filter((item) => item.started <= at);
   const ordered =
@@ -210,6 +228,7 @@ export function stepBoardGroup(steps, at) {
   }
   return { items, status, elapsed };
 }
+/** @param {ActivityStep} step */
 export function stepBoardSentence(
   step,
   progress = stepBoardProgress(step, Infinity),
@@ -227,6 +246,7 @@ export function stepBoardSentence(
     progress === "fail" ? languageText(" · 실패", " · failed") : "";
   return languageText(`${name} ${ko}`, `${en} ${name}`) + failed;
 }
+/** @param {ActivityStep} step */
 export function stepBoardIcon(
   step,
   progress = stepBoardProgress(step, Infinity),
@@ -235,9 +255,10 @@ export function stepBoardIcon(
   const kind = stepBoardKinds[step.kind];
   return progress === "done" && kind.success ? kind.success.icon : kind.icon;
 }
+/** @param {ActivityStep} step @param {string} cwd */
 function stepBoardPlace(step, cwd) {
-  if (stepBoardKinds[step.kind].place)
-    return languageText(...stepBoardKinds[step.kind].place);
+  const place = stepBoardKinds[step.kind].place;
+  if (place) return languageText(...place);
   const home = cwd.split(/[\\/]/).at(-1) || "/";
   if (!step.path) return "📁 " + home;
   const inside =
@@ -269,6 +290,7 @@ export const stepBoardVisible = () =>
   $("document-split").dataset.view !== "conversation";
 const stepBoardNext = (b) =>
   stepBoardState.boards[stepBoardState.boards.indexOf(b) + 1] || null;
+/** @param {ActivityBoard} b @returns {b is ActivityBoard & {answered: number, answer: string}} */
 export const stepBoardAnswered = (b) =>
   b.answered !== null && !!b.answer?.trim();
 export function stepBoardStatus(b) {
@@ -317,13 +339,15 @@ export function stepBoardWaiting(b) {
   );
 }
 
+/** @param {ActivityBoard} b @param {string} cwd */
 export function stepBoardTiles(b, cwd) {
+  /** @type {(StepTile | {kind: "start" | "turn", items: []})[]} */
   const tiles = [{ kind: "start", items: [] }];
   b.steps.forEach((step, i) => {
     const item = { ...step, i, place: stepBoardPlace(step, cwd) };
     const last = tiles.at(-1);
     if (
-      last.kind === "step" &&
+      last?.kind === "step" &&
       step.ended !== null &&
       stepBoardKinds[step.kind].grouped &&
       last.ended !== null &&
@@ -332,7 +356,7 @@ export function stepBoardTiles(b, cwd) {
     ) {
       last.items.push(item);
       last.started = Math.min(last.started, item.started);
-      last.ended = Math.max(last.ended, item.ended);
+      last.ended = Math.max(last.ended, step.ended);
     } else
       tiles.push({
         kind: "step",
