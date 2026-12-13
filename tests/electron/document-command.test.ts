@@ -753,6 +753,12 @@ test("a continued conversation that fails to start is tried once and its error s
         "./works/index.js": {},
         "./conversations/first-message.js": {},
         "./conversations/names.js": { agentOptions: () => [] },
+        "./conversations/stop/index.mjs": require(
+          join(
+            __dirname,
+            "../../apps/desktop/renderer/conversations/stop/index.mjs",
+          ),
+        ),
       },
       {
         setInterval: () => 0,
