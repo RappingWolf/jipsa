@@ -468,5 +468,5 @@ area.addEventListener("contextmenu", (event) => {
   menuAt(menu, event);
 });
 onMemosLoaded(watch);
-new ResizeObserver(draw).observe(layer);
+new ResizeObserver(watch).observe(layer);
 setInterval(watch, 300);

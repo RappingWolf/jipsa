@@ -254,8 +254,8 @@ const helpers = `
           assert(!papers().length&&fold().textContent==='메모 2 ⌄','folding hides the notes and keeps the count');
           fold().click();
           assert(papers().length===2,'unfolding shows them again');
-          const ai=await saved('AI가 붙인 목록');
-          await rpc('memo_save',{id:ai.id,version:ai.version,content:ai.content,card_x:0.3,card_y:0.3});
+          const ai=await saved('AI가 붙인 목록'), fraction=0.3;
+          await rpc('memo_save',{id:ai.id,version:ai.version,content:ai.content,card_x:fraction,card_y:fraction});
           await refreshMemos();
           await wait(()=>paper('AI가 붙인 목록')?.classList.contains('placed'),'the AI note is placed over the other');
           const z=t=>Number(paper(t).style.zIndex),act=(t,l)=>[...paper(t).querySelectorAll('.conversation-memo-band button')].find(b=>b.textContent===l);
@@ -264,10 +264,14 @@ const helpers = `
           assert(z('고침 목록')>z('AI가 붙인 목록'),'앞으로 puts the note over the others');
           act('고침 목록','뒤로').click();
           assert(z('고침 목록')<z('AI가 붙인 목록'),'뒤로 puts it under them');
-          const pressed=paper('고침 목록');
+          const pressed=paper('고침 목록'),layer=document.getElementById('conversation-memos'),shrink=60;
+          const left=()=>paper('AI가 붙인 목록').getBoundingClientRect().left,beforeResize=left();
           pressed.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
+          layer.style.right=shrink+'px';
           await new Promise(r=>setTimeout(r,400));
-          assert(pressed.isConnected&&z('고침 목록')>z('AI가 붙인 목록'),'pressing a note brings it to the front without redrawing it under the pointer');
+          assert(pressed.isConnected&&z('고침 목록')>z('AI가 붙인 목록'),'pressing a note brings it to the front without redrawing it under the pointer, including when the pane resizes');
+          assert(Math.abs(beforeResize-left()-shrink*fraction)<2,'placed notes follow the size of the pane');
+          layer.style.right='';
           paper('AI가 붙인 목록').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
           assert(z('AI가 붙인 목록')>z('고침 목록'),'pressing the other note next puts that one in front');
           act('AI가 붙인 목록','접기').click();
