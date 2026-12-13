@@ -62,13 +62,17 @@ try {
     ]);
   }
   requireStopped();
-  if (existsSync(previous)) rmSync(previous, { recursive: true, force: true });
-  if (existsSync(target)) renameSync(target, previous);
+  const replaced = join(tmp, "replaced");
+  if (existsSync(target)) renameSync(target, replaced);
   try {
     renameSync(stage, target);
   } catch (error) {
-    if (existsSync(previous)) renameSync(previous, target);
+    if (existsSync(replaced)) renameSync(replaced, target);
     throw error;
+  }
+  if (existsSync(replaced)) {
+    rmSync(previous, { recursive: true, force: true });
+    renameSync(replaced, previous);
   }
   const pending = pendingBuild({ JIPSA_APPS: programs });
   if (existsSync(pending)) renameSync(pending, join(tmp, "older"));

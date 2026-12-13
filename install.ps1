@@ -12,11 +12,15 @@ function Test-Running {
   [bool](Get-Process -Name Jipsa -ErrorAction SilentlyContinue | Where-Object { $_.Path -and ($_.Path.StartsWith($target + '\') -or $_.Path.StartsWith($previous + '\')) })
 }
 function Switch-Version($from) {
-  if (Test-Path $previous) { Remove-Item -Recurse -Force $previous }
-  if (Test-Path $target) { Move-Item $target $previous }
+  $replaced = Join-Path $programs ('.Jipsa.replaced.' + $PID)
+  if (Test-Path $target) { Move-Item $target $replaced }
   try { Move-Item $from $target } catch {
-    if (Test-Path $previous) { Move-Item $previous $target }
+    if (Test-Path $replaced) { Move-Item $replaced $target }
     throw
+  }
+  if (Test-Path $replaced) {
+    if (Test-Path $previous) { Remove-Item -Recurse -Force $previous }
+    Move-Item $replaced $previous
   }
   if ($mode -eq 'install' -and (Test-Path -LiteralPath $pending)) { [IO.Directory]::Move($pending, (Join-Path $tmp 'older')) }
   Write-Output "Installed $target. The previous version, if any, is kept at $previous."
@@ -43,7 +47,10 @@ if ($mode -eq 'finish') {
     try { [IO.Directory]::Move($pending, $claimed) } catch { return }
   }
   if (-not (Test-Path -LiteralPath $claimed -PathType Container)) { throw 'Waiting build is missing.' }
-  Switch-Version $claimed
+  try { Switch-Version $claimed } catch {
+    if (-not (Test-Path -LiteralPath $pending)) { [IO.Directory]::Move($claimed, $pending) }
+    throw
+  }
   return
 }
 if ([Console]::IsErrorRedirected) { [Console]::OutputEncoding = [Text.Encoding]::UTF8 }

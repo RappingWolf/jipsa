@@ -12,11 +12,15 @@ running() {
   printf '%s\n' "$processes" | grep -F -e "$target/Contents/" -e "$previous/Contents/" >/dev/null
 }
 replace() {
-  rm -rf "$previous"
-  if [ -d "$target" ]; then mv "$target" "$previous"; fi
+  replaced="$apps/.Jipsa.replaced.$$.app"
+  if [ -d "$target" ] && ! mv "$target" "$replaced"; then return 1; fi
   if ! mv "$1" "$target"; then
-    if [ -d "$previous" ]; then mv "$previous" "$target"; fi
-    exit 1
+    if [ -d "$replaced" ]; then mv "$replaced" "$target"; fi
+    return 1
+  fi
+  if [ -d "$replaced" ]; then
+    rm -rf "$previous"
+    mv "$replaced" "$previous"
   fi
   if [ "$mode" = install ] && [ -d "$pending" ]; then mv "$pending" "$tmp/older"; fi
   echo "Installed $target. The previous version, if any, is kept at $previous."
@@ -34,7 +38,10 @@ if [ "$mode" = finish ]; then
     mv "$pending" "$claimed" 2>/dev/null || exit 0
   fi
   [ -d "$claimed" ] || exit 1
-  replace "$claimed"
+  if ! replace "$claimed"; then
+    [ -e "$pending" ] || mv "$claimed" "$pending"
+    exit 1
+  fi
   exit 0
 fi
 if [ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]; then
@@ -94,4 +101,4 @@ if running; then
   echo "Quit Jipsa completely, then run this again. A running app is never replaced." >&2
   exit 1
 fi
-replace "$tmp/app/Jipsa.app"
+replace "$tmp/app/Jipsa.app" || exit 1

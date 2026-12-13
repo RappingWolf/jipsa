@@ -164,6 +164,40 @@ test(
 );
 
 test(
+  "the update moves the running app aside before it deletes the older kept build, so an app opened during the delete is already the new one",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const w = world(),
+      shims = join(w.dir, "shims"),
+      previous = join(w.apps, ".Jipsa.previous.app"),
+      seen = join(w.dir, "seen");
+    mkdirSync(join(previous, "Contents"), { recursive: true });
+    writeFileSync(join(previous, "Contents/build"), "older");
+    mkdirSync(shims);
+    writeFileSync(
+      join(shims, "rm"),
+      `#!/bin/sh\nfor a; do [ "$a" = "${previous}" ] && cat "${w.apps}/Jipsa.app/Contents/build" > "${seen}"; done\nexec /bin/rm "$@"\n`,
+      { mode: 0o755 },
+    );
+    try {
+      assert.equal(w.sh("prepare", "old").stdout, "ready new\n");
+      const waiter = spawnSync("/bin/sh", [script, "finish"], {
+        env: { ...w.env, PATH: shims + ":" + process.env.PATH },
+        timeout: 5000,
+      });
+      assert.equal(waiter.status, 0);
+      assert.equal(readFileSync(seen, "utf8"), "new");
+      assert.deepEqual(
+        [w.installed(), w.kept(), w.staged()],
+        ["new", "old", null],
+      );
+    } finally {
+      removeTemp(w.dir);
+    }
+  },
+);
+
+test(
   "an install leaves the app alone when Jipsa started during the download, and puts the old app back when the last move fails",
   { skip: process.platform !== "darwin" },
   () => {
@@ -388,6 +422,62 @@ test("only an explicit ready result with a staged directory schedules an update"
     removeTemp(root);
   }
 });
+
+test(
+  "on Windows an update that cannot move the app keeps the older kept build and waits again for the next start",
+  { skip: process.platform !== "win32" },
+  async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "jipsa-update-"))),
+      apps = join(dir, "apps"),
+      pending = basename(pendingBuild({ JIPSA_APPS: apps })),
+      build = (name: string, value: string) => {
+        mkdirSync(join(apps, name), { recursive: true });
+        writeFileSync(join(apps, name, "build"), value);
+      },
+      read = (name: string) =>
+        existsSync(join(apps, name, "build"))
+          ? readFileSync(join(apps, name, "build"), "utf8")
+          : null;
+    build("Jipsa", "old");
+    build(".Jipsa.previous", "older");
+    build(pending, "new");
+    const holder = spawn(
+      process.execPath,
+      ["-e", "setTimeout(() => {}, 60000)"],
+      {
+        cwd: join(apps, "Jipsa"),
+        stdio: "ignore",
+      },
+    );
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const finish = spawnSync(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          join(__dirname, "../../../install.ps1"),
+          "finish",
+        ],
+        { env: { ...process.env, JIPSA_APPS: apps }, encoding: "utf8" },
+      );
+      assert.notEqual(finish.status, 0);
+      assert.deepEqual(
+        [read("Jipsa"), read(".Jipsa.previous"), read(pending)],
+        ["old", "older", "new"],
+      );
+      assert.deepEqual(
+        readdirSync(apps).filter((name) => name.startsWith(pending + ".")),
+        [],
+      );
+    } finally {
+      holder.kill();
+      removeTemp(dir);
+    }
+  },
+);
 
 test(
   "a normal Mac relaunch uses the person's data and opens as an app even when the installer came from an isolated CLI",
