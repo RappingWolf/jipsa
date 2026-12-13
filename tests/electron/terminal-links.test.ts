@@ -14,7 +14,7 @@ import { pathToFileURL } from "node:url";
 import { terminalLinkTarget } from "../../apps/desktop/main/links";
 import { fileLocations } from "./link-locations";
 import { loadRendererModule } from "./renderer-module";
-import { fileLocation } from "../../packages/terminal/shared";
+import * as terminalShared from "../../packages/terminal/shared";
 import {
   documentLinkPattern,
   linkEnd,
@@ -46,7 +46,7 @@ function linksModule() {
   return loadRendererModule("terminal/links.js", {
     "../common.js": { exposeToScripts: () => {} },
     "../links.js": routerModule(),
-    "../packages/terminal/shared.js": { fileLocation },
+    "../packages/terminal/shared.js": terminalShared,
     "../packages/documents/shared.js": { linkEnd },
     "../packages/contracts/shared.js": contractsShared,
     "../i18n.js": {},

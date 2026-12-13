@@ -3,21 +3,15 @@ import { t } from "../i18n.js";
 import { menuAt } from "../menu-at.js";
 import { navigationAction } from "../navigation.js";
 import { cardWords, openLink } from "../links.js";
-import { fileLocation } from "../packages/terminal/shared.js";
+import { fileLocation, terminalLinkKey } from "../packages/terminal/shared.js";
 import { linkEnd } from "../packages/documents/shared.js";
 import {
   jipsaLinkStart,
   jipsaLinkWhole,
 } from "../packages/contracts/shared.js";
 
-const linkModifiers = {
-  metaKey: mac ? "⌘" : "Win",
-  ctrlKey: "Ctrl",
-  altKey: mac ? "⌥" : "Alt",
-};
 export function activateTerminalLink(event, uri, sid, before = "") {
-  if (Object.keys(linkModifiers).some((key) => event[key]))
-    openLink(uri, sid, before);
+  if (terminalLinkKey(event)) openLink(uri, sid, before);
 }
 
 export function terminalLinkMatches(text) {
@@ -302,7 +296,7 @@ export function terminalLinkMenu(term, sid) {
           open("열기").append(
             element(
               "span",
-              Object.values(linkModifiers).join("/") + " " + t("클릭"),
+              (mac ? "⌘" : "Ctrl") + " " + t("클릭"),
               "muted link-key",
             ),
           );
