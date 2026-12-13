@@ -5,7 +5,7 @@ file=Jipsa-mac.zip
 mode="${1:-install}"
 apps="${JIPSA_APPS:-$HOME/Applications}"
 target="$apps/Jipsa.app"
-pending="$apps/.Jipsa.installing.app"
+pending="$apps/.Jipsa.ready.app"
 previous="$apps/.Jipsa.previous.app"
 running() {
   processes=$(/bin/ps -axo comm=) || return 0
@@ -18,6 +18,7 @@ replace() {
     if [ -d "$previous" ]; then mv "$previous" "$target"; fi
     exit 1
   fi
+  if [ "$mode" = install ] && [ -d "$pending" ]; then mv "$pending" "$tmp/older"; fi
   echo "Installed $target. The previous version, if any, is kept at $previous."
   if [ -z "${JIPSA_APPS:-}" ]; then
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$target"
@@ -26,8 +27,13 @@ replace() {
 }
 if [ "$mode" = finish ]; then
   while running; do sleep 0.1; done
-  claimed="$apps/.Jipsa.installing.$$.app"
-  if mv "$pending" "$claimed" 2>/dev/null; then replace "$claimed"; fi
+  claimed="$pending.${2:-$$}"
+  if [ -z "${2:-}" ]; then
+    [ ! -e "$claimed" ] || exit 1
+    mv "$pending" "$claimed" 2>/dev/null || exit 0
+  fi
+  [ -d "$claimed" ] || exit 1
+  replace "$claimed"
   exit 0
 fi
 if [ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]; then
@@ -38,7 +44,8 @@ if [ "$mode" = install ] && running; then
   echo "Quit Jipsa completely, then run this again. A running app is never replaced." >&2
   exit 1
 fi
-tmp=$(mktemp -d)
+mkdir -p "$apps"
+tmp=$(mktemp -d "$apps/.Jipsa.installing.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 fetch() {
   if [ -n "${JIPSA_RELEASE:-}" ]; then
@@ -69,10 +76,16 @@ if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
 fi
 /usr/bin/ditto -x -k "$tmp/$file" "$tmp/app"
 /usr/bin/xattr -dr com.apple.quarantine "$tmp/app/Jipsa.app" 2>/dev/null || true
-mkdir -p "$apps"
-rm -rf "$pending"
-/usr/bin/ditto "$tmp/app/Jipsa.app" "$pending"
+if [ ! -x "$tmp/app/Jipsa.app/Contents/MacOS/Jipsa" ]; then
+  echo "The download contains no Jipsa executable." >&2
+  exit 1
+fi
 if [ "$mode" = prepare ]; then
+  if [ -d "$pending" ]; then mv "$pending" "$tmp/older"; fi
+  if ! mv "$tmp/app/Jipsa.app" "$pending"; then
+    if [ -d "$tmp/older" ] && [ ! -e "$pending" ]; then mv "$tmp/older" "$pending"; fi
+    exit 1
+  fi
   echo "ready $latest"
   exit 0
 fi
@@ -80,4 +93,4 @@ if running; then
   echo "Quit Jipsa completely, then run this again. A running app is never replaced." >&2
   exit 1
 fi
-replace "$pending"
+replace "$tmp/app/Jipsa.app"

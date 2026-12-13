@@ -47,10 +47,10 @@ import {
   taskImageFiles,
   dataPaths,
   installedBuild,
-  finishUpdate,
+  resumeUpdate,
 } from "../../../packages/application";
 import { AgentRuntime } from "./runtime";
-import { mac, pendingBuild } from "../../../packages/platform";
+import { mac } from "../../../packages/platform";
 import {
   codexHistory,
   executable,
@@ -110,9 +110,8 @@ async function start() {
   }
   if (
     (app.isPackaged || process.env.JIPSA_APPS) &&
-    existsSync(pendingBuild())
+    resumeUpdate(join(root, ".."))
   ) {
-    finishUpdate(join(root, ".."));
     app.exit(0);
     return;
   }

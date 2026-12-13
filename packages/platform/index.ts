@@ -267,10 +267,10 @@ export const installer = windows
   ? {
       name: "install.ps1",
       run: (script: string) => [...installerShell, "-File", script],
-      finish: (script: string) => [
+      finish: (script: string, claim?: number) => [
         ...installerShell,
         "-Command",
-        `Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File "${script.replaceAll("'", "''")}" finish'`,
+        `Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File "${script.replaceAll("'", "''")}" finish ${claim ?? ""}' -ErrorAction Stop`,
       ],
       env: () =>
         Object.fromEntries(
@@ -282,14 +282,22 @@ export const installer = windows
   : {
       name: "install.sh",
       run: (script: string) => ["/bin/sh", script],
-      finish: (script: string) => ["/bin/sh", script, "finish"],
+      finish: (script: string, claim?: number) => [
+        "/bin/sh",
+        script,
+        "finish",
+        String(claim ?? ""),
+      ],
       env: () => process.env,
     };
-export function pendingBuild(env: NodeJS.ProcessEnv = process.env) {
+export function pendingBuild(
+  env: NodeJS.ProcessEnv = process.env,
+  forWindows = windows,
+) {
   const apps =
     env.JIPSA_APPS ||
-    (windows
+    (forWindows
       ? join(env.LOCALAPPDATA ?? "", "Programs")
       : join(homedir(), "Applications"));
-  return join(apps, windows ? ".Jipsa.installing" : ".Jipsa.installing.app");
+  return join(apps, forWindows ? ".Jipsa.ready" : ".Jipsa.ready.app");
 }

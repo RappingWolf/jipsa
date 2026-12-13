@@ -22,7 +22,7 @@ import {
   spawnSync,
 } from "node:child_process";
 import { SqliteRepository } from "../../packages/persistence";
-import { installer, pendingBuild } from "../../packages/platform";
+import { pendingBuild } from "../../packages/platform";
 import { within } from "./deadline";
 import { removeTemp } from "./temp";
 
@@ -78,7 +78,7 @@ function world() {
     publish,
     installed: () => build("Jipsa.app"),
     kept: () => build(".Jipsa.previous.app"),
-    staged: () => build(".Jipsa.installing.app"),
+    staged: () => build(basename(pendingBuild(env))),
     sh: (...args: string[]) =>
       spawnSync("/bin/sh", [script, ...args], { env, encoding: "utf8" }),
   };
@@ -201,6 +201,31 @@ test(
 );
 
 test(
+  "stopping before the final rename cannot publish a half-prepared update",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const w = world(),
+      shims = join(w.dir, "shims");
+    try {
+      mkdirSync(shims);
+      writeFileSync(join(shims, "mv"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+      const stopped = spawnSync("/bin/sh", [script, "prepare", "old"], {
+        env: { ...w.env, PATH: shims + ":" + process.env.PATH },
+      });
+      assert.deepEqual(
+        [w.installed(), w.staged(), stopped.status],
+        ["old", null, 1],
+      );
+      assert.equal(w.sh("finish").status, 0);
+      assert.equal(w.installed(), "old");
+      assert.equal(w.sh("prepare", "old").stdout, "ready new\n");
+    } finally {
+      removeTemp(w.dir);
+    }
+  },
+);
+
+test(
   "a download that does not match its checksum installs nothing",
   { skip: process.platform !== "darwin" },
   () => {
@@ -297,7 +322,7 @@ test(
         writeFileSync(join(apps, name, "build"), value);
       };
     build("Jipsa", "old");
-    build(".Jipsa.installing", "new");
+    build(basename(pendingBuild({ JIPSA_APPS: apps })), "new");
     mkdirSync(root);
     copyFileSync(
       join(__dirname, "../../../install.ps1"),
@@ -330,17 +355,29 @@ test(
   },
 );
 
-test("the app looks for a waiting new build where each installer leaves it", () => {
-  const root = join(__dirname, "../../..");
-  const apps = mkdtempSync(join(tmpdir(), "jipsa-apps-"));
-  try {
-    const name = basename(pendingBuild({ JIPSA_APPS: apps }));
-    assert.equal(dirname(pendingBuild({ JIPSA_APPS: apps })), apps);
+test("both installers publish the complete directory at the exact location checked on startup", () => {
+  const root = join(__dirname, "../../.."),
+    apps = join(tmpdir(), "apps");
+  for (const win of [false, true]) {
+    const file = win ? "install.ps1" : "install.sh",
+      script = readFileSync(join(root, file), "utf8"),
+      pending = pendingBuild({ JIPSA_APPS: apps }, win),
+      assigned = win
+        ? /^\$pending = Join-Path \$programs '([^']+)'$/m
+        : /^pending="\$apps\/([^"]+)"$/m;
+    assert.equal(dirname(pending), apps);
+    assert.equal(assigned.exec(script)?.[1], basename(pending), file);
     assert.ok(
-      readFileSync(join(root, installer.name), "utf8").includes(name),
-      `${installer.name} leaves the new build somewhere other than ${name}`,
+      script.includes(
+        win
+          ? "[IO.Directory]::Move($stage, $pending)"
+          : 'mv "$tmp/app/Jipsa.app" "$pending"',
+      ),
+      file,
     );
-  } finally {
-    removeTemp(apps);
+    assert.doesNotMatch(
+      script,
+      /Expand-Archive .*\$pending|ditto .*"\$pending"/,
+    );
   }
 });

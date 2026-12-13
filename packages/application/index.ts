@@ -66,7 +66,7 @@ export {
 export { DocumentStatus } from "./document-status";
 export { DocumentList } from "./document-list";
 export { sendDocument } from "./document-send";
-export { finishUpdate, installedBuild, update } from "./update";
+export { resumeUpdate, installedBuild, update } from "./update";
 export { DailyReport } from "./daily";
 export { continueInWork } from "./continue";
 export { compareDocumentText } from "./document-diff";

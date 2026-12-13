@@ -1,8 +1,14 @@
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, readFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { installer, windows } from "../platform";
+import { installer, pendingBuild, windows } from "../platform";
 import { fail } from "../contracts";
 
 export function installedBuild(root: string): string {
@@ -12,21 +18,53 @@ export function installedBuild(root: string): string {
   );
 }
 
-export function finishUpdate(root: string) {
+export function resumeUpdate(root: string) {
+  const pending = pendingBuild();
+  if (!existsSync(pending)) return false;
+  const claim = process.pid,
+    claimed = pending + "." + claim;
+  try {
+    renameSync(pending, claimed);
+  } catch {
+    return false;
+  }
+  try {
+    finishUpdate(root, claim);
+    return true;
+  } catch {
+    if (!existsSync(pending)) {
+      try {
+        renameSync(claimed, pending);
+      } catch {}
+    }
+    return false;
+  }
+}
+
+export function finishUpdate(root: string, claim?: number) {
   const script = join(
     mkdtempSync(join(tmpdir(), "jipsa-update-")),
     installer.name,
   );
   copyFileSync(join(root, installer.name), script);
-  const [command, ...args] = installer.finish(script),
+  const [command, ...args] = installer.finish(script, claim),
     options = { cwd: tmpdir(), env: installer.env(), windowsHide: true };
-  if (windows) spawnSync(command, args, { ...options, stdio: "ignore" });
-  else
-    spawn(command, args, {
+  if (windows) {
+    const started = spawnSync(command, args, { ...options, stdio: "ignore" });
+    if (started.status !== 0)
+      throw started.error ?? Error("Could not start the update");
+  } else {
+    const child = spawn(command, args, {
       ...options,
       detached: true,
       stdio: "ignore",
-    }).unref();
+    });
+    if (!child.pid) {
+      child.once("error", () => {});
+      throw Error("Could not start the update");
+    }
+    child.unref();
+  }
 }
 export function update(root: string) {
   const source = join(root, installer.name),
