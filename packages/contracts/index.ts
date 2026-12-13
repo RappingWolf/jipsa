@@ -1,4 +1,11 @@
-import { firstCalendarDate } from "./shared";
+import {
+  firstCalendarDate,
+  imageMaxBytes,
+  imageSizeHint,
+  imageType,
+  imageFormatHint,
+  english,
+} from "./shared";
 export type Data = Record<string, any>;
 export class AppError extends Error {
   constructor(
@@ -155,6 +162,14 @@ export function isOneLine(text: string) {
 }
 export function isPlainText(text: string) {
   return !/[\x00-\x08\x0b-\x1f\x7f]/.test(text);
+}
+export function checkedImage(bytes: unknown, file?: string) {
+  const reject = (message: string) =>
+    fail(file ? english(message) + ": " + file : message);
+  if (!(bytes instanceof Uint8Array) || bytes.length > imageMaxBytes)
+    return reject(imageSizeHint);
+  const ext = imageType(bytes) ?? reject(imageFormatHint);
+  return { bytes, ext };
 }
 export const ticketKey = /^[A-Z][A-Z0-9]+-\d+$/;
 export const commitHashMinLength = 7,

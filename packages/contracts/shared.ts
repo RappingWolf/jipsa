@@ -31,6 +31,7 @@ export const imageFormats = Object.values(imageMimeTypes)
       .replace(/^WEBP$/, "WebP"),
   )
   .join(", ");
+export const imageSizeHint = `이미지는 ${imageMaxBytes / 1024 / 1024}MB 이내로 첨부하세요`;
 export const imageFormatHint = `${imageFormats} 이미지를 사용하세요`;
 export function bracketedPaste(text: string) {
   return "\x1b[200~" + text + "\x1b[201~";

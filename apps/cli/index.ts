@@ -64,9 +64,7 @@ import {
   english,
   errorResult,
   fail,
-  imageFormatHint,
-  imageMaxBytes,
-  imageType,
+  checkedImage,
   looseDocumentsMax,
   parseCommand,
   resultOptions,
@@ -146,13 +144,6 @@ function fromFile<T>(file: string, read: (file: string) => T) {
   } catch {
     return fail("File not found: " + file, "FILE_NOT_FOUND");
   }
-}
-function picture(file: string) {
-  const bytes = fromFile(file, (path) => readFileSync(path)),
-    ext = imageType(bytes) ?? fail(english(imageFormatHint) + ": " + file);
-  if (bytes.length > imageMaxBytes)
-    fail(`Images must be ${imageMaxBytes / 1024 / 1024}MB or smaller: ` + file);
-  return { ext, bytes };
 }
 function created(task: { number: number; status: unknown }) {
   return {
@@ -755,7 +746,10 @@ try {
     else if (id === "taskNote") {
       const images = taskImageFiles(dirname(database)),
         pictures = pairs(o.get("--image")).map(([file, title]) => {
-          const { ext, bytes } = picture(file);
+          const { ext, bytes } = checkedImage(
+            fromFile(file, (path) => readFileSync(path)),
+            file,
+          );
           return { name: images.name(ext), bytes, title };
         });
       const noted: Data = repo.transaction(() => {

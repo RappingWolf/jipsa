@@ -13,6 +13,7 @@ import {
   dailyWidths,
   requests,
   serviceNameMaxLength,
+  checkedImage,
 } from "../../packages/contracts";
 import {
   documentEvidenceMaxLength,
@@ -772,10 +773,9 @@ test("supported files, signatures and image hints agree in the app and CLI", () 
   };
   for (const [ext, type] of Object.entries(imageMimeTypes)) {
     assert.ok(imageFile({ type }));
-    assert.equal(
-      imageType(Uint8Array.from(samples[ext as keyof typeof samples])),
-      ext,
-    );
+    const bytes = Uint8Array.from(samples[ext as keyof typeof samples]);
+    assert.equal(imageType(bytes), ext);
+    assert.deepEqual(checkedImage(bytes), { ext, bytes });
     for (const text of [
       imageFormatHint,
       english(imageFormatHint),
@@ -788,6 +788,20 @@ test("supported files, signatures and image hints agree in the app and CLI", () 
   }
   assert.equal(imageFile({ type: "application/pdf" }), false);
   assert.equal(imageType(new Uint8Array()), undefined);
+  assert.throws(() => checkedImage(new Uint8Array()), {
+    message: imageFormatHint,
+  });
+  assert.throws(() => checkedImage(new Uint8Array(), "보고 1.png"), {
+    message: english(imageFormatHint) + ": 보고 1.png",
+  });
+  const tooLarge = new Uint8Array(imageMaxBytes + 1);
+  tooLarge.set(samples.png);
+  assert.throws(() => checkedImage(tooLarge), {
+    message: contractsShared.imageSizeHint,
+  });
+  assert.throws(() => checkedImage(tooLarge, "large.png"), {
+    message: english(contractsShared.imageSizeHint) + ": large.png",
+  });
 });
 
 test("every memo colour, title marker, Work status, deploy state, document state, Task status and PR state has its own style", () => {

@@ -70,9 +70,7 @@ import {
   Request,
   errorResult,
   fail,
-  imageFormatHint,
-  imageMaxBytes,
-  imageType,
+  checkedImage,
   jipsaLinkStart,
   requests,
   required,
@@ -753,7 +751,7 @@ async function start() {
     valid(event);
     lastOpen.forget();
   });
-  const saveAttachment = (sid: string, bytes: Buffer, ext: string) => {
+  const saveAttachment = (sid: string, bytes: Uint8Array, ext: string) => {
     const dir = join(dataPaths(dataDir).attachments, sid);
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     const path = join(dir, randomUUID() + "." + ext);
@@ -765,11 +763,8 @@ async function start() {
     async (event, sid: string, bytes: Uint8Array) => {
       valid(event);
       service.session(sid);
-      if (!(bytes instanceof Uint8Array) || bytes.length > imageMaxBytes)
-        fail(`이미지는 ${imageMaxBytes / 1024 / 1024}MB 이내로 첨부하세요`);
-      const b = Buffer.from(bytes);
-      const ext = imageType(b) ?? fail(imageFormatHint);
-      return { path: saveAttachment(sid, b, ext) };
+      const image = checkedImage(bytes);
+      return { path: saveAttachment(sid, image.bytes, image.ext) };
     },
   );
   ipcMain.handle(

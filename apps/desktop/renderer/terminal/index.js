@@ -19,6 +19,7 @@ import {
   imageFile,
   imageFormatHint,
   imageMaxBytes,
+  imageSizeHint,
   imageType,
 } from "../packages/contracts/shared.js";
 import {
@@ -634,7 +635,7 @@ function attachImages(files) {
   }
   const images = Array.from(files);
   if (images.some((f) => f.size > imageMaxBytes)) {
-    error(t(`이미지는 ${imageMaxBytes / 1024 / 1024}MB 이내로 첨부하세요`));
+    error(t(imageSizeHint));
     return;
   }
   state.inputQueue = state.inputQueue
