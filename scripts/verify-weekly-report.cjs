@@ -176,9 +176,12 @@ const helpers = `
           sort().value='new';sort().dispatchEvent(new Event('change'));
           const period=()=>all('#glance .glance-bar select')[0];
           assert([...period().options].at(-1).textContent==='날짜 지정'&&!page.querySelector('.glance-range'),'the period offers dates of your own');
+          const defaultPeriod=period().selectedOptions[0].textContent;
           period().value='custom';period().dispatchEvent(new Event('change'));
           await wait(()=>page.querySelectorAll('.glance-range input[type=date]').length===2,'choosing it shows a start and an end date');
           const [from,to]=page.querySelectorAll('.glance-range input');
+          const dateLabel=i=>new Date(i.value+'T00:00:00').toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'});
+          assert(defaultPeriod.endsWith(dateLabel(from)+' ~ '+dateLabel(to)),'the default range labels match the calendar inputs');
           const d=(n)=>iso(new Date(Date.now()-n*86400000));
           from.value=d(45);from.dispatchEvent(new Event('change'));
           await new Promise(r=>setTimeout(r,300));

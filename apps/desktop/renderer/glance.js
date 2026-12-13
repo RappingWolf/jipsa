@@ -70,9 +70,9 @@ const page = $("glance"),
     ["old", "오래 전에 고친 순"],
     ["created", "만든 순"],
   ],
-  periods = viewChoices
-    .find((choice) => choice.key === "jipsa.view.glancePeriod")
-    .options.map(([days]) => Number(days)),
+  reportPeriods = viewChoices.find(
+    (choice) => choice.key === "jipsa.view.glancePeriod",
+  ),
   opened = new Set();
 let days = null,
   range = null,
@@ -97,22 +97,11 @@ const view = () =>
             ? b.created - a.created
             : b.updated - a.updated,
       ),
-  period = () => days ?? Number(viewChoice("jipsa.view.glancePeriod")),
-  startOf = (length) => {
-    const now = new Date();
-    return new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() - length + 1,
-    );
+  period = () => days ?? Number(viewChoice(reportPeriods.key)),
+  span = () => {
+    const { from, to } = reportDateRange(period());
+    return { since: from.getTime() / 1000, until: to.getTime() / 1000 };
   },
-  span = () =>
-    period() === "custom"
-      ? {
-          since: new Date(range.from + "T00:00:00").getTime() / 1000,
-          until: new Date(range.to + "T23:59:59.999").getTime() / 1000,
-        }
-      : { since: startOf(period()).getTime() / 1000 },
   day = (value) =>
     value.toLocaleDateString(uiLanguage === "en" ? "en-US" : "ko-KR", {
       month: "numeric",
@@ -332,25 +321,43 @@ function list() {
 function empty(text) {
   return element("p", t(text), "muted");
 }
+function reportDateRange(length) {
+  if (length === "custom")
+    return {
+      from: new Date(range.from + "T00:00:00"),
+      to: new Date(range.to + "T23:59:59.999"),
+    };
+  const to = new Date();
+  to.setHours(23, 59, 59, 999);
+  const from = new Date(
+    to.getFullYear(),
+    to.getMonth(),
+    to.getDate() - length + 1,
+  );
+  return { from, to };
+}
 function periodControl() {
   const pick = element("select"),
     label = element("label", t("기간") + " ");
-  for (const length of periods)
+  for (const [length] of reportPeriods.options) {
+    const { from, to } = reportDateRange(Number(length));
     pick.add(
       new Option(
-        t("최근 " + length / 7 + "주") +
+        t("최근 " + Number(length) / 7 + "주") +
           " · " +
-          day(startOf(length)) +
+          day(from) +
           " ~ " +
-          day(new Date()),
-        String(length),
+          day(to),
+        length,
       ),
     );
+  }
   pick.add(new Option(t("날짜 지정"), "custom"));
   pick.value = String(period());
   pick.onchange = () => {
     if (pick.value === "custom") {
-      range ??= { from: localDate(startOf(14)), to: localDate() };
+      const { from, to } = reportDateRange(Number(reportPeriods.fallback));
+      range ??= { from: localDate(from), to: localDate(to) };
       days = "custom";
     } else days = Number(pick.value);
     refreshGlance(true).catch(error);
@@ -391,7 +398,7 @@ function prLabel(url) {
 function roll() {
   const head = element("header"),
     bar = element("div", undefined, "glance-bar"),
-    { since, until = Infinity } = span(),
+    { since, until } = span(),
     rows = prStates()
       .filter(
         (card) =>
