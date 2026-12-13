@@ -123,6 +123,7 @@ export function drawWorks() {
   const activeWork =
     selectedWork || listing.sessions.find((s) => s.id === selected)?.work_id;
   const groups = new Map();
+  /** @param {{status:import("../packages/works/shared.js").WorkStatus}} work */
   const groupOf = (work) => workStatusRules[work.status].group;
   for (const [key, label] of [
     ["paused", t("보류 중")],

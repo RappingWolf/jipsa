@@ -11,6 +11,7 @@ import {
   reportBoardMaxColumns,
   reportCells,
   reportKinds,
+  ReportList,
   reportListMaxColumns,
 } from "../contracts";
 import { Repository } from "./ports";
@@ -218,7 +219,12 @@ export class DailyReport {
       }),
     );
   }
-  list(columns: string[], rows: string[], show: unknown, doc: unknown) {
+  list(
+    columns: string[],
+    rows: string[],
+    show: unknown,
+    doc: unknown,
+  ): ReportList {
     const parsed = columns.map((column) => {
       const [, name, kind] = /^(.+):([^:]+)$/.exec(column) ?? [];
       const type = reportCells.find((cell) => cell === kind);

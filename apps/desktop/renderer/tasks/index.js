@@ -58,6 +58,8 @@ export let taskView = ["board", "map", "list"].includes(
   : "board";
 let taskFilter = "all",
   taskTag = null;
+/** @import { WorkTask, TaskStatus } from "../../../../packages/tasks" */
+/** @type {{key:string, label:string, matches:(task:WorkTask)=>boolean}[]} */
 const taskFilters = [
   { key: "all", label: "전체", matches: () => true },
   {
@@ -86,6 +88,7 @@ const taskFilters = [
     matches: (task) => taskReviewsPr(task.record),
   },
 ];
+/** @param {TaskStatus | "sent"} status */
 export function taskStatusParts(status) {
   return status === "sent"
     ? { symbol: "↗", name: t("넘어감") }

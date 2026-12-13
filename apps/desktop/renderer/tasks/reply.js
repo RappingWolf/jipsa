@@ -61,6 +61,7 @@ export function taskLongText(tag, text) {
   taskTextOverflow(content, expand);
   return host;
 }
+/** @param {import("../../../../packages/tasks").WorkTask} task @param {number} line */
 export function taskResultLine(task, line) {
   const result = task.record.results.find((entry) => entry.line === line);
   const state = result?.state ?? "unchecked";

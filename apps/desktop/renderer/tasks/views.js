@@ -31,6 +31,7 @@ import { linkedText, taskResultLine } from "./reply.js";
 import { memoBadge, memoStuck, memosFor } from "../memos/index.js";
 import { shortTime } from "../time.js";
 
+/** @param {{status:import("../packages/tasks/shared.js").TaskStatus}} task */
 export function taskColumnStatus(task) {
   return taskStatusRules[task.status].column;
 }

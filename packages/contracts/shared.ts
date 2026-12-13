@@ -97,6 +97,12 @@ export const reportKinds = [
 ] as const;
 export const reportCells = ["text", "state", "time", "number", "link"] as const;
 export type ReportCell = (typeof reportCells)[number];
+export interface ReportList {
+  columns: { name: string; type: ReportCell }[];
+  rows: string[][];
+  show: number | null;
+  doc: string | null;
+}
 export const reportStates = ["ok", "warn", "bad"] as const;
 const reportStateMeanings: Record<(typeof reportStates)[number], string> = {
   ok: "finished/normal",

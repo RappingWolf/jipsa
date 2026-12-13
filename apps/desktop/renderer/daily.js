@@ -41,7 +41,7 @@ const hosts = () =>
       ],
     ].filter(([, , shown]) => shown),
   open = new Set();
-let report = { written: null, agent: null, notes: [] },
+let report = { written: null, agent: null, writer: null, notes: [] },
   drawn = "",
   dragged = null;
 function when(value) {
@@ -85,6 +85,7 @@ function cell(value, type) {
   } else memoText(node, value, report.writer);
   return node;
 }
+/** @param {import("./packages/contracts/shared.js").ReportList & {id:string,done:Record<number,number>}} note @param {boolean} side */
 function listBody(note, side) {
   const body = element("div", undefined, "daily-list"),
     shown =
