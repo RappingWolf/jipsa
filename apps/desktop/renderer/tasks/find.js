@@ -1,5 +1,5 @@
 import { $, element, error, mac, rpc } from "../common.js";
-import { taskFoundLabels } from "../packages/tasks/shared.js";
+import { taskFindWords, taskFoundLabels } from "../packages/tasks/shared.js";
 import { commandKey } from "../packages/contracts/shared.js";
 import { glanceShown, showGlance } from "../glance.js";
 import { t } from "../i18n.js";
@@ -95,7 +95,7 @@ function where(task, here) {
   ].join(" · ");
 }
 function draw(tasks, query, at = 0) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean),
+  const words = taskFindWords(query),
     current = glanceShown() ? null : taskBoardWork,
     wanted = (task) => task.found === "number",
     sorted = [...tasks].sort(

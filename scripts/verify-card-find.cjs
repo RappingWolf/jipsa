@@ -83,6 +83,8 @@ const helpers = `
           assert(JSON.stringify(groups())==='["이 업무 · 결제 알림","다른 업무"]','cards of this Work come first, then other Works');
           assert(rows()[0]==='○ 시작 전 | #1재시도 설정 | 스토리 없음'&&rows()[1]==='○ 시작 전 | #1정산 파일 | 정산 · 스토리 없음','a number finds that card in every Work, with its status, Work and Story');
           assert(/^오늘 \\d\\d:\\d\\d$/.test(whens()[0])&&whens()[1]==='2020-01-02','each card shows when it last changed: the time for today, the full date for an older year');
+          await ask('알림   묶기',1);
+          assert(all('#card-find .card-find-row mark').map(m=>m.textContent).join()==='알림,묶기','the words used for matching are highlighted separately despite extra spaces');
           await ask('알림',3);
           assert(rows()[0]==='◐ 진행 중 | #3알림 묶기 | 스토리 #2 · 알림 스토리'&&rows()[1]==='○ 시작 전 | 스토리 #2알림 스토리 | 스토리','the card changed last comes first, a Story is marked as one and a card names its Story');
           assert(rows()[2]==='○ 시작 전 | #1정산 파일 | 정산 · 스토리 없음 · "왜"에서 찾음','a card found outside its title says where the words were found');

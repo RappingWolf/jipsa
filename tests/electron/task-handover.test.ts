@@ -454,6 +454,7 @@ test("task find looks through every Work's cards, even without a Work, and task 
       title: "운영 문서에 API 목록 보이게 하기",
       criteria: "목록이 보인다",
       why: "연동할 API를 볼 수 없다",
+      due: "2026-12-20",
       ticket: "PROJ-1234",
     }).number;
     tasks.note(there, original, {
@@ -487,7 +488,10 @@ test("task find looks through every Work's cards, even without a Work, and task 
         })[0].updated,
       },
     ]);
-    assert.equal(run(here, "task", "find", "3f9a2c1e 목록").tasks.length, 1);
+    assert.equal(
+      run(here, "task", "find", "  3F9A2C1E   목록  ").tasks.length,
+      1,
+    );
     assert.deepEqual(run(here, "task", "find", "없는말").tasks, []);
     const copied = run(here, "task", "copy", String(original), "저기");
     const mine = tasks.read(here, copied.number);
@@ -497,6 +501,7 @@ test("task find looks through every Work's cards, even without a Work, and task 
         mine.criteria,
         mine.record.why,
         mine.record.ticket,
+        mine.record.due,
         mine.record.plan,
         mine.status,
       ],
@@ -505,6 +510,7 @@ test("task find looks through every Work's cards, even without a Work, and task 
         "목록이 보인다",
         "연동할 API를 볼 수 없다",
         "PROJ-1234",
+        "2026-12-20",
         [{ heading: "바꿀 곳", text: "설정 2줄" }],
         "todo",
       ],

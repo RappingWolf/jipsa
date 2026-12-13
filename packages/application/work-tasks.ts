@@ -12,6 +12,7 @@ import {
   taskClosed,
   TaskFound,
   taskFoundKinds,
+  taskFindWords,
   taskLink,
   taskNewStatus,
   WorkTask,
@@ -45,10 +46,7 @@ export class WorkTasks extends TaskNotes {
     });
   }
   find(text: unknown, changed?: unknown) {
-    const words =
-      typeof text === "string"
-        ? text.toLowerCase().split(/\s+/).filter(Boolean)
-        : [];
+    const words = taskFindWords(text);
     if (changed !== undefined && !calendarDate(changed))
       fail("바뀐 날은 2026-11-04처럼 적으세요");
     if (!words.length && changed === undefined) fail("찾을 말을 적으세요");

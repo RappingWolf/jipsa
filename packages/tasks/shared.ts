@@ -187,6 +187,11 @@ export function taskCount(tasks: { status: TaskStatus; kind: string }[]) {
     total: counted.length,
   };
 }
+export function taskFindWords(text: unknown) {
+  return typeof text === "string"
+    ? text.toLowerCase().split(/\s+/).filter(Boolean)
+    : [];
+}
 export const taskFoundKinds = [
   "number",
   "title",
