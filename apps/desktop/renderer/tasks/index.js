@@ -400,7 +400,7 @@ function handoverChip(task, side) {
     openWorkTask(link.work_id, link.number).catch(error),
   );
 }
-export function taskStar(task) {
+function taskStar(task) {
   if (!task.important) return [];
   const mark = element("span", "★", "task-important");
   mark.title = needsConfirmation(task)
@@ -410,9 +410,10 @@ export function taskStar(task) {
 }
 export function taskMarks(task) {
   const marks = taskStar(task);
-  if (task.record.note) {
+  const note = task.record?.note ?? task.note;
+  if (note) {
     const mark = element("span", "≡", "task-caution");
-    mark.title = task.record.note;
+    mark.title = note;
     marks.push(mark);
   }
   if (task.blocked) marks.push(element("span", "🚩", "task-flag"));

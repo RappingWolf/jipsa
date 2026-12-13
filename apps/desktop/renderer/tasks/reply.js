@@ -61,6 +61,15 @@ export function taskLongText(tag, text) {
   taskTextOverflow(content, expand);
   return host;
 }
+export function taskResultLine(task, line) {
+  const result = task.record.results.find((entry) => entry.line === line);
+  const state = result?.state ?? "unchecked";
+  const text = linkedText("p", result?.text);
+  text.prepend(
+    element("span", t(taskResultNames[state]) + " ", "task-state " + state),
+  );
+  return text;
+}
 export function taskReport(task) {
   const report = element("div", undefined, "task-report");
   const part = (name, content) => {
@@ -71,18 +80,7 @@ export function taskReport(task) {
   const results = element("ol", undefined, "task-results");
   criteriaLines(task.criteria).forEach((line, index) => {
     const item = element("li", line);
-    const result = task.record.results.find(
-      (entry) => entry.line === index + 1,
-    );
-    const text = linkedText("p", result?.text || "");
-    text.prepend(
-      element(
-        "span",
-        t(taskResultNames[result?.state || "unchecked"]) + " ",
-        "task-state " + (result?.state || "unchecked"),
-      ),
-    );
-    item.append(text);
+    item.append(taskResultLine(task, index + 1));
     results.append(item);
   });
   part("완료 조건별 결과", results);

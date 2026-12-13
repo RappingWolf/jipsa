@@ -24,15 +24,15 @@ import {
   taskClosed,
   taskCount,
   taskListRank,
-  taskResultNames,
+  taskStatusRules,
   taskStatuses,
 } from "../packages/tasks/shared.js";
-import { linkedText } from "./reply.js";
+import { linkedText, taskResultLine } from "./reply.js";
 import { memoBadge, memoStuck, memosFor } from "../memos/index.js";
 import { shortTime } from "../time.js";
 
 export function taskColumnStatus(task) {
-  return task.status === "cancelled" ? "done" : task.status;
+  return taskStatusRules[task.status].column;
 }
 export const taskSort = { by: "status", direction: 1 };
 export const taskColumnStatuses = taskStatuses.filter(
@@ -265,21 +265,7 @@ function attentionGroup(tasks, story, context) {
       fact("한 일", task.record.did);
       const results = element("dd", undefined, "task-attention-results");
       criteriaLines(task.criteria).forEach((line, index) => {
-        results.append(element("p", line));
-        const result = task.record.results.find(
-          (entry) => entry.line === index + 1,
-        );
-        if (result) {
-          const answer = linkedText("p", result.text);
-          answer.prepend(
-            element(
-              "span",
-              "→ " + t(taskResultNames[result.state]) + " · ",
-              "task-result " + result.state,
-            ),
-          );
-          results.append(answer);
-        }
+        results.append(element("p", line), taskResultLine(task, index + 1));
       });
       facts.append(element("dt", t("완료 조건")), results);
       fact("볼 곳", task.record.see.join("\n"));

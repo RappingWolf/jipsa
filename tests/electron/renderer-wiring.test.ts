@@ -62,6 +62,9 @@ import {
   taskPlanHeadings,
   taskReplyNames,
   taskResultNames,
+  resultStates,
+  taskResultMet,
+  taskStatusRules,
   taskStartStatuses,
   taskStatuses,
   taskTextMaxLength,
@@ -804,11 +807,32 @@ test("every memo colour, title marker, Work status, deploy state, document state
         state !== "draft",
         `${block} for document ${state} is styled wrongly`,
       );
-  for (const status of taskStatuses)
+  for (const status of taskStatuses) {
+    const { column, finished } = taskStatusRules[status];
+    const selector = `.task-column[data-status="${column}"]`;
     assert.ok(
-      status === "backlog" || css.includes(`[data-status="${status}"]`),
-      `Task ${status} has no style`,
+      css.includes(selector + " {"),
+      `Task ${status} column has no style`,
     );
+    if (finished)
+      assert.ok(
+        css.includes(selector + " > .task-column-head {"),
+        selector + " heading has no style",
+      );
+    if (column !== status)
+      assert.ok(css.includes(`.task-paper[data-status="${status}"]`), status);
+  }
+  for (const state of resultStates) {
+    for (const context of [".task-attention", ".paper-report-part"]) {
+      const selector = context + " .task-state";
+      assert.ok(css.includes(selector + " {"), selector);
+      assert.equal(
+        css.includes(selector + "." + state + " {"),
+        state === taskResultMet,
+        selector + " " + state,
+      );
+    }
+  }
   for (const state of Object.keys(prStateNames))
     assert.ok(
       ["open", "out"].includes(state) ||

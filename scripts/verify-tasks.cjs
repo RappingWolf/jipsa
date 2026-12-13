@@ -1430,6 +1430,7 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
               originalContext=JSON.stringify(context()),start=placements.length;
             group().open=true;
             for(const item of group().querySelectorAll('.task-attention-item'))item.open=false;
+            assert(attention(${reviewing}).querySelectorAll('.task-attention-results .task-state.met').length===2,'the review row shows the state of each answer');
             assert(order().every((number,i,items)=>!i||key(items[i-1])<=key(number)),'attention items mix all three kinds in saved position order');
             await drag(attention(${reviewing}).querySelector('summary'),attention(${moving}).querySelector('summary'),true);
             await wait(()=>order().join()==='${reviewing},${moving},${asking}');

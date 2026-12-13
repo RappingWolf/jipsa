@@ -7636,6 +7636,8 @@ dialog p {
   min-height: 120px;
   padding: 7px;
   border-radius: 8px;
+}
+.task-column[data-status="backlog"] {
   background: color-mix(in srgb, var(--rail) 80%, var(--surface));
 }
 .task-column[data-status="todo"] {
@@ -8891,12 +8893,12 @@ dialog p {
 .task-attention-results > p + p {
   margin-top: 0;
 }
-.task-attention .task-result {
+.task-attention .task-state {
   color: var(--attention);
   font-size: 12.5px;
   font-weight: 600;
 }
-.task-attention .task-result.met {
+.task-attention .task-state.met {
   color: var(--run, var(--accent-strong));
 }
 .task-attention-open {

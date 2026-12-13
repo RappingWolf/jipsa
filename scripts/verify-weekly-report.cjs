@@ -53,7 +53,8 @@ const helpers = `
     pr_states: [["https://github.com/acme/payment-api/pull/418", "approved"]],
   });
   pr(3, "https://github.com/acme/notifier/pull/91");
-  tasks.note(pay, 4, { type: "dev" });
+  tasks.note(pay, 4, { type: "dev", note: "표현 검토" });
+  tasks.flag(pay, 4, "문구를 바꿀까요?");
   pr(7, "https://github.com/acme/billing/pull/77");
   tasks.note(pay, 3, { merged: ["notifier@abc1234"] });
   pr(5, "https://github.com/acme/payment-api/pull/412");
@@ -115,6 +116,7 @@ const helpers = `
           assert(all('#glance .glance-kind button').map(b=>b.textContent).join('|')==='전체|스토리|카드|스토리 없는 카드|메모 붙은 카드|PR 있는 카드|개발 카드|리뷰 카드','the filter offers Stories, cards, cards without a Story, with a note, with a PR and code changes');
           assert(!page.querySelector('.glance-cards'),'with everything shown no Story offers to open its cards');
           assert(row('알림 스토리').querySelector('.task-type.story')&&getComputedStyle(row('알림 스토리').querySelector('.task-type')).backgroundColor!==getComputedStyle(row('알림 스토리').querySelector('.glance-status')).backgroundColor,'the Story mark has its own colour');
+          assert(row('문구 정리').querySelector('.task-caution')?.title==='표현 검토'&&row('문구 정리').querySelector('.task-flag'),'weekly rows show both notes and questions');
           const chips=()=>all('#glance .glance-row').map(r=>r.querySelector('.glance-title .pr-state')?.textContent??'');
           assert(JSON.stringify(chips())==='["Merge 전","Merge 전","Merge 됨","","배포됨 · 11-10 배포"]','a card with a PR carries its state in the list too, and a Story the least advanced state of its cards: '+JSON.stringify(chips()));
           const group=q('#glance .glance-group');

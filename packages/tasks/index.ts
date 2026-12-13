@@ -28,6 +28,7 @@ import {
   taskImageTitleMaxLength,
   taskPlanHeadingMaxLength,
   taskClosesOnPersonWord,
+  taskResultMet,
   taskStatusRules,
   taskStatuses,
   taskTextMaxLength,
@@ -315,7 +316,9 @@ export function checkReport(
         "NO_REPORT",
       );
   }
-  const open = results.filter((r) => r.state !== "met").map((r) => r.line);
+  const open = results
+    .filter((r) => r.state !== taskResultMet)
+    .map((r) => r.line);
   if (next === "done" && open.length)
     fail(
       `완료 조건 ${open.join(", ")}번의 답이 --met이 아니라 완료할 수 없습니다. 확인했으면 ${commandExample("taskNote", task.number, "--met", `${open[0]} "확인한 방식과 결과"`)}로 고치고, 조건이 바뀌었으면 ${commandExample("taskNote", task.number, "--criteria")}로 고친 뒤 다시 답하세요. 사람 판단이 필요하면 ${commandOption("taskNote", "--important")} yes로 표시하고 review로 올리세요`,

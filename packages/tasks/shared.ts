@@ -40,6 +40,7 @@ export const taskReplyNames: Record<TaskReplyKind, string> = {
   done: "완료 메모",
   cancel: "취소 이유",
 };
+export const taskResultMet: ResultState = "met";
 export const taskResultNames: Record<ResultState, string> = {
   met: "확인함",
   unchecked: "미확인",
@@ -64,14 +65,24 @@ export const taskStatusSymbols: Record<TaskStatus, string> = {
 };
 export const taskStatusRules: Record<
   TaskStatus,
-  { closed: boolean; finished: boolean; unstarted: boolean }
+  { closed: boolean; finished: boolean; unstarted: boolean; column: TaskStatus }
 > = {
-  backlog: { unstarted: true, closed: false, finished: false },
-  todo: { unstarted: true, closed: false, finished: false },
-  doing: { unstarted: false, closed: false, finished: false },
-  review: { unstarted: false, closed: false, finished: true },
-  done: { unstarted: false, closed: true, finished: true },
-  cancelled: { unstarted: false, closed: true, finished: false },
+  backlog: {
+    column: "backlog",
+    unstarted: true,
+    closed: false,
+    finished: false,
+  },
+  todo: { column: "todo", unstarted: true, closed: false, finished: false },
+  doing: { column: "doing", unstarted: false, closed: false, finished: false },
+  review: { column: "review", unstarted: false, closed: false, finished: true },
+  done: { column: "done", unstarted: false, closed: true, finished: true },
+  cancelled: {
+    column: "done",
+    unstarted: false,
+    closed: true,
+    finished: false,
+  },
 };
 export const taskListRank: Record<TaskStatus, number> = {
   doing: 0,
