@@ -2,12 +2,25 @@ import {
   $,
   button,
   element,
+  error,
   exposeToScripts,
   listing,
   rememberOpen,
   rpc,
 } from "../common.js";
+import { agentName, sessionTitle, workTitle } from "../conversations/names.js";
+import { activeDocumentWork } from "../documents/index.js";
+import { showGlance } from "../glance.js";
 import { t, uiLanguage } from "../i18n.js";
+import {
+  insertIntoConversation,
+  insertMacroText,
+  macroDestination,
+  workConversations,
+} from "../macros/index.js";
+import { navigationAction, navigationMenu } from "../navigation.js";
+import { cliName } from "../packages/contracts/shared.js";
+import { approvalQuestion } from "../packages/tasks/shared.js";
 import { openTaskCard } from "./card.js";
 import { openWorkBoard, taskLabel } from "./index.js";
 import { elapsed } from "../time.js";
@@ -51,6 +64,71 @@ export function workGroup(work, title, count, opened) {
   group.append(summary);
   return group;
 }
+function askTogether(work, tasks) {
+  const label = t("모아 묻기"),
+    title = workTitle(work);
+  const { more, menu } = navigationMenu(label + " · " + title, label, () => {
+    const sessions = workConversations(work);
+    if (!sessions.length) throw Error(t("이 업무의 대화를 먼저 열어 주세요."));
+    const running = sessions.filter((s) => s.runtime === "running");
+    const current = macroDestination(work);
+    const active = running.find((s) => s.id === current.target?.id);
+    const prompt = approvalQuestion(
+      cliName,
+      tasks.map((task) => task.number),
+      uiLanguage,
+    );
+    const insert = async (session) => {
+      more.disabled = true;
+      try {
+        if (session === active && activeDocumentWork() === work) {
+          showGlance(false);
+          await insertMacroText(current, prompt);
+        } else {
+          await insertIntoConversation(
+            work,
+            session.id,
+            session.runtime === "running",
+            prompt,
+          );
+        }
+      } finally {
+        more.disabled = false;
+      }
+    };
+    const candidates = running.length ? running : sessions;
+    const target = active || (candidates.length === 1 && candidates[0]);
+    if (target) {
+      insert(target).catch(error);
+      return false;
+    }
+    menu.replaceChildren(element("small", title, "menu-group"));
+    for (const session of sessions) {
+      const name = sessionTitle(session);
+      const repeated = sessions.some(
+        (s) => s !== session && sessionTitle(s) === name,
+      );
+      const action = navigationAction(menu, name, () => insert(session));
+      const status = session.runtime === "running" ? t("실행 중") : t("꺼짐");
+      action.append(
+        element(
+          "small",
+          [
+            agentName(session.agent),
+            status,
+            repeated && "#" + session.id.slice(-6),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        ),
+      );
+    }
+    return true;
+  });
+  more.className = "decision-batch";
+  menu.classList.add("decision-conversations");
+  return { more, menu };
+}
 function drawMyDecisions() {
   const host = $("my-decisions");
   const works = new Map((listing.works || []).map((work) => [work.id, work]));
@@ -80,6 +158,9 @@ function drawMyDecisions() {
           openDecisionWorks,
         ),
         summary = group.firstChild;
+      const { more, menu } = askTogether(work, tasks);
+      summary.lastChild.before(more);
+      group.append(menu);
       const waiting = asks.filter((task) => task.work_id === work);
       if (waiting.length)
         summary.append(

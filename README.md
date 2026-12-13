@@ -29,7 +29,7 @@ To start, press **＋ New work**, give it a title and a request, and start a con
 ## What it does
 
 - **Works**: one job's conversations, documents and notes together, ready to pick up again.
-- **Boards**: Stories and Tasks as a board, a map or a list; cards that need your answer gather in **Approvals**.
+- **Boards**: Stories and Tasks as a board, a map or a list. In **Approvals**, expand one Work and click **Ask together** to draft a question about all its pending cards in a conversation for that Work. Review the text and press Enter to send it.
 - **Step boards**: what the AI read, changed and ran while it answered, step by step.
 - **Schedules**: due dates, reminders, and weekly and daily reports.
 - **Deploys**: the changes and PRs that ship together, and the order the services ship in.

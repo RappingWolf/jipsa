@@ -35,6 +35,7 @@ import {
   terminalSessions,
 } from "../terminal/index.js";
 import { chooseWork, selectedWork } from "../works/index.js";
+import { current, latestSession } from "../workspace.js";
 import { shortTime } from "../time.js";
 export let macroItems = [];
 export let macroPreferences = {};
@@ -183,21 +184,26 @@ function conversationChanged() {
     ),
   );
 }
-export function conversationPicker(workId) {
-  const used = (session) =>
-    session.last_used_at || session.launched_at || session.created;
-  const sessions = listing.sessions
-    .filter(
-      (session) =>
-        (session.work_id || null) === (workId || null) &&
-        !session.hidden &&
-        agents[session.agent].cli,
-    )
+const used = (session) =>
+  session.last_used_at || session.launched_at || session.created;
+function workConversation(session, workId) {
+  return (
+    (session.work_id || null) === (workId || null) &&
+    !session.hidden &&
+    agents[session.agent].cli
+  );
+}
+export function workConversations(workId) {
+  return listing.sessions
+    .filter((session) => workConversation(session, workId))
     .sort(
       (a, b) =>
         Number(b.runtime === "running") - Number(a.runtime === "running") ||
         used(b) - used(a),
     );
+}
+export function conversationPicker(workId) {
+  const sessions = workConversations(workId);
   const picker = element("select");
   picker.setAttribute("aria-label", languageText("받을 대화", "Conversation"));
   const names = sessions.map((session) =>
@@ -268,14 +274,21 @@ export async function insertIntoConversation(
   running,
   value,
 ) {
+  const matches = (s) =>
+    s?.id === sessionId &&
+    workConversation(s, workId) &&
+    (s.runtime === "running") === running;
+  if (!matches(await latestSession(sessionId))) throw conversationChanged();
   await selectSession(sessionId);
+  const target = current?.session;
+  if (selected !== sessionId || !matches(target)) throw conversationChanged();
   const state = terminalSessions.get(sessionId);
   if (!running) await launch();
   await terminalReady(state, !running);
   await insertMacroText(
     {
       workId,
-      target: listing.sessions.find((item) => item.id === sessionId),
+      target,
       state,
       runtimeId: state.runtimeId,
     },

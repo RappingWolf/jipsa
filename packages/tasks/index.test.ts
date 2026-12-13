@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   WorkTask,
+  approvalQuestion,
   boardOrder,
   checkReport,
   criteriaLines,
@@ -248,6 +249,16 @@ test("only a person moves a closed Task, whoever closed it", () => {
         () => moveTask(closed, status, "근거", "cli", 2),
         (e: any) => e.code === "TASK_CLOSED",
       );
+});
+
+test("the Approvals draft names the supplied cards once and leaves sending to the person in either language", () => {
+  for (const language of ["ko", "en"]) {
+    const draft = approvalQuestion("cli", [39, 5, 8], language);
+    assert.deepEqual(draft.match(/#\d+/g), ["#39", "#5", "#8"]);
+    assert.ok(draft.includes("cli task N"));
+    assert.doesNotMatch(draft, /[\r\n]/);
+    assert.equal(/[가-힣]/.test(draft), language === "ko");
+  }
 });
 
 test("a person is needed for review and for blocked Tasks that are not done", () => {

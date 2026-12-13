@@ -74,7 +74,7 @@ export function navigationBusy() {
         ) === menu.dataset.version))
   );
 }
-export function navigationMenu(label, trigger = "⋯") {
+export function navigationMenu(label, trigger = "⋯", prepare = null) {
   const menu = element("div", undefined, "session-menu navigation-menu");
   menu.setAttribute("popover", "auto");
   menu.setAttribute("role", "menu");
@@ -86,6 +86,7 @@ export function navigationMenu(label, trigger = "⋯") {
         pressedOpen = false;
         return;
       }
+      if (prepare && !prepare(menu)) return;
       const rect = more.getBoundingClientRect(),
         above = rect.top - 12,
         below = innerHeight - rect.bottom - 12;

@@ -60,6 +60,7 @@ test("a poll during the initial macro load never saves existing macros as favori
       "../navigation.js": {},
       "../terminal/index.js": {},
       "../works/index.js": {},
+      "../workspace.js": {},
       "../time.js": {},
     },
     {

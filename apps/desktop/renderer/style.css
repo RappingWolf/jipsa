@@ -6584,6 +6584,22 @@ dialog p {
 .decision-group[open] > summary > .decision-ask {
   display: none;
 }
+.decision-group:not([open]) > summary > .decision-batch {
+  display: none;
+}
+.decision-batch {
+  flex-shrink: 0;
+  margin-right: 4px;
+  white-space: nowrap;
+}
+.decision-conversations button {
+  border-radius: 6px;
+}
+.decision-conversations button small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--nav-detail);
+}
 .decision-board {
   visibility: hidden;
   flex-shrink: 0;
@@ -7893,7 +7909,8 @@ dialog p {
   color: var(--muted);
   font-size: 13px;
 }
-.prs-roll {
+.prs-roll,
+.decision-batch {
   margin-left: 8px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -7905,7 +7922,8 @@ dialog p {
   line-height: 20px;
   cursor: pointer;
 }
-.prs-roll:hover {
+.prs-roll:hover,
+.decision-batch:hover {
   background: var(--soft);
 }
 #document-split {
@@ -13084,6 +13102,17 @@ button.primary.danger {
 @container navigation (max-width: 245px) {
   #quick {
     --nav-inset: 8px;
+  }
+  #my-decisions-list .decision-group[open] > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    row-gap: 3px;
+    padding-block: 5px;
+  }
+  #my-decisions-list .decision-batch {
+    grid-area: 2 / 2 / 3 / -1;
+    justify-self: start;
+    margin: 0;
   }
   #quick .task-due {
     min-width: 39px;

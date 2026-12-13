@@ -613,6 +613,9 @@ export const translations: Record<string, string> = {
   "원래 대화는 그대로 두고, 대화를 복제한 AI가 답합니다. 같은 단계에 다시 물으면 앞의 질답을 함께 넘깁니다. 물을 때마다 AI 사용량(구독 한도나 API 요금)이 듭니다.":
     "The original conversation stays as it is; a copy of it answers. Asking again about the same steps passes the earlier questions and answers along. Each question uses AI usage (your plan's limit or API charges).",
   결재판: "Approvals",
+  "모아 묻기": "Ask together",
+  "이 업무의 대화를 먼저 열어 주세요.":
+    "Open a conversation in this Work first.",
   알림: "Notices",
   "이 보고를 쓴 대화로 갑니다": "Go to the conversation that wrote this report",
   위: "Top",

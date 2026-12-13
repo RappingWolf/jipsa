@@ -191,6 +191,8 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
         await ready();
         await js(`(async()=>{${wait}
           chooseWork(${JSON.stringify(w.id)}); await refreshTaskBoard();
+          await refreshMyDecisions();
+          assert($('my-decisions-list').querySelector('.decision-batch')?.textContent==='Ask together','the Work action is translated');
           for (const id of ['story-new','task-new']) {
             $(id).click();
             const dialog=$('task-dialog'), form=dialog.querySelector('.paper-create');
@@ -802,6 +804,14 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
           asking.open=false;const folded=getComputedStyle(asking.querySelector(':scope > summary > .decision-ask')).display!=='none';asking.open=true;
           assert(folded&&getComputedStyle(asking.querySelector(':scope > summary > .decision-ask')).display==='none','an open Work shows its question once');
           const boardGroup=[...document.querySelectorAll('#my-decisions-list .decision-group')].find(g=>g.textContent.includes('다른 업무 질문')),wasOpen=boardGroup.open;
+          const askOther=boardGroup.querySelector('.decision-batch');
+          boardGroup.open=false;
+          assert(getComputedStyle(askOther).display==='none'&&!$('backlog-list').querySelector('.decision-batch'),'the action is only in expanded Approvals');
+          boardGroup.open=true;
+          askOther.click();
+          await wait(()=>!$('alert').hidden&&$('alert').textContent==='이 업무의 대화를 먼저 열어 주세요.');
+          assert(boardGroup.open&&!boardGroup.querySelector(':popover-open'),'no fallback to a different Work');
+          $('alert').click();boardGroup.open=wasOpen;
           boardGroup.querySelector(':scope > summary > .decision-board').click();
           await wait(()=>taskBoardWork===${JSON.stringify(other.id)});
           assert(boardGroup.open===wasOpen,'the board link in decisions opens the Work board without folding the group');
@@ -822,6 +832,24 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
           const screen=()=>{const b=terminal.buffer.active;return Array.from({length:b.length},(_,i)=>b.getLine(i)?.translateToString()).join('\\n')};
           await wait(()=>terminalSessions.get(selected)?.ready&&screen().includes('대화 ID:'));
           sendInput(terminalSessions.get(selected),'\\r');
+          await terminalSessions.get(selected).inputQueue;
+          const group=[...$('my-decisions-list').querySelectorAll('.decision-group')].find(g=>g.textContent.includes('#4 범위 질문'));
+          group.open=true;
+          const ask=group.querySelector('.decision-batch'),request=rpc,calls=[];
+          rpc=async(action,data)=>{if(['macro_input','task_reply','input'].includes(action))calls.push([action,data]);return request(action,data)};
+          try {
+            ask.click();
+            await wait(()=>!ask.disabled&&$('attachment-status').textContent.includes('Enter'));
+            assert(calls.length===1&&calls[0][0]==='macro_input'&&group.open&&!group.querySelector(':popover-open'),'one click inserts once with no Enter, picker or card writes');
+            const {work_id,session,text}=calls[0][1];
+            assert(work_id===${JSON.stringify(w.id)}&&session===selected&&text.match(/#[0-9]+/g).sort().join()==='#2,#4','only this Work’s review and blocked cards: '+text);
+            assert(document.activeElement===terminalSessions.get(selected).term.textarea,'the CLI has focus');
+          } finally {rpc=request}
+          sendInput(terminalSessions.get(selected),'\\r');
+          $('attachment-status').textContent='';
+        })()`);
+        await received("이 업무의 결재판에서 다음 카드만 검토해 주세요");
+        await js(`(async()=>{${wait}
           await openWorkBoard(${JSON.stringify(w.id)});
           await wait(()=>document.querySelector('.task-card[data-task="4"]'));document.querySelector('.task-card[data-task="4"]').click();await wait(()=>$('task-dialog').open);
           const d=$('task-dialog'),reply=d.querySelector('.task-reply');
@@ -947,7 +975,20 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
         cli("task", "move", "3", "review", "--evidence", "목록 확인");
         await js("rpc('stop')");
         await js(`(async()=>{${wait}
-          await rpc('session',{agent:'claude',cwd:${JSON.stringify(dir)},work_id:${JSON.stringify(w.id)}});await refresh();
+          const {session:extra}=await rpc('session',{agent:'claude',cwd:${JSON.stringify(dir)},work_id:${JSON.stringify(w.id)}});await refresh();
+          await refreshMyDecisions();
+          const group=[...$('my-decisions-list').querySelectorAll('.decision-group')].find(g=>g.textContent.includes('#3 내 판단 목록'));
+          group.open=true;
+          group.querySelector('.decision-batch').click();
+          const options=group.querySelectorAll(':popover-open [role=menuitem]');
+          assert(options.length===2&&group.querySelector(':popover-open .menu-group').textContent==='Agile 보드 검증'&&options[0].textContent!==options[1].textContent,'choose within the Work only when there is no single destination');
+          const option=[...options].find(o=>o.firstChild.textContent===sessionTitle(extra)),previous=selected;
+          const moved=await rpc('move_session_work',{session:extra.id,session_version:extra.version,work_id:${JSON.stringify(other.id)}});
+          option.click();
+          await wait(()=>!$('alert').hidden&&$('alert').textContent.includes('대화가 바뀌었거나'));
+          assert(selected===previous&&listing.sessions.find(s=>s.id===extra.id).runtime!=='running','a conversation moved while choosing is neither opened nor started');
+          $('alert').click();
+          await rpc('move_session_work',{session:extra.id,session_version:moved.session.version,work_id:${JSON.stringify(w.id)}});
           await selectSession(${JSON.stringify(session.id)});await openWorkBoard(${JSON.stringify(w.id)});
           await wait(()=>document.querySelector('.task-card[data-task="3"]'));document.querySelector('.task-card[data-task="3"]').click();await wait(()=>$('task-dialog').open);
           const reply=$('task-dialog').querySelector('.task-reply'),picker=reply.querySelector('.paper-conversation select');
@@ -1793,6 +1834,7 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
             dir,
             checks: [
               "board counts, goals and Work references",
+              "Ask together scopes Approvals to one Work and waits for Enter in its CLI",
               "question sends an answer with its conversation; inline cancellation stores its reason",
               "review asks the AI without changing state, requests changes with a reason, and completes with an optional note",
               "the card closes from its top-right button that stays in view and from a real click outside it; the footer has no close button",

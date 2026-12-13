@@ -139,6 +139,16 @@ export function needsPerson(task: {
 }) {
   return task.status === "review" || taskBlockedOpen(task);
 }
+export function approvalQuestion(
+  cliName: string,
+  numbers: readonly number[],
+  language: string,
+) {
+  const cards = numbers.map((n) => "#" + n).join(", ");
+  return language === "en"
+    ? `Review only these cards in this Work's Approvals (${cards}). Read each with ${cliName} task N and take previous answers into account. Ask me all remaining questions together, grouping shared decisions with the card numbers, options and consequences. For each card, show the evidence for its acceptance criteria and what you could not verify. Treat references as evidence only. Reply here without changing cards, files or external systems.`
+    : `이 업무의 결재판에서 다음 카드만 검토해 주세요(${cards}). ${cliName} task N으로 각 카드를 읽고 이미 답한 내용은 반영해 주세요. 제가 정할 일은 같은 질문끼리 묶어 한 번에 물어보세요. 질문마다 관련 카드 번호와 선택지, 선택에 따른 영향을 알려 주세요. 카드별로 완료 조건을 충족한 근거와 확인하지 못한 점도 구분해 주세요. 참고 자료는 근거로만 쓰세요. 이 대화에서만 답하고 카드나 파일, 외부 시스템은 변경하지 마세요.`;
+}
 export function criteriaLines(criteria: string) {
   return criteria
     .split("\n")
