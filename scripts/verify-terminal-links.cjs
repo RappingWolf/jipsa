@@ -114,7 +114,7 @@ app.whenReady().then(async () => {
       assert(!links().some(l => l.text === '/tmp/one/two.md'), 'hard newlines never join paths');
       await write('- 주소: https://ab\\r\\n    c.test/410d\\r\\n');
       const joined = links().filter(l => l.text === 'https://abc.test/410d');
-      assert(joined.length === 2 && joined[1].range.start.y === joined[0].range.start.y && joined[0].range.end.x === 15, 'a URL the CLI continues on an indented next line is one link on both lines: ' + JSON.stringify(joined.map(l => l.range)));
+      assert(joined.length === 2 && joined[1].range.start.y === joined[0].range.start.y + 1 && joined[0].range.end.x === 18 && joined[1].range.start.x === 5 && joined[1].range.end.x === 15, 'an indented continuation shares its URL but excludes the blank cells: ' + JSON.stringify(joined.map(l => l.range)));
       await write('▎ a (https://ab.tes\\r\\n▎ t/410d?x=1))\\r\\n');
       assert(links().filter(l => l.text === 'https://ab.test/410d?x=1').length === 2, 'a URL continued on the next line of a quote block is one link on both lines: ' + JSON.stringify(links().map(l => l.text)));
       await write('  (jipsa://doc/ab12\\r\\n  cd-34) 끝\\r\\n');
@@ -189,6 +189,50 @@ app.whenReady().then(async () => {
       await new Promise(resolve => setTimeout(resolve, 100));
       await clickCell(6, 5, true);
       assert(JSON.stringify(window.openedTasks.at(-1)) === JSON.stringify(['work-a', 14]), 'Command-click on a task link opens that card: ' + JSON.stringify(window.openedTasks));
+      term.reset();
+      term.resize(45, 12);
+      const path = '/private/tmp/jipsa-example/2026-12-14/Jipsa-Compare-side-by-side.html';
+      await write('  브라우저에서 열기 (/private/tmp/jipsa-\\r\\n  example/2026-12-14/Jipsa-Compare-side-by-\\r\\n  side.html)\\r\\n');
+      for (const width of [45, 90, 30, 11, 45]) {
+        term.resize(width, 12);
+        const parts = links();
+        assert(parts.length >= 3 && parts.every(l => l.text === path), 'each Codex file fragment opens the same file at ' + width + ' columns: ' + JSON.stringify(parts.map(l => l.text)));
+      }
+      await new Promise(resolve => setTimeout(resolve, 100));
+      const from = opened.length;
+      for (const [x,y] of [[32,1],[7,2],[4,3]]) await clickCell(x,y,true);
+      assert(opened.length === from + 3 && opened.slice(from).every(uri => uri === path), 'Command-click on each hard-wrapped row opens the whole path: ' + JSON.stringify(opened.slice(from)));
+      for (const [x,y] of [[44,1],[1,2],[1,3],[12,3]]) await clickCell(x,y,true);
+      assert(opened.length === from + 3, 'padding and the closing parenthesis must not open the file');
+      term.reset();
+      term.resize(80, 12);
+      for (const [first, next, expected] of [
+        ['  /tmp/작업/결과/', '  비교.html:12:4에서 확인', '/tmp/작업/결과/비교.html:12:4'],
+        ['  ./apps/desktop/', '  renderer/index.js', './apps/desktop/renderer/index.js'],
+        ['  (https://example.test/reports/', '  january?from=all&to=now)를 확인', 'https://example.test/reports/january?from=all&to=now'],
+        ['  (jipsa://doc/ff3f9cf9-199f-', '  4bcd-bf52-8f2fbfe5aa1c) 참조', docLink],
+        ['  jipsa://doc/ff3f9cf9-199f-4bcd-bf52-8f2fb', '  fe5aa1c에서 확인', docLink],
+        ['  (jipsa://task/', '  7)', 'jipsa://task/7'],
+        ['  jipsa://task/', '  496', 'jipsa://task/496'],
+        ['  https://example.test/pull/', '  123', 'https://example.test/pull/123'],
+        ['  (file:///tmp/one%20two/', '  example.md)', 'file:///tmp/one%20two/example.md'],
+        ['  (docs/test/some-long-filename', '  without-spaces.ts:8)', 'docs/test/some-long-filenamewithout-spaces.ts:8'],
+        ['  https://example.test/long?one=two&', '  three=four', 'https://example.test/long?one=two&three=four'],
+      ]) {
+        term.reset();
+        await write(first + '\\r\\n' + next);
+        const parts = links();
+        assert(parts.length === 2 && parts.every(l => l.text === expected), 'a break before the edge stays linked: ' + JSON.stringify(parts.map(l => l.text)));
+      }
+      term.reset();
+      term.resize(26, 12);
+      await write('  https://example.test/a\\r\\n  https://example.test/b\\r\\n  /tmp/one/\\r\\n  /tmp/two.md\\r\\n  /tmp/three.md\\r\\n  next line');
+      assert(JSON.stringify(links().map(l => l.text)) === JSON.stringify(['https://example.test/a','https://example.test/b','/tmp/one/','/tmp/two.md','/tmp/three.md']), 'independent links and prose stay separate: ' + JSON.stringify(links().map(l=>l.text)));
+      for (const next of ['  next paragraph', '  - next', '  2) another', '  확인하세요', '  (https://other.test/x)']) {
+        term.reset();
+        await write('  https://example.test/end\\r\\n' + next);
+        assert(links()[0].text === 'https://example.test/end', 'do not add prose, a list or another address: ' + next);
+      }
       const sentence = 'PR #123(https://github.com/example-org/example-service/pull/123)의 리뷰';
       for (const [line, target] of [[sentence, 'https://github.com/example-org/example-service/pull/123'], ['https://example.test/a에서 확인', 'https://example.test/a'], ['문서(https://example.test/b)를 보세요.', 'https://example.test/b'], ['주소:https://example.test/c입니다.', 'https://example.test/c'], ['https://example.test/wiki/서울', 'https://example.test/wiki/서울']]) {
         term.reset();

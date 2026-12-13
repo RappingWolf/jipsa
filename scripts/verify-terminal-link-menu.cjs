@@ -299,6 +299,29 @@ async function finish(error) {
         await mouseReports(false);
         result.mac_right_click = true;
 
+        await js(`await new Promise(done => terminal.write(
+          '\\r\\n  docs/\\r\\n  plan.md\\r\\n  (https://example.test/reports/\\r\\n  example.html)\\r\\n  (jipsa://task/\\r\\n  7)', done))`);
+        for (const [row, label, target] of [
+          ["  docs/", "경로 복사", file],
+          ["  plan.md", "경로 복사", file],
+          [
+            "  example.html)",
+            "주소 복사",
+            "https://example.test/reports/example.html",
+          ],
+          ["  7)", "링크 복사", "jipsa://task/7"],
+        ]) {
+          const count = await js("return copied.length");
+          await press(await js(`return spot(${JSON.stringify(row)}, 3)`));
+          await choose(label);
+          check(
+            (await js(`return copied[${count}]`)) === target,
+            "Copy on a continuation returns the entire target",
+            { row, target, copied: await js("return copied.at(-1)") },
+          );
+        }
+        result.wrapped_link_copy = true;
+
         await js('await rpc("stop")');
         await cdp.sendCommand("Emulation.setUserAgentOverride", {
           userAgent: await js("return navigator.userAgent"),

@@ -82,78 +82,107 @@ export function terminalLinkMatches(text) {
   return matches.sort((a, b) => a.index - b.index);
 }
 
-function continuedUrl(buffer, y, cols) {
-  const line = buffer.getLine(y),
-    before = buffer.getLine(y - 1);
-  if (!line || !before || line.isWrapped) return 0;
-  const head =
-    /^((?:\s*[│┃|▎▏▌])?\s+)(?!(?:[-*+]|\d+[.)])\s)[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+(?:\s|$)/.exec(
-      line.translateToString(true),
-    );
-  let end = before.length;
-  while (
-    end > 0 &&
-    !before
-      .getCell(end - 1)
-      ?.getChars()
-      .trim()
-  )
+function rowEnd(line, trim) {
+  let end = line.length;
+  while (end > 0) {
+    const cell = line.getCell(end - 1);
+    if (!cell.getWidth() || (trim ? cell.getChars().trim() : cell.getChars()))
+      break;
     end--;
-  const above = before.translateToString(true).trimEnd();
-  return head &&
-    end >= cols - 8 &&
-    (/(?:https?|jipsa):\/\/[^\s<>"'`]+$/.test(above) ||
-      (/^\s+[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+$/.test(above) &&
-        continuedUrl(buffer, y - 1, cols) > 0)) &&
-    !jipsaLinkWhole.test(above) &&
-    !/[)\]}]$/.test(above)
-    ? head[1].length
-    : 0;
+  }
+  return end;
+}
+function rowStart(buffer, y) {
+  while (y > 0 && buffer.getLine(y).isWrapped) y--;
+  return y;
+}
+function rowText(buffer, y) {
+  let text = buffer.getLine(y).translateToString(true);
+  while (buffer.getLine(++y)?.isWrapped)
+    text += buffer.getLine(y).translateToString(true);
+  return text.trimEnd();
+}
+
+// A CLI may insert newlines before the right edge, and xterm may reflow
+// either side of that break. Compare complete tokens, not the resized rows.
+function continuedLink(buffer, y, cols) {
+  let indent = 0;
+  while (y > 0) {
+    const below = rowText(buffer, y);
+    const head = /^((?:\s*[│┃|▎▏▌])?\s+)(\S+)/.exec(below);
+    if (!head) return 0;
+    const part = head[2];
+    if (
+      /^(?:[-*+]$|[<("'`]|[a-z][a-z0-9+.-]*:\/\/|[A-Za-z]:[\\/]|\.{0,2}\/|~\/)/i.test(
+        part,
+      )
+    )
+      return 0;
+    indent ||= head[1].length;
+    const before = buffer.getLine(y - 1);
+    y = rowStart(buffer, y - 1);
+    const above = rowText(buffer, y);
+    if (!above || /[)\]}>"'`]$/.test(above) || jipsaLinkWhole.test(above))
+      return 0;
+
+    const url = /(?:https?|jipsa):\/\/[^\s<>"'`]+$/.exec(above)?.[0];
+    if (url && jipsaLinkWhole.test(url + linkEnd(part))) return indent;
+    const bracketed = /\([^\s)]*[\\/][^\s)]*$/.test(above) && /\)/.test(part);
+    if (/^\d+[.)]$/.test(part) && !bracketed) return 0;
+    if (bracketed || (url && /[?&=]$/.test(url) && /^[\w%]/.test(part)))
+      return indent;
+    const split =
+      /[\\/-]$/.test(above) &&
+      (/[\\/=#?]|\.\w|-$/.test(part) || /^\d+$/.test(part));
+    if (split && /[\\/][^\s<>"'`]*$/.test(above)) return indent;
+    if (
+      !split &&
+      (!/^[\x21-\x7e]/.test(part) ||
+        (/^[a-z]+$/i.test(part) && head[0].length < below.length) ||
+        rowEnd(before, true) < cols - 8)
+    )
+      return 0;
+    if (url) return indent;
+    if (!/^(?:\s*[│┃|▎▏▌])?\s+\S+$/.test(above)) return 0;
+  }
+  return 0;
 }
 export let terminalLinksForLine = (term, lineNumber, sid) => {
   const buffer = term.buffer.active;
   let first = lineNumber - 1;
   if (!buffer.getLine(first)) return [];
-  const start = () => {
-    while (first > 0 && buffer.getLine(first).isWrapped) first--;
+  const indents = new Map();
+  const continues = (y) => {
+    const indent = continuedLink(buffer, y, term.cols);
+    if (indent) indents.set(y, indent);
+    return indent;
   };
-  start();
-  while (first > 0 && continuedUrl(buffer, first, term.cols)) {
-    first--;
-    start();
-  }
+  first = rowStart(buffer, first);
+  while (first > 0 && continues(first)) first = rowStart(buffer, first - 1);
   let last = lineNumber - 1;
   const grow = () => {
     while (last + 1 < buffer.length && buffer.getLine(last + 1).isWrapped)
       last++;
   };
   grow();
-  while (
-    last + 1 < buffer.length &&
-    continuedUrl(buffer, last + 1, term.cols)
-  ) {
+  while (last + 1 < buffer.length && continues(last + 1)) {
     last++;
     grow();
   }
   let text = "";
   const cells = [];
+  let partStart = 0,
+    partEnd = Infinity;
   for (let y = first; y <= last; y++) {
     const line = buffer.getLine(y),
-      indent = y > first ? continuedUrl(buffer, y, term.cols) : 0;
-    let end = line.length;
-    while (end > 0 && !line.getCell(end - 1).getChars()) {
-      if (line.getCell(end - 1).getWidth() === 0) break;
-      end--;
+      indent = indents.get(y) ?? 0;
+    // Give xterm the full target but only the clickable part between CLI
+    // newlines. A single continuous range would also open on blank padding.
+    if (indent) {
+      if (y < lineNumber) partStart = cells.length;
+      else partEnd = Math.min(partEnd, cells.length);
     }
-    if (y < last && continuedUrl(buffer, y + 1, term.cols))
-      while (
-        end > 0 &&
-        !line
-          .getCell(end - 1)
-          .getChars()
-          .trim()
-      )
-        end--;
+    const end = rowEnd(line, indents.has(y + 1));
     for (let x = indent; x < end; x++) {
       const cell = line.getCell(x);
       const width = cell.getWidth();
@@ -169,9 +198,12 @@ export let terminalLinksForLine = (term, lineNumber, sid) => {
     }
   }
   return terminalLinkMatches(text).flatMap((match) => {
+    const from = Math.max(partStart, match.index);
+    const to = Math.min(partEnd, match.index + match.text.length);
+    if (from >= to) return [];
     const range = {
-      start: cells[match.index].start,
-      end: cells[match.index + match.text.length - 1].end,
+      start: cells[from].start,
+      end: cells[to - 1].end,
     };
     return range.start.y <= lineNumber && range.end.y >= lineNumber
       ? [
