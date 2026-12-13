@@ -236,6 +236,19 @@ const timeout = setTimeout(() => app.exit(1), 170000);
         await js(
           `await wait(()=>selectedDocument?.document_id===${JSON.stringify(keptDocument)},'going back skips a card that is gone with its Work, so each press moves somewhere');`,
         );
+        await js(`
+          ${pause}
+          document.querySelector('.side-switch [data-side="daily"]').click();
+          await wait(()=>$('document-split').dataset.pane==='daily'&&selectedDocument,'the daily panel covers the selected document');${pause}
+        `);
+        await side("back");
+        await js(`
+          await wait(()=>$('document-split').dataset.pane==='documents'&&selectedDocument?.document_id===${JSON.stringify(keptDocument)},'back from the daily panel returns to the document it covered');
+        `);
+        await side("forward");
+        await js(`
+          await wait(()=>!selectedDocument&&selectedWork===${JSON.stringify(work)},'forward to the place without a document does not reopen the hidden one');
+        `);
         const board = (agent, what) =>
           js(
             `await wait(()=>$('document-split').dataset.pane==='step-board'&&$('document-split').dataset.view!=='conversation'&&stepBoardState.agent?.id===${JSON.stringify(agent)}&&$('step-board-title').textContent.includes('🤖')===${!!agent},${JSON.stringify(what)});`,
@@ -266,6 +279,7 @@ const timeout = setTimeout(() => app.exit(1), 170000);
               "going back skips a place that is gone, such as a hidden conversation, a document moved to another Work or a card deleted with its Work",
               "back and forward pass through a report page to the places before and after it",
               "over a card window, back and forward move between the cards seen and close the window past the first",
+              "the daily side panel does not record a hidden document in back and forward history",
               "in the board, back and forward move between the main record and an agent record opened from it",
             ],
           }),
