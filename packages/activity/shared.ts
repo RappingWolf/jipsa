@@ -82,3 +82,7 @@ export const claudeToolKinds = {
 } as const;
 export const saidLimit = 20;
 export const findQueryMaxLength = 200;
+export function conversationFindQuery(value: unknown) {
+  const query = typeof value === "string" ? value.trim() : "";
+  return query.length <= findQueryMaxLength ? query : "";
+}

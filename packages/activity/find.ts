@@ -2,7 +2,12 @@ import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { Data, fail, withoutGuide } from "../contracts";
 import { commandLine, personSaid, queuedPrompt, texts } from "./claude";
 import { codexPersonText } from "./codex";
-import { ActivityFound, ActivitySaid, findQueryMaxLength } from "./shared";
+import {
+  ActivityFound,
+  ActivitySaid,
+  conversationFindQuery,
+  findQueryMaxLength,
+} from "./shared";
 
 const chunkSize = 4 << 20,
   textLimit = 6000,
@@ -103,15 +108,11 @@ export function findInTranscript(
   limit = 20,
   budget = 8,
 ): { hits: ActivityFound[]; next: number | null } {
-  if (
-    typeof query !== "string" ||
-    !query.trim() ||
-    query.length > findQueryMaxLength
-  )
-    fail(`찾을 말을 ${findQueryMaxLength}자 안으로 적으세요`);
+  const text = conversationFindQuery(query);
+  if (!text) fail(`찾을 말을 ${findQueryMaxLength}자 안으로 적으세요`);
   if (before !== null && !(Number.isSafeInteger(before) && Number(before) >= 0))
     fail("찾기를 이어 갈 자리가 올바르지 않습니다");
-  const needle = query.trim().toLowerCase(),
+  const needle = text.toLowerCase(),
     raw = JSON.stringify(needle).slice(1, -1),
     texts = agent === "claude" ? claudeTexts : codexTexts,
     hits: ActivityFound[] = [],

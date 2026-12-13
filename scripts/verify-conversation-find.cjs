@@ -1,5 +1,6 @@
 require("./hidden-windows.cjs");
 const { app, ipcMain } = require("electron");
+const { findQueryMaxLength } = require("../dist/packages/activity/shared");
 const fs = require("node:fs"),
   path = require("node:path"),
   os = require("node:os");
@@ -107,7 +108,8 @@ process.stdout.write('검증용 CLI — 실제 AI 아님\\r\\n> 재시도 횟수
           assert(bar().hidden&&document.activeElement===panel().querySelector('input'),'the terminal find bar stays closed and the cursor is in the find box');
           const type=(text)=>{const i=panel().querySelector('input');i.value=text;i.dispatchEvent(new Event('input'));};
           const rows=()=>[...panel().querySelectorAll('.conversation-find-hit')];
-          type('재시도');
+          assert(panel().querySelector('input').maxLength===${findQueryMaxLength},'the search box and the transcript reader accept the same number of characters');
+          type('  재시도  ');
           await wait(()=>rows().length===3,'what the person and the AI said are found, the command run is not');
           assert(rows().map(r=>r.querySelector('b').textContent).join('|')==='AI|AI|내 질문','the newest comes first and each result says who it is from: '+rows().map(r=>r.querySelector('b').textContent).join('|'));
           assert(panel().querySelector('.conversation-find-bar small').textContent==='3곳 · 최근부터'&&panel().querySelector('.conversation-find-foot').textContent==='대화의 처음까지 찾았습니다','the window says how many it found and that it reached the start');

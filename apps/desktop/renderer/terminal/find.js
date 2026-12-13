@@ -1,5 +1,9 @@
 import { button, element, error, marked, rpc } from "../common.js";
 import { t } from "../i18n.js";
+import {
+  conversationFindQuery,
+  findQueryMaxLength,
+} from "../packages/activity/shared.js";
 import { clockTime, shortTime } from "../time.js";
 
 const names = { user: "내 질문", ai: "AI" },
@@ -26,6 +30,7 @@ export function conversationFind(term, session) {
       term.focus();
     };
   let asked = 0,
+    query = "",
     needle = "",
     hits = [],
     next = null,
@@ -34,6 +39,7 @@ export function conversationFind(term, session) {
     timer = 0;
   panel.hidden = true;
   panel.onmousedown = (event) => event.stopPropagation();
+  input.maxLength = findQueryMaxLength;
   input.placeholder = t("대화에서 찾기");
   input.setAttribute("aria-label", input.placeholder);
   bar.append(input, count, button("×", close, "conversation-find-close"));
@@ -136,7 +142,9 @@ export function conversationFind(term, session) {
   async function search(fresh) {
     const mine = ++asked;
     if (fresh) {
-      needle = input.value.trim().toLowerCase();
+      query = conversationFindQuery(input.value);
+      needle = query.toLowerCase();
+      busy = false;
       hits = [];
       next = null;
       opened = null;
@@ -149,7 +157,7 @@ export function conversationFind(term, session) {
       for (let more = true; more; more = next !== null && hits.length < want) {
         const found = await rpc("activity_find", {
           session: session(),
-          query: needle,
+          query,
           before: fresh && !hits.length && next === null ? null : next,
         });
         if (mine !== asked) return;
@@ -185,6 +193,10 @@ export function conversationFind(term, session) {
       input.select();
       draw();
     },
-    dispose: () => panel.remove(),
+    dispose() {
+      ++asked;
+      clearTimeout(timer);
+      panel.remove();
+    },
   };
 }

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { findInTranscript, saidInTranscript } from "./find";
 import { TranscriptActivity } from "./source";
+import { findQueryMaxLength } from "./shared";
 import { workGuide } from "../application";
 
 test("finding in a conversation file gives the newest matches first from what the person and the AI said, not from the commands run, and goes further back from where it stopped", () => {
@@ -155,6 +156,15 @@ test("finding in a conversation file gives the newest matches first from what th
       next: null,
     });
     assert.throws(() => findInTranscript(claude, "claude", "  "), /찾을 말/);
+    const edge = "İ".repeat(findQueryMaxLength);
+    assert.deepEqual(
+      findInTranscript(claude, "claude", " " + edge + " ").hits,
+      [],
+    );
+    assert.throws(
+      () => findInTranscript(claude, "claude", edge + "x"),
+      /찾을 말/,
+    );
     assert.throws(
       () => findInTranscript(claude, "claude", "말", -1),
       /이어 갈 자리/,
