@@ -220,8 +220,6 @@ export class TaskBoard {
             criteria,
             story,
             type: record.type,
-            prs: record.prs,
-            merged: record.merged,
             ...(record.tags.length ? { tags: record.tags } : {}),
           }),
         ),
