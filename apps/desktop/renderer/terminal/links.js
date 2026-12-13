@@ -10,6 +10,16 @@ import {
   jipsaLinkWhole,
 } from "../packages/contracts/shared.js";
 
+const linkModifiers = {
+  metaKey: mac ? "⌘" : "Win",
+  ctrlKey: "Ctrl",
+  altKey: mac ? "⌥" : "Alt",
+};
+export function activateTerminalLink(event, uri, sid, before = "") {
+  if (Object.keys(linkModifiers).some((key) => event[key]))
+    openLink(uri, sid, before);
+}
+
 export function terminalLinkMatches(text) {
   const matches = [];
   const targetLike = (target) =>
@@ -175,7 +185,7 @@ export let terminalLinksForLine = (term, lineNumber, sid) => {
             text: match.text,
             range,
             activate: (event, uri) =>
-              openLink(event, uri, sid, text.slice(0, match.index)),
+              activateTerminalLink(event, uri, sid, text.slice(0, match.index)),
           },
         ]
       : [];
@@ -269,8 +279,7 @@ export function terminalLinkMenu(term, sid) {
     menu.ontoggle = (e) => e.newState === "closed" && menu.remove();
     document.body.append(menu);
     const action = (label, run) => navigationAction(menu, t(label), run),
-      open = (label) =>
-        action(label, () => link.activate({ metaKey: true }, link.text)),
+      open = (label) => action(label, () => openLink(link.text, sid)),
       copy = (label, text) =>
         action(label, () => navigator.clipboard.writeText(text));
     if (/^(?:https?|jipsa):\/\//.test(link.text)) {
@@ -291,7 +300,11 @@ export function terminalLinkMenu(term, sid) {
           );
         else {
           open("열기").append(
-            element("span", t(mac ? "⌘ 클릭" : "Ctrl 클릭"), "muted link-key"),
+            element(
+              "span",
+              Object.values(linkModifiers).join("/") + " " + t("클릭"),
+              "muted link-key",
+            ),
           );
           action(finder + "에서 보기", () =>
             window.jipsa.open(link.text, sid, true),

@@ -250,7 +250,7 @@ const timeout = setTimeout(() => {
         );
         const link = await win.webContents.executeJavaScript(`(async()=>{
       const wait=async(p)=>{for(let i=0;i<600;i++){if(await p())return;await new Promise(r=>setTimeout(r,25));}throw Error('HTML document wait timed out')};
-      window.__opened=[];window.openLink=(event,href)=>window.__opened.push(href);
+      window.__opened=[];window.openLink=(href)=>window.__opened.push(href);
       [...document.querySelectorAll('#document-content a.document-link')].find(a=>a.textContent==='jipsa://task/2').click();
       if(window.__opened.join()!=='jipsa://task/'+${JSON.stringify(work.id)}+'/2')throw Error('a card link without a Work in a Markdown document does not point at the card of the document Work: '+window.__opened);
       window.__opened=[];

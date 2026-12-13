@@ -83,7 +83,7 @@ function enlargeDocumentDiagram(svg, width) {
 export function openDocumentLink(href, work) {
   const open = /** @type {any} */ (window).openLink,
     link = taskLinksOf(href, work);
-  if (open) open({ metaKey: true }, link);
+  if (open) open(link);
   else window.jipsa.open(link).catch(error);
 }
 function enlargeDocumentImage(src, alt) {

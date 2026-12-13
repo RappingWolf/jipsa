@@ -413,7 +413,7 @@ export function taskSidebar(card) {
           ref.kind === "doc"
             ? openDoc(ref.value)
             : ref.value.startsWith("jipsa://")
-              ? navigate(() => openLink({ metaKey: true }, ref.value))
+              ? navigate(() => openLink(ref.value))
               : window.jipsa.open(ref.value),
         "paper-text-button",
       );

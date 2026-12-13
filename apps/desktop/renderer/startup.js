@@ -61,7 +61,7 @@ import {
 window.jipsa.onSessionsChanged(() => {
   if (build) refresh();
 });
-window.jipsa.onLink((uri) => openLink({ metaKey: true }, uri));
+window.jipsa.onLink((uri) => openLink(uri));
 $("new").onclick = $("welcome-new").onclick = () => openNew();
 $("conversation-new").onclick = (event) => {
   event.preventDefault();

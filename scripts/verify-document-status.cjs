@@ -63,7 +63,7 @@ const timer = setTimeout(() => {
       $('alert').click();
       if(!$('alert').hidden)throw Error('alert band did not hide on click');
       documentView('conversation');
-      openLink({metaKey:true},'jipsa://doc/${plan.document_id}');
+      openLink('jipsa://doc/${plan.document_id}');
       for(let i=0;i<100&&!(selectedDocument?.document_id==='${plan.document_id}'&&$('document-split').dataset.view!=='conversation');i++)await new Promise(r=>setTimeout(r,40));
       if(selectedDocument?.document_id!=='${plan.document_id}')throw Error('document link did not open the document');
     })()`);

@@ -77,7 +77,7 @@ function cell(value, type) {
     link.title = value;
     link.onclick = (event) => {
       event.preventDefault();
-      openLink({ metaKey: true }, value, report.writer);
+      openLink(value, report.writer);
     };
     node.append(link);
   } else memoText(node, value, report.writer);
@@ -167,7 +167,7 @@ function listBody(note, side) {
   if (note.doc) {
     const all = button(
       t("전체 내역") + " ↗",
-      () => openLink({ metaKey: true }, documentLink(note.doc)),
+      () => openLink(documentLink(note.doc)),
       "daily-more",
     );
     body.append(all);

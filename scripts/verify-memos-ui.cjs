@@ -63,7 +63,7 @@ app.once("browser-window-created", (_event, win) => {
             if(Number(getComputedStyle(document.querySelector('#alert')).zIndex)<=Number(getComputedStyle(document.querySelector('#memos-dialog')).zIndex))throw Error('The copied notice hides behind the notepad');
             document.querySelector('#alert').hidden=true;
             document.querySelector('#memos-dialog .memo-close').click();
-            openLink({metaKey:true},'jipsa://memo/'+id);
+            openLink('jipsa://memo/'+id);
             await wait(()=>document.querySelector('#memos-dialog').open&&document.querySelector('.memo-note.memo-selected')?.dataset.note===id);
             document.querySelector('.memo-note').click();
           }finally{navigator.clipboard.writeText=kept;}}
@@ -420,10 +420,10 @@ app.once("browser-window-created", (_event, win) => {
         assert(['저장했습니다.','Saved.'].includes(said()),'the line at the bottom still says the memo was saved after the notepad is drawn again: '+said());
         const hidden=(await all()).find(n=>n.archived);
         document.querySelector('#memos-dialog .memo-close').click();
-        openLink({metaKey:true},'jipsa://memo/'+hidden.id);
+        openLink('jipsa://memo/'+hidden.id);
         await wait(()=>document.querySelector('#memos-dialog').open&&document.querySelector('.memo-note.memo-selected')?.dataset.note===hidden.id,'the link of an archived memo opens the notepad on the tab that holds it');
         assert(!said(),'the line is empty again when the notepad is opened anew: '+said());
-        openLink({metaKey:true},'jipsa://memo/'+window.typedNote);
+        openLink('jipsa://memo/'+window.typedNote);
         await wait(()=>typed()?.classList.contains('memo-selected')&&typed().parentElement.querySelector('.memo-remind input'),'the new memo is picked, with its date field');
       `);
       const cdp = win.webContents.debugger;
@@ -530,7 +530,7 @@ app.once("browser-window-created", (_event, win) => {
       await escape();
       await step(`
         await wait(()=>!document.querySelector('#memos-dialog').open,'Escape in an untouched date box closes the notepad');
-        openLink({metaKey:true},'jipsa://memo/'+window.typedNote);
+        openLink('jipsa://memo/'+window.typedNote);
         await wait(()=>typed()?.classList.contains('memo-selected'),'the notepad opens on that memo again');
       `);
       const key = async (name, code, text) => {
@@ -595,7 +595,7 @@ app.once("browser-window-created", (_event, win) => {
         const work=(await rpc('list')).works.find(w=>w.title==='메모 업무');
         const content='카드 jipsa://task/2을 보세요. https://example.com/a/b을 뒤 (https://example.com/c) 「https://example.com/d」 https://en.wikipedia.org/wiki/Foo_(bar)에서 끝';
         const {note}=await rpc('memo_save',{content,work_id:work.id});
-        openLink({metaKey:true},'jipsa://memo/'+note.id);
+        openLink('jipsa://memo/'+note.id);
         const paper=()=>document.querySelector('#memos-dialog [data-note="'+note.id+'"]');
         await wait(()=>paper(),'the memo with links');
         assert(paper().querySelector('.memo-text').textContent===content,'a memo with a card link reads as written, without the Work ID: '+paper().querySelector('.memo-text').textContent);
@@ -623,7 +623,7 @@ app.once("browser-window-created", (_event, win) => {
       await step(`
         const work=(await rpc('list')).works.find(w=>w.title==='메모 업무');
         window.cardNote=(await rpc('memo_save',{content:'카드에서 지울 메모',work_id:work.id,task:2})).note.id;
-        openLink({metaKey:true},'jipsa://memo/'+cardNote);
+        openLink('jipsa://memo/'+cardNote);
         await wait(()=>document.querySelector('#memos-dialog [data-note="'+cardNote+'"]'),'the memo on the card in the notepad');
         document.querySelector('#memos-dialog [data-note="'+cardNote+'"]').closest('.memo-item').querySelector('.memo-path').click();
         await wait(()=>$('task-dialog').open&&$('task-dialog').querySelector('[data-memo="'+cardNote+'"]'),'the card window with the memo');

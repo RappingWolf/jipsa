@@ -169,7 +169,7 @@ export function memoText(host, content, sid) {
     link.href = href;
     link.onclick = (event) => {
       event.preventDefault();
-      openLink({ metaKey: true }, href, sid);
+      openLink(href, sid);
     };
     host.append(link);
     offset = match.index + href.length;

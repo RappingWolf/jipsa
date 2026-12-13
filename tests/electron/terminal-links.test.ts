@@ -473,7 +473,7 @@ test("every jipsa:// link kind written in the code is detected in the terminal, 
     assert.equal(contractsShared.jipsaLinkWhole.test(link), ends === "uuid");
     assert.ok(contractsShared.jipsaLinkStart.test(link));
     opened.length = 0;
-    openLink({ metaKey: true }, link, "s");
+    openLink(link, "s");
     assert.deepEqual(opened, [kind]);
   }
 });

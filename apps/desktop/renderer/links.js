@@ -14,8 +14,7 @@ function namedWork(before) {
     .filter((w) => w.title && text.endsWith(w.title))
     .sort((a, b) => b.title.length - a.title.length)[0]?.id;
 }
-export function openLink(event, uri, sid, before = "") {
-  if (!(event.metaKey || event.ctrlKey || event.altKey)) return;
+export function openLink(uri, sid, before = "") {
   const doc = documentLinkPattern.exec(uri),
     task = taskLinkPattern.exec(uri),
     card = new RegExp("^" + cardWords + "$", "i").exec(uri),

@@ -969,26 +969,32 @@ test("a screen that sends the person to a setting names the Settings section tha
 });
 
 test("the screens and the document frame ask commandKey whether the command key is held instead of deciding it again", () => {
-  const app = join(__dirname, "../../apps/desktop"),
-    files = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-        entry.isDirectory()
-          ? entry.name === "packages"
-            ? []
-            : files(join(dir, entry.name))
-          : /\.(js|ts)$/.test(entry.name)
-            ? [join(dir, entry.name)]
-            : [],
-      );
-  assert.deepEqual(
-    [...files(join(app, "renderer")), ...files(join(app, "main"))].filter(
-      (file) =>
-        /mac\s*\?\s*"?[\w.]*metaKey|metaKey \|\| [\w.]*ctrlKey\)/.test(
-          readFileSync(file, "utf8"),
-        ),
-    ),
-    [],
-  );
+  const app = join(__dirname, "../../../apps/desktop");
+  for (const file of readdirSync(app, { recursive: true }) as string[]) {
+    if (!/\.(?:m?js|ts)$/.test(file)) continue;
+    const source = ts.createSourceFile(
+      file,
+      readFileSync(join(app, file), "utf8"),
+      ts.ScriptTarget.ES2022,
+      true,
+    );
+    const visit = (node: ts.Node) => {
+      if (
+        (ts.isPropertyAccessExpression(node) && node.name.text === "metaKey") ||
+        (ts.isStringLiteralLike(node) && node.text === "metaKey")
+      ) {
+        const negated =
+          ts.isPrefixUnaryExpression(node.parent) &&
+          node.parent.operator === ts.SyntaxKind.ExclamationToken;
+        assert.ok(
+          negated,
+          file + " should ask commandKey: " + node.parent.getText(),
+        );
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
 });
 
 test("every terminal on screen is built by createTerminal, so the side panel gets the same links and input handling as the center", () => {

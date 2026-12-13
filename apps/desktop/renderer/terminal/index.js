@@ -42,11 +42,11 @@ import { terminalColors, terminalTheme } from "./appearance.js";
 import { showGlance } from "../glance.js";
 import { attachInputPresentation, attachTerminalInput } from "./input.js";
 import {
+  activateTerminalLink,
   attachTerminalLinks,
   terminalLinkAt,
   terminalLinkMenu,
 } from "./links.js";
-import { openLink } from "../links.js";
 import { attachTerminalScroll } from "./scroll.js";
 import { attachTerminalSearch } from "./search.js";
 import { permissionFor, permissionWide } from "./permission.js";
@@ -341,7 +341,7 @@ export function createTerminal(sid, host) {
     allowProposedApi: true,
     linkHandler: {
       allowNonHttpProtocols: true,
-      activate: (event, uri) => openLink(event, uri, sid),
+      activate: (event, uri) => activateTerminalLink(event, uri, sid),
     },
   });
   attachTerminalLinks(term, sid);

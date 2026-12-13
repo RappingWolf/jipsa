@@ -72,7 +72,7 @@ app.whenReady().then(async () => {
       const assert = (condition, message) => { if (!condition) throw Error(message); };
       const opened = [];
       window.jipsa = { open: async uri => { opened.push(uri); } };
-      const term = new Terminal({ cols: 20, rows: 12, scrollback: 100, allowProposedApi: true, linkHandler: { allowNonHttpProtocols: true, activate: openLink } });
+      const term = new Terminal({ cols: 20, rows: 12, scrollback: 100, allowProposedApi: true, linkHandler: { allowNonHttpProtocols: true, activate: activateTerminalLink } });
       term.open(document.getElementById('terminal'));
       const registration = attachTerminalLinks(term, 'source-session');
       const write = text => new Promise(resolve => term.write(text, resolve));
@@ -124,10 +124,10 @@ app.whenReady().then(async () => {
       await write('ab https://e.test/xyz\\r\\n  다음 줄\\r\\n');
       assert(!links().some(l => /다음/.test(l.text)), 'an indented Korean line is never joined');
       for (const modifiers of [{}, {metaKey:true}, {ctrlKey:true}, {altKey:true}])
-        openLink(modifiers, 'https://example.test/click');
+        activateTerminalLink(modifiers, 'https://example.test/click');
       assert(opened.length === 3, 'plain click ignored, existing modifiers preserved');
       await write('\\x1b]8;;https://example.test/osc\\x07OSC link\\x1b]8;;\\x07\\r\\n');
-      assert(term.options.linkHandler.activate === openLink, 'OSC8 shares activation handler');
+      assert(term.options.linkHandler.activate === activateTerminalLink, 'OSC8 shares activation handler');
       for (const target of ['./docs/spec.md:12:3', '../README.md#L8', '~/notes.md', 'README.md:3', 'docs/한글.md', 'file:///tmp/a%20b.md', ...${JSON.stringify(require("../dist/tests/electron/link-locations").fileLocations.map((location) => "docs/a.md" + location))}]) {
         await write(target + '\\r\\n');
         assert(links().some(link => link.text === target), 'file form: ' + target);
@@ -143,16 +143,16 @@ app.whenReady().then(async () => {
       }
       const context = [];
       window.jipsa.open = async (uri, session) => { opened.push(uri); context.push(session); };
-      openLink({metaKey:true}, './README.md', 'source-session');
+      openLink('./README.md', 'source-session');
       assert(context.at(-1) === 'source-session', 'link retains originating session');
       const beforeTasks = opened.length;
       window.openedTasks = [];
-      openLink({}, 'jipsa://task/14', 'source-session');
-      openLink({metaKey:true}, 'jipsa://task/14', 'source-session');
-      openLink({ctrlKey:true}, 'jipsa://task/e9856d36-ee36-4e95-b907-a7e94d0760bb/3', 'source-session');
-      openLink({metaKey:true}, 'Task 11', 'source-session');
+      activateTerminalLink({}, 'jipsa://task/14', 'source-session');
+      openLink('jipsa://task/14', 'source-session');
+      openLink('jipsa://task/e9856d36-ee36-4e95-b907-a7e94d0760bb/3', 'source-session');
+      openLink('Task 11', 'source-session');
       let unknown = '';
-      try { openLink({metaKey:true}, 'jipsa://task/14', 'no-such-session'); } catch (e) { unknown = e.message; }
+      try { openLink('jipsa://task/14', 'no-such-session'); } catch (e) { unknown = e.message; }
       assert(unknown.includes('업무가 없어') && window.openedTasks.length === 3, 'a card link that names no Work, from a place with no Work, says so instead of opening: ' + unknown);
       assert(JSON.stringify(window.openedTasks) === JSON.stringify([['work-a', 14], ['e9856d36-ee36-4e95-b907-a7e94d0760bb', 3], ['work-a', 11]]) && opened.length === beforeTasks, 'task link opens that card in the conversation Work or the named Work: ' + JSON.stringify(window.openedTasks));
       term.resize(13, 12);
