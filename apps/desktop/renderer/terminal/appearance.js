@@ -33,3 +33,45 @@ export function terminalTheme() {
     selectionForeground: color("--ink"),
   };
 }
+
+// Codex falls back to light grey on dark grey when its initial OSC colour
+// query times out. Only adjust submitted prompts, never the underlying PTY.
+export function attachCodexHistory(term, prompt) {
+  const grid = term.element.querySelector(".xterm-rows");
+  const grey = (value) => `rgb(${value}, ${value}, ${value})`;
+  const background = 68;
+  const fill = grey(background),
+    ink = grey(238);
+
+  // xterm replaces the spans again when a selection changes, without onRender.
+  new MutationObserver(() => {
+    const buffer = term.buffer.active;
+    const rowAt = (y) => {
+      const line = buffer.getLine(y);
+      const cell = line?.getCell(0);
+      if (cell?.getBgColor() !== background * 0x010101) return;
+      const text = cell.getChars();
+      if (text === prompt && cell.isDim()) return "prompt";
+      if (line.isWrapped || !text.trim()) return "padding";
+    };
+    let y = buffer.viewportY;
+    while (y > 0 && rowAt(y) === "padding") y--;
+    let submitted = rowAt(y) === "prompt";
+    for (let i = 0; i < grid.children.length; i++) {
+      const line = buffer.viewportY + i;
+      const row = rowAt(line);
+      if (!row) {
+        submitted = false;
+        continue;
+      }
+      submitted ||= row === "prompt" || rowAt(line + 1) === "prompt";
+      if (!submitted) continue;
+      for (const { style } of grid.children[i].children) {
+        if (style.backgroundColor !== fill) continue;
+        style.backgroundColor =
+          "color-mix(in srgb, var(--surface) 97.8%, black)";
+        if (style.color === ink) style.color = "var(--ink)";
+      }
+    }
+  }).observe(grid, { childList: true, subtree: true });
+}

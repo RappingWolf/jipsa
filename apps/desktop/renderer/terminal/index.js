@@ -13,7 +13,7 @@ import { dock, dockHide, dockSync, keepRunningNotice } from "../dock.js";
 import { documentView } from "../documents/index.js";
 import { t } from "../i18n.js";
 import { insertMacroText, macroDestination } from "../macros/index.js";
-import { startedBefore } from "../packages/agents/shared.js";
+import { agents, startedBefore } from "../packages/agents/shared.js";
 import {
   bracketedPaste,
   imageFile,
@@ -39,7 +39,11 @@ import {
   rememberSession,
   showClosedTerminal,
 } from "../workspace.js";
-import { terminalColors, terminalTheme } from "./appearance.js";
+import {
+  attachCodexHistory,
+  terminalColors,
+  terminalTheme,
+} from "./appearance.js";
 import { showGlance } from "../glance.js";
 import { attachInputPresentation, attachTerminalInput } from "./input.js";
 import {
@@ -382,6 +386,7 @@ export function openTerminal(term, host, sid, input, send = input) {
   attachTerminalInput(term, input);
   const agent = () =>
     listing.sessions.find((session) => session.id === sid)?.agent;
+  if (agent() === "codex") attachCodexHistory(term, agents.codex.prompt);
   attachInputPresentation(term, agent);
   attachTerminalSearch(term, send, agent, () => sid);
 }

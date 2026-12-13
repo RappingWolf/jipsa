@@ -175,6 +175,12 @@ process.stdin.on('data', data => {
           await wait(() => shown.cols > narrow && shownSizes().at(-1) === shown.cols);
           await pause(1500);
           assert(!shownSizes().slice(resized).includes(shown.cols - 1), 'widening resizes the CLI without a one-column redraw: ' + shownSizes().slice(resized));
+          const fallback = '\\x1b[38;2;238;238;238;48;2;68;68;68m';
+          await new Promise(done => shown.write('\\r\\n' + fallback + '\\x1b[K\\x1b[1;2m› \\x1b[22m색상 확인\\x1b[0m', done));
+          shown.scrollToBottom();
+          const prompt = () => [...shown.element.querySelectorAll('.xterm-rows span')].find(s => s.textContent.includes('색상 확인'));
+          await wait(() => prompt());
+          assert(getComputedStyle(prompt()).color === getComputedStyle(document.documentElement).color, 'a late Codex probe left the history prompt in dark mode');
           return { samples:delays.length, p95_ms:p95, max_ms:Math.max(...delays), duplicate_output:0, ordered_korean_tab_enter:true, scroll_preserved:true, partial_frames:0, redraw_after_truncated_restore:true, replay_at_drawn_sizes:true, view_menu:true, theme_switch:true, korean_safe_terminal_fonts:true, widening_resizes_without_a_one_column_redraw:true };
         })()`);
         console.log(JSON.stringify({ result: "pass", ...result, dataDir }));

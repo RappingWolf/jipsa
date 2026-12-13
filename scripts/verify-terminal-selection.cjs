@@ -32,10 +32,10 @@ app.whenReady().then(async () => {
       readFileSync(join(__dirname, "../web/vendor/xterm.js"), "utf8"),
     );
     const theme = await win.webContents.executeJavaScript(
-      `import(URL.createObjectURL(new Blob([${JSON.stringify(readFileSync(join(__dirname, "../dist/apps/desktop/renderer/terminal/appearance.js"), "utf8"))}], { type: "text/javascript" }))).then((m) => m.terminalTheme())`,
+      `import(URL.createObjectURL(new Blob([${JSON.stringify(readFileSync(join(__dirname, "../dist/apps/desktop/renderer/terminal/appearance.js"), "utf8"))}], { type: "text/javascript" }))).then((m) => { window.attachHistory = m.attachCodexHistory; return m.terminalTheme() })`,
     );
     await win.webContents.executeJavaScript(
-      `window.term = new Terminal({cols:50,rows:8,theme:${JSON.stringify(theme)}});term.open(document.getElementById('terminal'));`,
+      `window.term = new Terminal({cols:50,rows:8,allowProposedApi:true,theme:${JSON.stringify(theme)}});term.open(document.getElementById('terminal'));`,
     );
     for (const focused of [true, false]) {
       const rect = await win.webContents.executeJavaScript(`(async()=>{
@@ -67,9 +67,54 @@ app.whenReady().then(async () => {
             JSON.stringify({ focused, dark }),
         );
     }
+    const history = await win.webContents
+      .executeJavaScript(String.raw`(async () => {
+      const render = data => new Promise(done => term.write(data, () =>
+        requestAnimationFrame(() => requestAnimationFrame(done))));
+      const bg = '48;2;68;68;68', fg = '38;2;238;238;238';
+      const row = text => '\x1b[39;' + bg + 'm\x1b[K' + text + '\x1b[0m\r\n';
+      const text = '\x1b[' + fg + ';' + bg + 'm';
+      const content = row('') + row('\x1b[1;2m› \x1b[22m' + text + '질문') +
+        row('  \x1b[38;5;12;' + bg + 'm[Image #1]' + text + ' 다음 줄') +
+        row('') + '\x1b[' + fg + ';' + bg + 'mexample\x1b[0m';
+      const rows = term.element.querySelector('.xterm-rows').children;
+      const style = i => getComputedStyle(rows[i].firstElementChild);
+      const dark = 'rgb(68, 68, 68)';
+      term.reset();
+      await render(content);
+      if(style(1).backgroundColor !== dark) throw Error('A shell colour changed');
+      term.reset();
+      attachHistory(term, '›');
+      await render(content);
+      const check = () => {
+        if ([0,1,2,3].some(i => style(i).backgroundColor === dark))
+          throw Error('Codex history used its dark fallback on a light terminal');
+        if(getComputedStyle(rows[1].children[1]).color !== getComputedStyle(document.documentElement).color)
+          throw Error('Pale message text on a light prompt');
+        if(getComputedStyle(rows[2].children[1]).color === style(2).color ||
+           style(4).backgroundColor !== dark) throw Error('Other ANSI colours changed');
+      };
+      check();
+      term.select(2,1,4);
+      if (term.getSelection().trim() !== '질문') throw Error('Copy changed the text');
+      term.clearSelection();
+      await render('\x1b[5;1H');
+      check();
+      term.resize(75, 8);
+      await render('\x1b[5;1H');
+      check();
+      await render('\r\n'.repeat(5));
+      if (!rows[0].textContent.includes('다음 줄') || style(0).backgroundColor === dark)
+        throw Error('A continuation at the top of the viewport lost its prompt colour');
+      term.scrollToTop();
+      await render('\x1b[5;1H');
+      check();
+      return true;
+    })()`);
     console.log(
       JSON.stringify({
         selectedTextVisible: true,
+        codexHistory: history,
         focusedAndInactive: true,
         ansiBackground: true,
         selectionPreserved: true,
