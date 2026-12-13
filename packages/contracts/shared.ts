@@ -588,8 +588,7 @@ export const translations: Record<string, string> = {
     "Write a slot as '16:00-17:00|Partner meeting': start-end (24-hour HH:MM), then | and the text. The end must be after the start",
   "시간표에는 --slot으로 일정을 하나 이상 쓰세요":
     "A timetable needs at least one --slot",
-  "달력의 일정은 '2026-12-10|파트너 회의'처럼 날짜(YYYY-MM-DD, 여러 날은 시작~끝)와 내용을 |로 나눠 쓰고, 색은 그 뒤에 |yellow·pink·sky·green·purple 중 하나로 붙입니다":
-    "Write a calendar day as '2026-12-10|Partner meeting': the date (YYYY-MM-DD, several days as start~end), then | and the text. A colour goes after it as |yellow, pink, sky, green or purple",
+  [`달력의 일정은 '2026-12-10|파트너 회의'처럼 날짜(YYYY-MM-DD, 여러 날은 시작~끝)와 내용을 |로 나눠 쓰고, 색은 그 뒤에 |${noteColors.join("·")} 중 하나로 붙입니다`]: `Write a calendar day as '2026-12-10|Partner meeting': the date (YYYY-MM-DD, several days as start~end), then | and the text. A colour goes after it as |${noteColors.join(", ")}`,
   "달력에는 --day로 일정을 하나 이상 쓰세요":
     "A calendar needs at least one --day",
   "--month는 YYYY-MM으로 쓰세요": "Write --month as YYYY-MM",
@@ -607,17 +606,14 @@ export const translations: Record<string, string> = {
     "The row does not have as many cells as the list has columns. Cells are split with |",
   "포스트잇 ID는 영문 소문자·숫자·-로 {n}~{n}자입니다":
     "A post-it ID is {n} to {n} lowercase letters, digits or -",
-  "포스트잇 너비는 narrow·normal·wide 중 하나입니다":
-    "A post-it width is narrow, normal or wide",
-  "포스트잇 색은 yellow·pink·sky·green·purple 중 하나입니다":
-    "A post-it colour is yellow, pink, sky, green or purple",
+  [`포스트잇 너비는 ${dailyWidths.join("·")} 중 하나입니다`]: `A post-it width is ${dailyWidths.join(", ")}`,
+  [`포스트잇 색은 ${noteColors.join("·")} 중 하나입니다`]: `A post-it colour is ${noteColors.join(", ")}`,
   [`제목 사인펜 색은 ${dailyMarkers.join("·")} 중 하나입니다`]: `The title marker must be one of ${dailyMarkers.join(", ")}`,
   "포스트잇 순서는 ID 목록으로 보내세요":
     "Send the post-it order as a list of IDs",
   "포스트잇 제목은 {n}자 이내로 쓰세요":
     "Keep a post-it title within {n} characters",
-  "리스트의 칸은 '이름:종류'로 쓰고 종류는 text·state·time·number·link 중 하나입니다":
-    "Write a list column as 'NAME:KIND', where KIND is text, state, time, number or link",
+  [`리스트의 칸은 '이름:종류'로 쓰고 종류는 ${reportCells.join("·")} 중 하나입니다`]: `Write a list column as 'NAME:KIND', where KIND is ${reportCells.join(", ")}`,
   "카드를 찾을 수 없습니다. 이 업무의 카드는 번호로, 다른 업무의 카드는 '업무 이름#번호'로 쓰세요":
     "Card not found. Write a card of this Work by its number and a card of another Work as 'Work name#number'",
   "대화 지우기…": "Delete conversation…",
@@ -656,17 +652,12 @@ export const translations: Record<string, string> = {
   "아직 알림이 없습니다.": "No notices yet.",
   "알림은 {n}~{n}자 한 줄로 쓰세요":
     "Write a notice as one line of {n} to {n} characters",
-  "알림 최대 개수는 50·100·200·500 중 하나입니다":
-    "The notice limit is 50, 100, 200 or 500",
+  [`알림 최대 개수는 ${noticeMaxCounts.join("·")} 중 하나입니다`]: `The notice limit is ${noticeMaxCounts.join(", ")}`,
   "최대 개수": "Most kept",
-  "50개": "50",
-  "100개": "100",
-  "200개": "200",
-  "500개": "500",
+  "{n}개": "{n}",
   "이전 알림": "Earlier notices:",
   "개 더 보기": " more",
-  "알림 보관 기간은 1·7·14·28일 중 하나입니다":
-    "Notices are kept for 1, 7, 14 or 28 days",
+  [`알림 보관 기간은 ${noticeKeepDays.join("·")}일 중 하나입니다`]: `Notices are kept for ${noticeKeepDays.join(", ")} days`,
   "리마인더(카드)": "Card reminders",
   백로그: "Backlog",
   "리마인더(메모)": "Note reminders",
@@ -795,8 +786,6 @@ export const translations: Record<string, string> = {
   작게: "Small",
   보통: "Normal",
   크게: "Large",
-  명조: "Serif",
-  고딕: "Sans",
   "현재 업무로 새 대화를 시작합니다": "Start a new conversation for this work",
   "지금 업무의 새 터미널을 사이드 패널에 엽니다":
     "Open a new terminal for this work in the side pane",
@@ -976,7 +965,6 @@ export const translations: Record<string, string> = {
   "대화를 선택하세요": "Select a session",
   "대화 실행": "Launch session",
   "업무 없이 시작": "Start without work",
-  복사됨: "Copied",
   제거: "Remove",
   "터미널 연결 중": "Connecting terminal",
   "종료됨 · 대화 열기를 눌러 다시 여세요.":
@@ -1303,8 +1291,7 @@ export const translations: Record<string, string> = {
   "태그는 {n}개까지 붙일 수 있습니다": "Up to {n} tags",
   "Task 번호는 양의 정수입니다": "Task number must be a positive integer",
   "Task를 찾을 수 없습니다": "Task not found",
-  "새 Task의 상태: backlog, todo, doing":
-    "New Task status: backlog, todo, doing",
+  "새 Task의 상태": "New Task status",
   "보낸 글 종류": "Reply kind",
   "보낸 글": "Reply",
   "막힘 질문": "Blocking question",
@@ -1378,8 +1365,7 @@ export const translations: Record<string, string> = {
     "Links must start with http:// or https:// and be up to {n} characters",
   "배포 항목 상태": "Deploy item status",
   "메모 이름이 올바르지 않습니다": "Invalid note name",
-  "메모 색은 yellow, pink, sky, green, purple 중 하나입니다":
-    "Note color must be yellow, pink, sky, green or purple",
+  [`메모 색은 ${noteColors.join(", ")} 중 하나입니다`]: `Note color must be ${noteColors.join(", ")}`,
   "붙일 카드 번호가 올바르지 않습니다": "Invalid card number to stick on",
   "메모 위치는 가로와 세로를 모두 0에서 1 사이로 보내세요":
     "Send both note coordinates as fractions between 0 and 1",

@@ -9,7 +9,7 @@ import {
 } from "../contracts";
 import { Memos } from "./memos";
 
-export const jipsaNotices = {
+const jipsaNotices = {
   moved:
     "Claude가 이 대화를 백그라운드 세션으로 옮겼습니다. 그대로 쓰면 되고, 대화를 끝내면 같이 끝납니다.",
   closed:

@@ -1,13 +1,11 @@
 export { Workspace, type WorkspaceRequest } from "./workspace";
 export { changeConversationId, conversationUsing } from "./conversations";
-export { jipsaNotices } from "./notices";
 export { WorkDocuments } from "./documents";
 export { memoImages } from "./memo-images";
 export { dataPaths } from "./data-paths";
 export { taskImageFiles } from "./task-image-files";
 export { DocumentDrawings } from "./drawings";
 export {
-  documentKinds,
   documentLink,
   documentLinkPattern,
   documentQuoteMaxLength,

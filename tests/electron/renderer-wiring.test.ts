@@ -331,7 +331,22 @@ test("every message the app shows through fail, Error, AppError or t() has an En
   type Part = string | null;
   const joined = (left: Part[][], right: Part[][]) =>
     left.flatMap((l) => right.map((r) => [...l, ...r]));
+  const values: Record<string, unknown> = {
+    ...contractsShared,
+    taskStartStatuses,
+  };
   const messages = (node: ts.Node): Part[][] => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === "join" &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.arguments.length === 1 &&
+      ts.isStringLiteral(node.arguments[0])
+    ) {
+      const list = values[node.expression.expression.text];
+      if (Array.isArray(list)) return [[list.join(node.arguments[0].text)]];
+    }
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
       return [[node.text]];
     if (ts.isParenthesizedExpression(node)) return messages(node.expression);
@@ -384,7 +399,9 @@ test("every message the app shows through fail, Error, AppError or t() has an En
                 ["1", "L1"].some(
                   (sample) =>
                     !/[가-힣]/.test(contractsShared.english(filled(sample))),
-                ) || keys.some((key) => shape.test(key)),
+                ) ||
+                  (parts.find((part) => part !== "") === null &&
+                    keys.some((key) => shape.test(key))),
                 `${dir}/${file}: ${filled("…")} has no English translation`,
               );
             }
@@ -460,7 +477,6 @@ test("every templated error message has an English pattern", () => {
     "대화가 변경되었습니다. 최신 상태를 조회하세요",
     "payment-api보다 먼저 나갈 서비스 이름을 +로 이어 적으세요. 자기 자신은 적지 않습니다",
     "payment-api를 한 항목에 두 번 적었습니다",
-    "메모 색은 yellow, pink, sky, green, purple 중 하나입니다",
     "메모 투명도는 0.2에서 1 사이로 보내세요",
     "메모는 20,000자 이내로 작성하세요",
     "이 데이터는 더 새 버전의 Jipsa가 DB v42로 올렸습니다. 이 앱은 v41까지 엽니다. 새 버전을 다시 설치하세요",
