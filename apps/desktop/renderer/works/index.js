@@ -235,8 +235,9 @@ export function drawWorks() {
       row.append(
         element("span", "●".repeat(Math.min(3, live.length)), "work-live"),
       );
+    const meta = element("div", undefined, "work-meta");
     if (work.tickets.length)
-      row.append(element("span", work.tickets.join(" · "), "work-tickets"));
+      meta.append(element("span", work.tickets.join(" · "), "work-tickets"));
     if (work.tasks.total) {
       const count = element(
         "span",
@@ -244,7 +245,7 @@ export function drawWorks() {
         "work-task-count",
       );
       count.title = t("완료 Task / 전체 Task(백로그·취소 제외)");
-      row.append(count);
+      meta.append(count);
     }
     const used = Math.max(
       0,
@@ -252,14 +253,9 @@ export function drawWorks() {
     );
     const recent = element("span", "· " + ago(used), "work-recent");
     recent.title = date(used);
-    row.append(
-      status.more,
-      ...(used ? [recent] : []),
-      status.menu,
-      add,
-      more,
-      menu,
-    );
+    meta.append(status.more);
+    if (used) meta.append(recent);
+    row.append(meta, status.menu, add, more, menu);
     row.dataset.work = work.id;
     if (!query)
       navigationAttach(row, menu, {

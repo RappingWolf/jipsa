@@ -1639,7 +1639,7 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
           localStorage.setItem('jipsa.view.duePeriod','14');await refreshDueSoon();
           assert($('due-soon-count').textContent==='5'&&$('due-soon-list').textContent.includes('D-9'),'a two week period also shows the card due in nine days '+$('due-soon-count').textContent);
           localStorage.removeItem('jipsa.view.duePeriod');await refreshDueSoon();
-          const lines=[...document.querySelectorAll('#due-soon-list .decision-item')].map(b=>b.textContent);
+          const lines=[...document.querySelectorAll('#due-soon-list .decision-item')].map(b=>b.querySelector('.task-due').textContent+' · '+b.querySelector('.decision-title').textContent);
           assert(JSON.stringify(lines)===JSON.stringify(['D+1 · #'+n.late+' 지난 마감 · Agile 보드 검증','오늘 · 스토리 #'+n.story+' 오늘 마감 스토리 · Agile 보드 검증','D-2 · #'+n.soon+' 모레 마감 · Agile 보드 검증','D-5 · #'+n.week+' 닷새 뒤 마감 · Agile 보드 검증']),'due lines by date: '+JSON.stringify(lines));
           document.querySelector('#due-soon-list .decision-item').click();
           const d=$('task-dialog');await wait(()=>d.open&&d.textContent.includes('지난 마감'));

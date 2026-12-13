@@ -97,6 +97,19 @@ const timer = setTimeout(() => {
     oldDate = new Date((now - 400 * 86400) * 1000).toLocaleDateString("sv");
   backlog(works[0], "백로그 스토리", now, { kind: "story" });
   backlog(works[0], "끝난 백로그", now, { status: "done" });
+  const due = new Date().toLocaleDateString("sv");
+  const change = tasks.add(works[1].id, {
+    title: "메뉴 정렬 확인",
+    criteria: "화면에서 확인",
+    due,
+  });
+  tasks.note(works[1].id, change.number, {
+    prs: ["https://github.com/acme/search/pull/7"],
+  });
+  await workspace.dispatch("memo_save", {
+    content: "메뉴 확인",
+    remind_on: due,
+  });
   repo.close();
   const cli = (...args) =>
     JSON.parse(
@@ -198,6 +211,16 @@ const timer = setTimeout(() => {
           await wait(()=>document.querySelector('.goal-preview')?.textContent.includes('정렬과 숨김'));
           assert(overview.textContent.includes('목표.md · v1')&&!overview.querySelector('select'),'goal document without a picker');
           const items=()=>[...document.querySelectorAll('.work-sessions[data-work="${w.id}"] > .session-row')];
+          {
+            const nav=$('navigation'),style=selector=>getComputedStyle(nav.querySelector(selector));
+            const roles=['#backlog .decision-work','#due-soon .decision-title','#reminders .reminder-open','#open-prs .decision-title','.work-card .session-title-line','#work-document-list .document-row .item'];
+            await wait(()=>roles.every(s=>nav.querySelector(s)));
+            const body=style(roles[0]),heading=style('#backlog > summary'),detail=style('.work-card .session-row small');
+            assert(roles.every(s=>style(s).fontSize===body.fontSize&&style(s).fontFamily===body.fontFamily),'Work, reminder, PR, conversation and document names share a type size and family');
+            assert(parseFloat(heading.fontSize)>parseFloat(body.fontSize)&&parseFloat(body.fontSize)>parseFloat(detail.fontSize),'titles stand above names, and times below them');
+            const surface=style('.work-card.active').backgroundColor;
+            assert(surface!==getComputedStyle(nav).backgroundColor&&[...nav.querySelectorAll('#quick > details > div')].every(el=>getComputedStyle(el).backgroundColor===surface),'each list has the same surface, separate from its heading');
+          }
           const sessionId=items()[0].dataset.session;
           items()[0].querySelector('.navigation-more').click();
           const menu=items()[0].querySelector('.navigation-menu');[...menu.querySelectorAll('button')].find(b=>b.textContent==='아래로 이동').click();

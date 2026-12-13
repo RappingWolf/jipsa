@@ -33,17 +33,19 @@ export async function refreshDueSoon() {
   $("due-soon-count").textContent = String(items.length);
   $("due-soon-list").replaceChildren(
     ...items.map((task) => {
-      const line = element("span", undefined, "decision-title");
-      line.append(
-        dueChip(task.due),
-        " · " + taskLabel(task) + " · " + works.get(task.work_id).title,
-      );
       const item = button(
         "",
         () => openWorkTask(task.work_id, task.number),
         "item decision-item",
       );
-      item.append(line);
+      item.append(
+        dueChip(task.due),
+        element(
+          "span",
+          taskLabel(task) + " · " + works.get(task.work_id).title,
+          "decision-title",
+        ),
+      );
       return item;
     }),
   );
