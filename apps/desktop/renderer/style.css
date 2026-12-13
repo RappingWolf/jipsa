@@ -4892,6 +4892,7 @@ dialog p {
 .daily-times {
   --hour: 52px;
   --gutter: 46px;
+  anchor-scope: --current-slot;
   position: relative;
   height: calc(var(--hours) * var(--hour));
   margin: 14px 0 8px;
@@ -4952,17 +4953,27 @@ dialog p {
   color: color-mix(in srgb, var(--ink) 74%, var(--paper));
 }
 .daily-time-box[data-now] {
+  anchor-name: --current-slot;
   background: var(--surface);
   box-shadow: 0 2px 6px var(--shadow);
   font-weight: 500;
 }
 .daily-time-now {
+  --clock: calc(var(--at) * var(--hour));
+  --label-height: 14px;
   position: absolute;
-  inset: calc(var(--at) * var(--hour)) 0 auto;
+  inset: var(--clock) 0 auto;
   display: flex;
   align-items: center;
   height: 0;
   pointer-events: none;
+}
+.daily-time-box[data-now] ~ .daily-time-now {
+  top: clamp(
+    calc(anchor(--current-slot top) + var(--label-height) / 2),
+    var(--clock),
+    calc(anchor(--current-slot bottom) - var(--label-height) / 2)
+  );
 }
 .daily-time-now > small {
   box-sizing: border-box;
@@ -4971,7 +4982,7 @@ dialog p {
   background: var(--paper);
   color: var(--danger);
   font-size: 10.5px;
-  line-height: 14px;
+  line-height: var(--label-height);
   text-align: right;
 }
 .daily-time-now::before {

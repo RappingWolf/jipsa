@@ -427,12 +427,30 @@ const helpers = `
           q('#open-daily').click();
           const times=()=>q('#glance .daily-note[data-id="schedule"] .daily-times');
           await wait(()=>times(),'the timetable post-it is drawn');
+          const Calendar=Date, written=(await rpc('daily_read')).written;
+          const showAt=async (hour,minute,day=0)=>{
+            const clock=new Calendar(written*1000);
+            clock.setDate(clock.getDate()+day);
+            clock.setHours(hour,minute,0,0);
+            window.Date=class extends Calendar {constructor(...args){super(...(args.length?args:[clock.getTime()]))}};
+            try{await refreshDaily(true)}finally{window.Date=Calendar}
+          };
+          await showAt(12,0);
           const boxes=[...times().querySelectorAll('.daily-time-box')],rect=b=>b.getBoundingClientRect(),shown=boxes.map(b=>b.textContent).join('/');
           if(shown!=='00:00–00:01지난 일/00:02–23:57지금 일/23:58–23:59나중 일')throw Error('slots are drawn in time order with their times: '+shown);
           if(!boxes[0].dataset.past||!boxes[1].dataset.now||boxes[2].dataset.past||boxes[2].dataset.now)throw Error('the past, current and coming slots are marked apart');
           if(!(rect(boxes[0]).top<rect(boxes[1]).top&&rect(boxes[1]).bottom<=rect(boxes[2]).top+1&&rect(boxes[1]).height>rect(boxes[0]).height*10))throw Error('a slot sits at its time and is as tall as it is long');
-          const mark=times().querySelector('.daily-time-now').getBoundingClientRect();
-          if(!(mark.top>rect(boxes[1]).top&&mark.top<rect(boxes[1]).bottom))throw Error('the now mark sits inside the current slot');
+          for(const [hour,minute] of [[0,0],[0,2],[12,0],[23,56],[23,58]]) {
+            await showAt(hour,minute);
+            const mark=rect(times().querySelector('.daily-time-now > small')),current=rect(times().querySelector('.daily-time-box[data-now]'));
+            assert(mark.top>=current.top-0.5&&mark.bottom<=current.bottom+0.5,'the now label sits inside the current slot at '+hour+':'+minute);
+          }
+          await showAt(23,57);
+          const hours=times().querySelectorAll('.daily-time-hour'),last=rect(hours[23]).top;
+          const expected=last+(rect(hours[24]).top-last)*57/60;
+          assert(!times().querySelector('.daily-time-box[data-now]')&&Math.abs(rect(times().querySelector('.daily-time-now')).top-expected)<1,'between slots the clock stays on the time axis');
+          await showAt(12,0,1);
+          assert(!times().querySelector('.daily-time-now,.daily-time-box[data-now]'),'a past report has no now marker');
         `);
         const today = new Date(),
           ym =
