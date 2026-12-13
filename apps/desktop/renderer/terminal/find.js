@@ -1,4 +1,5 @@
 import { button, element, error, marked, rpc } from "../common.js";
+import { markdownLineText } from "../documents/markdown.js";
 import { t } from "../i18n.js";
 import {
   conversationFindQuery,
@@ -6,8 +7,15 @@ import {
 } from "../packages/activity/shared.js";
 import { clockTime, shortTime } from "../time.js";
 
-const names = { user: "내 질문", ai: "AI" },
+const speakers = {
+    user: { name: "내 질문", text: (text) => text },
+    ai: {
+      name: "AI",
+      text: (text) => text.split(/\r?\n/).map(markdownLineText).join("\n"),
+    },
+  },
   enough = 8;
+const shownText = (message) => speakers[message.who].text(message.text);
 function around(text, needle) {
   const at = text.toLowerCase().indexOf(needle),
     start = Math.max(0, at - 40),
@@ -66,7 +74,7 @@ export function conversationFind(term, session) {
       ...hits.map((hit, i) => {
         const head = element("small");
         head.append(
-          element("b", t(names[hit.who])),
+          element("b", t(speakers[hit.who].name)),
           element("span", hit.at ? shortTime(hit.at) : ""),
           element(
             "span",
@@ -82,7 +90,7 @@ export function conversationFind(term, session) {
           row.setAttribute("aria-expanded", "false");
           row.append(
             head,
-            marked(element("span"), around(hit.text, needle), needle),
+            marked(element("span"), around(shownText(hit), needle), needle),
           );
           return row;
         }
@@ -97,12 +105,12 @@ export function conversationFind(term, session) {
             line.append(
               element(
                 "small",
-                t(names[message.who]) +
+                t(speakers[message.who].name) +
                   (message.at ? " · " + clockTime(message.at) : ""),
               ),
               here
-                ? marked(element("p"), message.text, needle)
-                : element("p", message.text),
+                ? marked(element("p"), shownText(message), needle)
+                : element("p", shownText(message)),
             );
             return line;
           };

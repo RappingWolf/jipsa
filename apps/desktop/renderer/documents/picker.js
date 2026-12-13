@@ -27,6 +27,7 @@ import {
   openDocument,
   readWorkDocument,
 } from "./index.js";
+import { markdownLineText } from "./markdown.js";
 import { documentOrigins } from "./origins.js";
 import { documentTime } from "../time.js";
 let pickSequence = 0;
@@ -306,7 +307,7 @@ export async function drawDocumentPicker() {
       ),
     );
     if (line !== undefined) {
-      const text = line.trim().replace(/^(?:[#>*+-]+|\d+\.)\s+/, "");
+      const text = markdownLineText(line).trim();
       const at = text.toLocaleLowerCase().indexOf(query);
       found.append(
         marked(

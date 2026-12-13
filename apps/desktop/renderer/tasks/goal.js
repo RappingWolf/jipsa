@@ -4,7 +4,7 @@ import {
   documentVersions,
   readWorkDocument,
 } from "../documents/index.js";
-import { renderDocumentMarkdown } from "../documents/markdown.js";
+import { markdownLineText } from "../documents/markdown.js";
 import { documentState, latestDocuments } from "../documents/status.js";
 import { t, uiLanguage } from "../i18n.js";
 import { openMacros } from "../macros/index.js";
@@ -22,7 +22,7 @@ function taskGoalText(content) {
     lines.find((line) => !/^(#{1,6}\s|`{3,}|~{3,}|\s*\|)/.test(line)),
   ]
     .filter(Boolean)
-    .map((line) => renderDocumentMarkdown(line).textContent.trim())
+    .map((line) => markdownLineText(line).trim())
     .join(" — ");
 }
 export function drawTaskGoal() {

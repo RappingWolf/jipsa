@@ -45,7 +45,7 @@ const timer = setTimeout(() => {
         timestamp: at(40),
         message: { role: "user", content: "재시도 횟수를 설정으로 빼 줘" },
       },
-      say(41, "먼저 읽겠습니다. 재시도는 지금 5번입니다."),
+      say(41, "먼저 읽겠습니다. **재시도**는 지금 `5`번입니다."),
       {
         type: "assistant",
         timestamp: at(42),
@@ -114,6 +114,7 @@ process.stdout.write('검증용 CLI — 실제 AI 아님\\r\\n> 재시도 횟수
           assert(rows().map(r=>r.querySelector('b').textContent).join('|')==='AI|AI|내 질문','the newest comes first and each result says who it is from: '+rows().map(r=>r.querySelector('b').textContent).join('|'));
           assert(panel().querySelector('.conversation-find-bar small').textContent==='3곳 · 최근부터'&&panel().querySelector('.conversation-find-foot').textContent==='대화의 처음까지 찾았습니다','the window says how many it found and that it reached the start');
           assert(rows()[0].querySelector('mark').textContent==='재시도'&&rows()[0].textContent.includes('2곳'),'the found word is marked and a text with two matches says so');
+          assert(rows()[1].textContent.includes('재시도는 지금 5번'),'a found AI message shows as plain text without Markdown marks: '+rows()[1].textContent);
           rows()[1].click();
           await wait(()=>panel().querySelector('.conversation-find-open'),'clicking a result opens the conversation around it in the find window');
           const said=()=>[...panel().querySelectorAll('.conversation-find-said')].map(s=>s.querySelector('small').textContent.split(' · ')[0]+':'+s.querySelector('p').textContent);

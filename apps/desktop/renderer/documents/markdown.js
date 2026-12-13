@@ -315,6 +315,14 @@ export function renderDocumentMarkdown(value, work) {
     );
   return root;
 }
+export function markdownLineText(line) {
+  if (!line.trim()) return line;
+  const root = renderDocumentMarkdown(line),
+    cells = [...root.querySelectorAll("th, td")];
+  return cells.length
+    ? cells.map((cell) => cell.textContent).join(" | ")
+    : root.textContent;
+}
 export function fillMarkdown(host, value, work) {
   const line = (node, last) =>
     Number(
