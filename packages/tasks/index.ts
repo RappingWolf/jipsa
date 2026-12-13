@@ -166,6 +166,25 @@ export interface WorkTask {
   parent: number | null;
 }
 
+export type RecentTask = Pick<
+  WorkTask,
+  | "work_id"
+  | "number"
+  | "kind"
+  | "story"
+  | "title"
+  | "status"
+  | "important"
+  | "blocked"
+  | "created"
+  | "updated"
+> &
+  Pick<TaskRecord, "why" | "note" | "type" | "prs" | "merged"> & {
+    memo: boolean;
+    story_title: string | null;
+    cards?: Pick<WorkTask, "number" | "title" | "status" | "updated">[];
+  };
+
 export function taskTitle(value: unknown, label = "요약"): string {
   if (typeof value === "string" && !value.trim()) fail(`${label}을 적으세요`);
   if (

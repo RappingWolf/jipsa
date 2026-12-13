@@ -14,7 +14,7 @@ import { applyTerminalView } from "../terminal/index.js";
 import {
   applyTheme,
   settingsSections,
-  viewChoice,
+  savedChoice,
   viewChoices,
 } from "./choices.js";
 const memoOpacityKey = "jipsa.view.memoOpacity";
@@ -120,8 +120,8 @@ function markSection() {
 panel.onscroll = markSection;
 export function drawSettings() {
   const sections = new Map(settingsSections.map((title) => [title, []]));
-  for (const { title, key, place, options } of viewChoices) {
-    const chosen = viewChoice(key);
+  for (const { title, key, place, options, fallback } of viewChoices) {
+    const chosen = savedChoice(key, options, fallback);
     let control;
     if (key === "jipsa.view.theme") {
       control = element("select");

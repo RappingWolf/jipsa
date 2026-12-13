@@ -17,7 +17,7 @@ import { localDate } from "./time.js";
 import "./memos/reminders.js";
 import { noteColorOf } from "./packages/contracts/shared.js";
 import { taskChangesCode, taskReviewsPr } from "./packages/tasks/shared.js";
-import { savedChoice, viewChoice, viewChoices } from "./settings/choices.js";
+import { savedChoice, viewChoice, viewSettings } from "./settings/choices.js";
 import { taskColumnStatus, taskColumnStatuses } from "./tasks/views.js";
 import { openWorkTask } from "./tasks/decisions.js";
 import {
@@ -40,12 +40,14 @@ import {
 import { cardsFold, pressable, storyTag } from "./glance-widgets.js";
 import { draw as drawWorkspace } from "./workspace.js";
 
+/** @import {RecentTask} from "../../../packages/tasks" */
 const page = $("glance"),
   entry = $("open-glance"),
   viewKey = "jipsa.glance.view",
   kindKey = "jipsa.glance.kind",
   sortKey = "jipsa.glance.sort",
   prGroupKey = "jipsa.glance.prGroup",
+  /** @type {{key:string,label:string,matches:(task:RecentTask)=>boolean}[]} */
   filters = [
     { key: "all", label: "전체", matches: () => true },
     { key: "story", label: "스토리", matches: (task) => task.kind === "story" },
@@ -64,32 +66,36 @@ const page = $("glance"),
     { key: "code", label: "개발 카드", matches: taskChangesCode },
     { key: "review", label: "리뷰 카드", matches: taskReviewsPr },
   ],
-  kinds = filters.map(({ key, label }) => [key, label]),
   sorts = [
     ["new", "최근에 고친 순"],
     ["old", "오래 전에 고친 순"],
     ["created", "만든 순"],
   ],
-  reportPeriods = viewChoices.find(
-    (choice) => choice.key === "jipsa.view.glancePeriod",
-  ),
+  periodKey = "jipsa.view.glancePeriod",
+  reportPeriods = viewSettings[periodKey],
   opened = new Set();
-let days = null,
-  range = null,
+/** @type {number|"custom"|null} */
+let days = null;
+let range = null,
   only = "all",
   state = "all",
   mode = "report",
+  /** @type {RecentTask[]} */
   tasks = [],
   documents = [],
   drawn = "";
 const view = () =>
     localStorage.getItem(viewKey) === "list" ? "list" : "board",
-  kind = () => savedChoice(kindKey, kinds),
+  kind = () => {
+    const saved = localStorage.getItem(kindKey);
+    return filters.find(({ key }) => key === saved) ?? filters[0];
+  },
   sort = () => savedChoice(sortKey, sorts),
+  /** @type {(task: RecentTask) => string} */
   keyOf = (task) => task.work_id + ":" + task.number,
   listed = () =>
     tasks
-      .filter(filters.find(({ key }) => key === kind()).matches)
+      .filter(kind().matches)
       .sort((a, b) =>
         sort() === "old"
           ? a.updated - b.updated
@@ -97,11 +103,12 @@ const view = () =>
             ? b.created - a.created
             : b.updated - a.updated,
       ),
-  period = () => days ?? Number(viewChoice(reportPeriods.key)),
+  period = () => days ?? Number(viewChoice(periodKey)),
   span = () => {
     const { from, to } = reportDateRange(period());
     return { since: from.getTime() / 1000, until: to.getTime() / 1000 };
   },
+  /** @type {(value: Date) => string} */
   day = (value) =>
     value.toLocaleDateString(uiLanguage === "en" ? "en-US" : "ko-KR", {
       month: "numeric",
@@ -140,7 +147,7 @@ function belongs(task) {
   return [line];
 }
 function cardsButton(task) {
-  if (kind() !== "story" || !task.cards?.length) return [];
+  if (kind().key !== "story" || !task.cards?.length) return [];
   const open = opened.has(keyOf(task));
   return [
     cardsFold(task.cards.length, open, () => {
@@ -289,7 +296,7 @@ function list() {
     return [row, under];
   };
   const storyOf = (task) =>
-      kind() !== "all"
+      kind().key !== "all"
         ? null
         : task.kind === "story"
           ? keyOf(task)
@@ -591,13 +598,13 @@ function draw() {
     views.append(choice);
   }
   filter.setAttribute("role", "group");
-  for (const [key, name] of kinds) {
+  for (const { key, label: name } of filters) {
     const choice = button(t(name), () => {
       localStorage.setItem(kindKey, key);
       draw();
     });
     choice.dataset.kind = key;
-    choice.setAttribute("aria-pressed", String(kind() === key));
+    choice.setAttribute("aria-pressed", String(kind().key === key));
     filter.append(choice);
   }
   recentHead.append(element("h3", t("최근 Task")), filter, views);

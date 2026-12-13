@@ -1,5 +1,6 @@
 import { Data, fail } from "../contracts";
 import {
+  RecentTask,
   WorkTask,
   boardOrder,
   needsPerson,
@@ -107,7 +108,7 @@ export class TaskBoard {
         updated,
       }));
   }
-  recent(since: unknown, until?: unknown) {
+  recent(since: unknown, until?: unknown): RecentTask[] {
     if (typeof since !== "number" || !Number.isFinite(since))
       fail("기간의 시작 시각이 필요합니다");
     if (until !== undefined && typeof until !== "number")

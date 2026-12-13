@@ -273,8 +273,14 @@ test("every label a screen table or setting hands to t() has an English translat
         names.includes(node.name.getText()) &&
         node.initializer
       ) {
-        seen.push(node.name.getText());
+        const name = node.name.getText(),
+          start = found.length;
+        seen.push(name);
         collect(node.initializer);
+        assert.ok(
+          found.length > start,
+          `${file} ${name} has no labels to check`,
+        );
       }
       ts.forEachChild(node, visit);
     };
@@ -312,7 +318,7 @@ test("every label a screen table or setting hands to t() has an English translat
   for (const label of [
     ...labels("notices.js", "choices", "names"),
     ...labels("quick.js", "rows"),
-    ...labels("glance.js", "kinds", "sorts"),
+    ...labels("glance.js", "filters", "sorts"),
     ...labels("settings/menu.js", "guide"),
     ...settingsSections,
     ...viewChoices.flatMap(

@@ -7,11 +7,10 @@ export const settingsSections = /** @type {const} */ ([
   "언어",
   "사용법",
 ]);
-/** @satisfies {{title:string, key:string, place:typeof settingsSections[number], fallback:string, options:string[][]}[]} */
-export const viewChoices = [
-  {
+/** @satisfies {Record<string,{title:string, place:typeof settingsSections[number], fallback:string, options:string[][]}>} */
+export const viewSettings = {
+  "jipsa.view.theme": {
     title: "테마",
-    key: "jipsa.view.theme",
     place: "화면",
     fallback: "clear",
     options: [
@@ -26,9 +25,8 @@ export const viewChoices = [
       ["hanji", "한지"],
     ],
   },
-  {
+  "jipsa.view.terminalFont": {
     title: "터미널 글꼴",
-    key: "jipsa.view.terminalFont",
     place: "터미널",
     fallback: "d2coding",
     options: [
@@ -36,9 +34,8 @@ export const viewChoices = [
       ["nanum", "나눔고딕코딩"],
     ],
   },
-  {
+  "jipsa.view.terminalSize": {
     title: "터미널 글자",
-    key: "jipsa.view.terminalSize",
     place: "터미널",
     fallback: "14",
     options: [
@@ -47,9 +44,8 @@ export const viewChoices = [
       ["16", "크게"],
     ],
   },
-  {
+  "jipsa.view.dragCopy": {
     title: "드래그하면 복사",
-    key: "jipsa.view.dragCopy",
     place: "터미널",
     fallback: "off",
     options: [
@@ -57,9 +53,8 @@ export const viewChoices = [
       ["on", "켬"],
     ],
   },
-  {
+  "jipsa.view.conversationMemos": {
     title: "대화 화면의 메모",
-    key: "jipsa.view.conversationMemos",
     place: "화면",
     fallback: "on",
     options: [
@@ -67,9 +62,8 @@ export const viewChoices = [
       ["on", "켬"],
     ],
   },
-  {
+  "jipsa.view.conversationMemoFold": {
     title: "대화 화면의 메모 접기 버튼",
-    key: "jipsa.view.conversationMemoFold",
     place: "화면",
     fallback: "on",
     options: [
@@ -77,9 +71,8 @@ export const viewChoices = [
       ["on", "켬"],
     ],
   },
-  {
+  "jipsa.view.glancePeriod": {
     title: "주간 보고 화면의 기본 기간",
-    key: "jipsa.view.glancePeriod",
     place: "화면",
     fallback: "14",
     options: [
@@ -88,9 +81,8 @@ export const viewChoices = [
       ["28", "4주"],
     ],
   },
-  {
+  "jipsa.view.duePeriod": {
     title: "리마인더(카드)에 미리 보여 줄 기간",
-    key: "jipsa.view.duePeriod",
     place: "화면",
     fallback: "7",
     options: [
@@ -100,15 +92,20 @@ export const viewChoices = [
       ["28", "4주"],
     ],
   },
-];
+};
+export const viewChoices = Object.entries(viewSettings).map(
+  ([key, setting]) => ({ key, ...setting }),
+);
+/** @param {string} key @param {string[][]} options */
 export function savedChoice(key, options, fallback = options[0][0]) {
   const value = localStorage.getItem(key);
-  return options.some(([option]) => option === value) ? value : fallback;
+  return value !== null && options.some(([option]) => option === value)
+    ? value
+    : fallback;
 }
+/** @param {keyof typeof viewSettings} key */
 export function viewChoice(key) {
-  const { fallback, options } = viewChoices.find(
-    (choice) => choice.key === key,
-  );
+  const { fallback, options } = viewSettings[key];
   return savedChoice(key, options, fallback);
 }
 export function applyTheme() {
