@@ -1,3 +1,13 @@
+export const settingsSections = /** @type {const} */ ([
+  "화면",
+  "터미널",
+  "AI 대화",
+  "AI 매크로",
+  "기보",
+  "언어",
+  "사용법",
+]);
+/** @satisfies {{title:string, key:string, place:typeof settingsSections[number], fallback:string, options:string[][]}[]} */
 export const viewChoices = [
   {
     title: "테마",

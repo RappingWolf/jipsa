@@ -206,6 +206,8 @@ if (!process.argv.includes("--print")) {
           assert(board.querySelector('.step-board-tile.run')&&!rows.querySelector('.bad')&&$('step-board-segments').firstChild.title.includes('실행 중'),'replay does not reveal a future failure');
           replay(failed,9);
           assert(board.querySelector('.step-board-tile.fail')&&rows.querySelector('.bad'),'a failed command marks the finished group');
+          replay({...record,steps:[{...command('C',1,7,false),kind:'edit',place:'README.md'}]},9);
+          assert(board.querySelector('.step-board-tile.fail')&&rows.querySelector('.bad')&&$('step-board-segments').firstChild.dataset.progress==='fail','a failed file edit marks the tile, row and replay bar');
           replay(record,12);
           assert(board.textContent.includes('답변 완료')&&!board.textContent.includes('답 없음'),'a real answer is not labelled as missing');
           replay({...record,answer:null},12);

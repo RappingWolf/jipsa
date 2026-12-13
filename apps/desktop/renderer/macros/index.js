@@ -15,6 +15,7 @@ import { dock } from "../dock.js";
 import { agents } from "../packages/agents/shared.js";
 import {
   macroDescriptionMaxLength,
+  macroAliasMaxLength,
   macroNameMaxLength,
   promptMaxLength,
 } from "../packages/contracts/shared.js";
@@ -579,7 +580,7 @@ export async function openMacros(initialMacro, prepared) {
   );
   const alias = element("input");
   alias.id = "macro-alias";
-  alias.maxLength = 24;
+  alias.maxLength = macroAliasMaxLength;
   alias.type = "text";
   aliasLabel.htmlFor = alias.id;
   const descriptionLabel = element(

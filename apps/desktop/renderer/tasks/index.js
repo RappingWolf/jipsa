@@ -169,7 +169,6 @@ async function changeWorkReference(action, reference) {
   await rpc(action, { work_id: taskBoardWork, reference });
   await refresh();
 }
-$("work-reference-link").maxLength = 2000;
 $("work-reference-link").placeholder = t("링크 붙여넣기 · Enter");
 $("work-reference-link").onkeydown = (event) => {
   const input = event.currentTarget;

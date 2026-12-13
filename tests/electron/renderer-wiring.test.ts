@@ -285,7 +285,7 @@ test("every label a screen table or setting hands to t() has an English translat
     assert.deepEqual(seen.sort(), names.sort(), file);
     return found;
   };
-  const { viewChoices } = loadRendererModule(
+  const { viewChoices, settingsSections } = loadRendererModule(
     "settings/choices.js",
     {},
     {
@@ -293,6 +293,16 @@ test("every label a screen table or setting hands to t() has an English translat
       document: { documentElement: { dataset: {} } },
     },
   );
+  for (const { key, place, options, fallback } of viewChoices) {
+    assert.ok(
+      settingsSections.includes(place),
+      key + " has no section " + place,
+    );
+    assert.ok(
+      options.some(([value]: string[]) => value === fallback),
+      key + " has no option " + fallback,
+    );
+  }
   const options = (key: string): string[][] =>
     viewChoices.find((choice: { key: string }) => choice.key === key).options;
   for (const label of [
@@ -300,6 +310,7 @@ test("every label a screen table or setting hands to t() has an English translat
     ...labels("quick.js", "rows"),
     ...labels("glance.js", "kinds", "sorts"),
     ...labels("settings/menu.js", "guide"),
+    ...settingsSections,
     ...viewChoices.flatMap(
       (choice: { title: string; place: string; options: string[][] }) => [
         choice.title,
@@ -351,6 +362,7 @@ test("every message the app shows through fail, Error, AppError or t() has an En
       const list = values[node.expression.expression.text];
       if (Array.isArray(list)) return [[list.join(node.arguments[0].text)]];
     }
+    if (ts.isNumericLiteral(node)) return [[node.text]];
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
       return [[node.text]];
     if (ts.isParenthesizedExpression(node)) return messages(node.expression);
@@ -369,7 +381,13 @@ test("every message the app shows through fail, Error, AppError or t() has an En
       );
     return [[null]];
   };
+  const fixedLimit =
+    /\d[\d,]*(?:글자|자|개|줄|건|MB|바이트)(?:\s*이내|\s*이상|\s*이하|까지|를? 넘|로 제한)|(?:up to |at most |maximum (?:of )?)[\d,]+ (?:characters|items|lines)|\d+MB\b/i;
   const keys = Object.keys(contractsShared.translations);
+  for (const key of keys) {
+    assert.doesNotMatch(key, fixedLimit, key);
+    assert.doesNotMatch(contractsShared.translations[key], fixedLimit, key);
+  }
   const messageAt = new Map([
     ["fail", 0],
     ["Error", 0],
@@ -385,7 +403,10 @@ test("every message the app shows through fail, Error, AppError or t() has an En
   ]) {
     const root = join(__dirname, "../../..", dir);
     for (const file of readdirSync(root, { recursive: true }) as string[])
-      if (file.endsWith(extension)) {
+      if (
+        (file.endsWith(extension) || file.endsWith(".mjs")) &&
+        !file.includes(".test.")
+      ) {
         const visit = (node: ts.Node) => {
           const at =
             (ts.isCallExpression(node) || ts.isNewExpression(node)) &&
@@ -394,6 +415,11 @@ test("every message the app shows through fail, Error, AppError or t() has an En
             for (const parts of messages(node.arguments[at])) {
               const filled = (sample: string) =>
                 parts.map((part) => part ?? sample).join("");
+              assert.doesNotMatch(
+                filled("…"),
+                fixedLimit,
+                `${dir}/${file}: ${filled("…")} repeats a numeric limit`,
+              );
               if (!/[가-힣]/.test(filled("1"))) continue;
               checked++;
               const shape = new RegExp(
@@ -535,9 +561,29 @@ test("the window pages leave every input's maxlength to the script that sets it 
         join(__dirname, "../../apps/desktop/renderer", file),
         "utf8",
       ),
-      /\smaxlength=/i,
+      /\smaxlength\s*=/i,
       file,
     );
+});
+
+test("input lengths in screen scripts come from named limits", () => {
+  const root = join(__dirname, "../../../apps/desktop/renderer");
+  for (const file of readdirSync(root, { recursive: true }) as string[]) {
+    if (!/\.m?js$/.test(file)) continue;
+    const code = readFileSync(join(root, file), "utf8");
+    for (const [, value] of code.matchAll(/\.maxLength\s*=(?!=)\s*([^;]+);/g)) {
+      assert.match(
+        value.split("=").at(-1)!.trim(),
+        /^(?:\w+\.)*\w+MaxLength$/,
+        file + " " + value,
+      );
+    }
+    assert.doesNotMatch(
+      code,
+      /(?:setAttribute\(["']maxlength["'],\s*|maxlength\s*=\s*["']?)\d/i,
+      file,
+    );
+  }
 });
 
 test("every limit a translated text states is the limit its check enforces, whatever the limit is", () => {

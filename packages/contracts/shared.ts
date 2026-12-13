@@ -130,6 +130,7 @@ export const noteColorNames: Record<NoteColor, string> = {
   purple: "보라",
 };
 export const macroNameMaxLength = 60;
+export const macroAliasMaxLength = 24;
 export const macroDescriptionMaxLength = 160;
 
 export const updateReady =

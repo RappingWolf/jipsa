@@ -233,6 +233,7 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
           assert(!$('alert').hidden,'screen refresh hid the alert');
           $('alert').click();
           const link=$('work-reference-link'),enter=()=>link.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+          assert(link.maxLength===-1,'long reference links must not be silently truncated');
           link.value='https://example.com/thread';enter();
           await wait(()=>$('work-references').textContent.includes('example.com/thread')&&!link.value);
           [...document.querySelectorAll('#work-references .task-doc')].find(e=>e.title==='https://example.com/brief').querySelector('button:last-child').click();

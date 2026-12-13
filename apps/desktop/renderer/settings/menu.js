@@ -11,7 +11,12 @@ import { updateReady } from "../packages/contracts/shared.js";
 import { applyDockView } from "../dock.js";
 import { t, uiLanguage } from "../i18n.js";
 import { applyTerminalView } from "../terminal/index.js";
-import { applyTheme, viewChoice, viewChoices } from "./choices.js";
+import {
+  applyTheme,
+  settingsSections,
+  viewChoice,
+  viewChoices,
+} from "./choices.js";
 const memoOpacityKey = "jipsa.view.memoOpacity";
 function memoOpacity() {
   const value = Number(localStorage.getItem(memoOpacityKey));
@@ -114,11 +119,7 @@ function markSection() {
 }
 panel.onscroll = markSection;
 export function drawSettings() {
-  const sections = new Map(
-    ["화면", "터미널", "AI 대화", "AI 매크로", "기보", "언어", "사용법"].map(
-      (title) => [title, []],
-    ),
-  );
+  const sections = new Map(settingsSections.map((title) => [title, []]));
   for (const { title, key, place, options } of viewChoices) {
     const chosen = viewChoice(key);
     let control;
