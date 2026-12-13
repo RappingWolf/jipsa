@@ -154,7 +154,7 @@ export async function stepBoardRefresh() {
     )
       return;
     stepBoardState.state = state;
-    if (agent)
+    if (agent && stepBoardState.agent)
       stepBoardState.agent = { ...agent, name: stepBoardState.agent.name };
     await stepBoardNotesLoad();
     const signature = JSON.stringify(boards);

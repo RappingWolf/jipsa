@@ -1,7 +1,7 @@
 import { $, exposeToScripts, listing } from "../common.js";
 import { languageText, uiLanguage } from "../i18n.js";
 import { duration } from "../time.js";
-/** @import { ActivityAgent, ActivityBoard, ActivityStep } from "../packages/activity/shared.js" */
+/** @import { ActivityAgent, ActivityBoard, ActivityStep, ActivitySummary } from "../packages/activity/shared.js" */
 /** @typedef {ActivityStep & { i: number, place: string }} BoardItem */
 /** @typedef {{kind: "step", items: BoardItem[], started: number, ended: number | null}} StepTile */
 /** @typedef {[string, string]} Wording */
@@ -133,11 +133,11 @@ export const stepBoardKinds = {
   },
 };
 export const stepBoardState = {
-  session: null,
-  agent: null,
-  state: null,
+  session: /** @type {string|null} */ (null),
+  agent: /** @type {(ActivityAgent & {name:string})|null} */ (null),
+  state: /** @type {ActivitySummary["state"] | null} */ (null),
   back: null,
-  boards: [],
+  boards: /** @type {ActivityBoard[]} */ ([]),
   signature: "",
   index: -1,
   time: /** @type {number | null} */ (null),

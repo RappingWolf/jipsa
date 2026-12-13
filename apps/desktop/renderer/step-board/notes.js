@@ -202,9 +202,9 @@ function compose(b, step) {
 }
 const favorites = () =>
   stepBoardState.boards.flatMap((b, k) => [
-    ...(marks.has(boardKey(b)) ? [[k, null, null]] : []),
+    ...(marks.has(boardKey(b)) ? [{ k, i: null, step: null }] : []),
     ...b.steps.flatMap((step, i) =>
-      marks.has(stepKey(step)) ? [[k, i, step]] : [],
+      marks.has(stepKey(step)) ? [{ k, i, step }] : [],
     ),
   ]);
 function finds(b, k) {
@@ -268,7 +268,7 @@ function found() {
       ),
     );
   else if (view.open === "favorites") {
-    const rows = favorites().map(([k, i, step]) => {
+    const rows = favorites().map(({ k, i, step }) => {
       const row = button("", () => stepBoardGo(k, i), "step-board-found-row");
       row.append(element("span", "★", "step-board-star-mark"));
       if (step) row.append(number(i), element("b", stepBoardSentence(step)));
