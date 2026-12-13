@@ -14,7 +14,7 @@ import { drawTaskBoardCount, taskBoardWork } from "./index.js";
 const openGoals = new Set();
 function taskGoalText(content) {
   const lines = content
-    .split("\n")
+    .split(/\r?\n/)
     .filter((line) => line.trim())
     .slice(0, 12);
   return [

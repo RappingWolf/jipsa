@@ -244,7 +244,7 @@ const timer = setTimeout(() => {
         cli("save", "plan", path.join(dir, names[0]));
         fs.writeFileSync(
           path.join(dir, "새 목표.md"),
-          "# 탐색 목표 v2\n\n문서 목록을 종류로 거른다.\n",
+          "# 탐색 목표 v2\r\n\r\n문서 목록을 종류로 거른다.\r\n",
         );
         const goalV2 = cli("save", "goal", path.join(dir, "새 목표.md"));
         if (goalV2.document_id !== goalDoc.document_id || goalV2.version !== 2)
@@ -253,6 +253,7 @@ const timer = setTimeout(() => {
           const plan=document.querySelector('.document-row[data-document="${ids[0]}"]');
           if(!plan?.textContent.includes('재확인 필요')||plan.closest('.hidden-documents'))throw Error('new version inherited its state');
           ${wait}await wait(()=>$('task-goal-line').textContent.includes('탐색 목표 v2'));
+          if($('task-goal-line').textContent.includes('#'))throw Error('a goal saved with Windows line endings shows its heading mark: '+$('task-goal-line').textContent);
           if(!document.querySelector('[data-section="goal"]').textContent.includes('새 목표.md · v2'))throw Error('goal line does not follow the latest version');
         })()`);
         await js(`(async()=>{${wait}

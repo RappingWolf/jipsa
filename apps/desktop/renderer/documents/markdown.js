@@ -176,7 +176,7 @@ export function renderDocumentMarkdown(value, work) {
     }
     host.append(document.createTextNode(text.slice(offset)));
   };
-  const lines = (value || "").split("\n");
+  const lines = (value || "").split(/\r?\n/);
   let code = null,
     fence = "",
     lists = [],

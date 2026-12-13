@@ -116,6 +116,9 @@ const timeout = setTimeout(() => {
       const todos=[...marks.querySelectorAll('li')].map(item=>[item.dataset.sourceLine,item.textContent,item.querySelector('input[type=checkbox]')?.checked,item.querySelector('input[type=checkbox]')?.disabled]);
       assert(JSON.stringify(todos)==='[["4","할 일",false,true],["5","한 일",true,true]]','to-do items show a box that is ticked or not: '+JSON.stringify(todos));
       assert(marks.querySelector('hr')?.dataset.sourceLine==='6'&&marks.lastElementChild.dataset.sourceLine==='7'&&marks.lastElementChild.textContent==='끝','a line of dashes is a rule and the lines after it keep their numbers');
+      const crlf=renderDocumentMarkdown(${JSON.stringify("# 제목\r\n- 항목\r\n> 인용\r\n끝\r\n")});
+      const crlfShown=JSON.stringify([...crlf.children].map(node=>node.localName+":"+node.textContent));
+      assert(crlfShown==='["h1:제목","ul:항목","blockquote:인용","p:끝"]','a document saved with Windows line endings draws its headings, lists and quotes: '+crlfShown);
 
       document.getElementById('document-versions').value='1';document.getElementById('document-versions').dispatchEvent(new Event('change'));
       await wait(()=>selectedDocument?.version===1);
