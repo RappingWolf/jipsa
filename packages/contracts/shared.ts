@@ -80,6 +80,21 @@ export const reportKinds = [
   "calendar",
 ] as const;
 export const reportCells = ["text", "state", "time", "number", "link"] as const;
+export const reportCellRules: Record<
+  (typeof reportCells)[number],
+  {
+    display: "plain" | "state" | "link";
+    main: boolean;
+    inline: boolean;
+    digits: "tabular" | "right" | null;
+  }
+> = {
+  text: { display: "plain", main: true, inline: false, digits: null },
+  state: { display: "state", main: false, inline: true, digits: null },
+  time: { display: "plain", main: false, inline: false, digits: "tabular" },
+  number: { display: "plain", main: false, inline: false, digits: "right" },
+  link: { display: "link", main: false, inline: false, digits: null },
+};
 export const reportStates = ["ok", "warn", "bad"] as const;
 export const dailyTitleMaxLength = 80;
 export const dailyIdMaxLength = 40;

@@ -4,10 +4,8 @@ import {
   boardOrder,
   needsPerson,
   storiesOf,
-  taskChangesCode,
   taskClosed,
   taskRecord,
-  taskReviewsPr,
 } from "../tasks";
 import { openMemo } from "../memos";
 import { workStatusRules, type WorkStatus } from "../works";
@@ -147,8 +145,9 @@ export class TaskBoard {
           created,
           updated,
           why: record.why,
-          code: taskChangesCode(record),
-          review: taskReviewsPr(record),
+          type: record.type,
+          prs: record.prs,
+          merged: record.merged,
           memo: noted.has(work_id + ":" + number),
           ...storyOf({ work_id, story }),
           ...(kind === "story"
@@ -221,6 +220,8 @@ export class TaskBoard {
             criteria,
             story,
             type: record.type,
+            prs: record.prs,
+            merged: record.merged,
             ...(record.tags.length ? { tags: record.tags } : {}),
           }),
         ),

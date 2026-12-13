@@ -14,6 +14,7 @@ import {
   dailyWidthNames,
   dailyWidths,
   reportCalendarWeekLines,
+  reportCellRules,
   reportStates,
 } from "./packages/contracts/shared.js";
 import { documentLink } from "./packages/documents/shared.js";
@@ -58,7 +59,9 @@ function when(value) {
 function cell(value, type) {
   const node = element("span", undefined, "daily-cell");
   node.dataset.type = type;
-  if (type === "state") {
+  const { display, digits } = reportCellRules[type];
+  if (digits) node.dataset.digits = digits;
+  if (display === "state") {
     const [, mark, text] = new RegExp(
       `^(?:(${reportStates.join("|")}):)?(.*)$`,
       "s",
@@ -68,7 +71,7 @@ function cell(value, type) {
       if (mark) pill.dataset.state = mark;
       node.append(pill);
     }
-  } else if (type === "link" && value) {
+  } else if (display === "link" && value) {
     const link = element("a", "↗");
     link.href = value;
     link.title = value;
@@ -92,7 +95,7 @@ function listBody(note, side) {
       .map(({ type }, index) =>
         !index
           ? "minmax(0, 1fr)"
-          : type === "text"
+          : reportCellRules[type].main
             ? "fit-content(40%)"
             : "auto",
       )
@@ -105,7 +108,7 @@ function listBody(note, side) {
   }
   const main = Math.max(
     0,
-    note.columns.findIndex(({ type }) => type === "text"),
+    note.columns.findIndex(({ type }) => reportCellRules[type].main),
   );
   body.append(
     ...shown.map((cells, number) => {
@@ -139,17 +142,11 @@ function listBody(note, side) {
       const line = element("div", undefined, "daily-line"),
         rest = element("div", undefined, "daily-rest");
       nodes[main].classList.add("daily-main");
-      line.append(
-        ...nodes.filter(
-          (node, index) => index <= main || node.dataset.type === "state",
-        ),
-      );
-      rest.append(
-        ...nodes.filter(
-          (node, index) =>
-            index > main && node.dataset.type !== "state" && cells[index],
-        ),
-      );
+      nodes.forEach((node, index) => {
+        if (index <= main || reportCellRules[note.columns[index].type].inline)
+          line.append(node);
+        else if (cells[index]) rest.append(node);
+      });
       row.append(line, ...(rest.childElementCount ? [rest] : []));
       return row;
     }),

@@ -713,6 +713,7 @@ test("a continued conversation that fails to start is tried once and its error s
         "./handoff.js": {},
         "./i18n.js": { t: (s: string) => s, uiLanguage: "ko" },
         "./macros/index.js": {},
+        "./step-board/model.js": {},
         "./navigation.js": { navigationBusy: () => true },
         "./packages/agents/shared.js": {},
         "./packages/contracts/shared.js": {},

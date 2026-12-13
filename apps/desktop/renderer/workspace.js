@@ -19,7 +19,8 @@ import {
 import { dock, dockDrop, dockOpenSession } from "./dock.js";
 import { activeDocumentWork } from "./documents/index.js";
 import { configureSessionHandoff, handoffSessionInput } from "./handoff.js";
-import { t, uiLanguage } from "./i18n.js";
+import { languageText, t, uiLanguage } from "./i18n.js";
+import { stepBoardKinds } from "./step-board/model.js";
 import {
   drawMacroKeyboard,
   insertMacroText,
@@ -287,14 +288,6 @@ export function appendHiddenSessions(host, workId, label) {
   group.append(summary, ...orderedSessions(hidden).map(sessionButton));
   host.append(group);
 }
-const activityVerbs = {
-  read: "읽는 중",
-  edit: "고치는 중",
-  search: "찾는 중",
-  command: "실행 중",
-  web: "보는 중",
-  other: "작업 중",
-};
 function activityText(activity) {
   if (!activity) return t("실행 중");
   if (activity.state === "waiting") return t("내 차례");
@@ -303,7 +296,7 @@ function activityText(activity) {
   if (step.kind === "agent") return t("맡긴 일 기다리는 중");
   const name = step.path ? step.path.split(/[\\/]/).pop() : step.title;
   const short = name.length > 24 ? name.slice(0, 23) + "…" : name;
-  const verb = t(activityVerbs[step.kind]);
+  const verb = languageText(...stepBoardKinds[step.kind].doing);
   return uiLanguage === "ko" ? short + " " + verb : verb + " " + short;
 }
 setInterval(() => {

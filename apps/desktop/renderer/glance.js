@@ -15,7 +15,11 @@ import { t, uiLanguage } from "./i18n.js";
 import { localDate } from "./time.js";
 import "./memos/reminders.js";
 import { noteColorOf } from "./packages/contracts/shared.js";
-import { taskStatusSymbols } from "./packages/tasks/shared.js";
+import {
+  taskChangesCode,
+  taskReviewsPr,
+  taskStatusSymbols,
+} from "./packages/tasks/shared.js";
 import { savedChoice, viewChoice, viewChoices } from "./settings/choices.js";
 import { taskColumnStatuses } from "./tasks/views.js";
 import { openWorkTask } from "./tasks/decisions.js";
@@ -44,16 +48,25 @@ const page = $("glance"),
   kindKey = "jipsa.glance.kind",
   sortKey = "jipsa.glance.sort",
   prGroupKey = "jipsa.glance.prGroup",
-  kinds = [
-    ["all", "전체"],
-    ["story", "스토리"],
-    ["task", "카드"],
-    ["loose", "스토리 없는 카드"],
-    ["memo", "메모 붙은 카드"],
-    ["pr", "PR 있는 카드"],
-    ["code", "개발 카드"],
-    ["review", "리뷰 카드"],
+  filters = [
+    { key: "all", label: "전체", matches: () => true },
+    { key: "story", label: "스토리", matches: (task) => task.kind === "story" },
+    { key: "task", label: "카드", matches: (task) => task.kind !== "story" },
+    {
+      key: "loose",
+      label: "스토리 없는 카드",
+      matches: (task) => task.kind !== "story" && task.story === null,
+    },
+    { key: "memo", label: "메모 붙은 카드", matches: (task) => task.memo },
+    {
+      key: "pr",
+      label: "PR 있는 카드",
+      matches: (task) => !!prStateOf(task.work_id, task.number)?.prs.length,
+    },
+    { key: "code", label: "개발 카드", matches: taskChangesCode },
+    { key: "review", label: "리뷰 카드", matches: taskReviewsPr },
   ],
+  kinds = filters.map(({ key, label }) => [key, label]),
   sorts = [
     ["new", "최근에 고친 순"],
     ["old", "오래 전에 고친 순"],
@@ -78,19 +91,7 @@ const view = () =>
   keyOf = (task) => task.work_id + ":" + task.number,
   listed = () =>
     tasks
-      .filter(
-        (task) =>
-          ({
-            all: true,
-            story: task.kind === "story",
-            task: task.kind !== "story",
-            loose: task.kind !== "story" && task.story === null,
-            memo: task.memo,
-            pr: !!prStateOf(task.work_id, task.number)?.prs.length,
-            code: task.code,
-            review: task.review,
-          })[kind()],
-      )
+      .filter(filters.find(({ key }) => key === kind()).matches)
       .sort((a, b) =>
         sort() === "old"
           ? a.updated - b.updated

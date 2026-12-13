@@ -5018,11 +5018,11 @@ dialog p {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.daily-cell:is([data-type="time"], [data-type="number"]) {
+.daily-cell[data-digits] {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.daily-cell[data-type="number"] {
+.daily-cell[data-digits="right"] {
   text-align: right;
 }
 .daily-check {

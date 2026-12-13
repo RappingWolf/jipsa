@@ -33,6 +33,25 @@ const type = {
 };
 const yes = { value: "yes" };
 const result = { value: "K TEXT", pair: true, repeat: true } as const;
+const resultArguments = {
+  "--met": {
+    ...result,
+    help: "How acceptance criteria line K (from 1) was checked, and the result",
+  },
+  "--unchecked": {
+    ...result,
+    help: "Why acceptance criteria line K is not checked yet",
+  },
+  "--differs": {
+    ...result,
+    help: "What turned out different from acceptance criteria line K",
+  },
+  "--decide": {
+    ...result,
+    help: "Why acceptance criteria line K needs the person's judgment",
+  },
+};
+export const resultOptions = Object.keys(resultArguments);
 const answered = "who answered, when and what";
 export const confirmedValue = `"${answered}"`;
 const criteria = {
@@ -317,7 +336,7 @@ export const commands = {
   record: {
     words: ["status"],
     about:
-      "Records a version's status with the revision you read. States: draft=being written, review=needs review, ready=written, adopted=adopted, superseded=superseded, obsolete=discarded. When you change to adopted or change an adopted version, write the answer you got from the person in --confirmed; for ready/superseded/obsolete, write the evidence (for superseded, the ID of the document that replaces it).",
+      "Records a version's status with the revision you read. States: draft=Draft, review=Needs review, ready=Document complete, adopted=Adopted, superseded=Superseded, obsolete=Obsolete. When you change to adopted or change an adopted version, write the answer you got from the person in --confirmed; for ready/superseded/obsolete, write the evidence (for superseded, the ID of the document that replaces it).",
     args: ["DOCUMENT_ID", "VERSION", "STATE"],
     options: {
       "--reason": {
@@ -597,8 +616,7 @@ export const commands = {
   },
   taskNote: {
     words: ["task", "note"],
-    about:
-      "Edits a card's fields. Before review or done, leave what you did (--did), one of --met, --unchecked, --differs or --decide for each acceptance criteria line, and where the person can look for themselves (--see). Do not write --met for what you did not check; an answer other than --met blocks done, so if the criteria changed, fix them with --criteria and answer again (for a ★ card whose criteria have answers or that is in review, put the person's answer in --confirmed). Write what was decided, where to change and where to look in --plan; what you decided alone, what you did not do and risks in --note; the answer to a question received on the card in --answer; and fill in a card whose --why is empty.",
+    about: `Edits a card's fields. Before review or done, leave what you did (--did), one of ${resultOptions.join(", ")} for each acceptance criterion, and where the person can look for themselves (--see). Do not write --met for what you did not check; an answer other than --met blocks done, so if the criteria changed, fix them with --criteria and answer again (for a ★ card whose criteria have answers or that is in review, put the person's answer in --confirmed). Write what was decided, where to change and where to look in --plan; what you decided alone, what you did not do and risks in --note; the answer to a question received on the card in --answer; and fill in a card whose --why is empty.`,
     args: ["N"],
     options: {
       "--title": { ...text, help: "Summary" },
@@ -612,22 +630,7 @@ export const commands = {
         help: `The answer you asked the person for when changing the acceptance criteria of a ★ card that has answers on its criteria or is in review (${answered})`,
       },
       "--did": { ...text, help: "What you did" },
-      "--met": {
-        ...result,
-        help: "How acceptance criteria line K (from 1) was checked, and the result",
-      },
-      "--unchecked": {
-        ...result,
-        help: "Why acceptance criteria line K is not checked yet",
-      },
-      "--differs": {
-        ...result,
-        help: "What turned out different from acceptance criteria line K",
-      },
-      "--decide": {
-        ...result,
-        help: "Why acceptance criteria line K needs the person's judgment",
-      },
+      ...resultArguments,
       "--see": {
         ...text,
         repeat: true,
@@ -1394,6 +1397,3 @@ export function parseCommand(argv: string[]):
 export function commandOption<C extends CommandId>(id: C, option: Options<C>) {
   return String(option);
 }
-export const resultOptions = Object.entries(commands.taskNote.options)
-  .filter(([, option]) => "pair" in option && option.value === result.value)
-  .map(([name]) => name);

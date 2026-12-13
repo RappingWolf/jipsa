@@ -820,17 +820,13 @@ test("every step kind and subagent state has its step board and session list wor
     Object.keys(stepBoardAgentWords).sort(),
     [...activityAgentStates].sort(),
   );
-  const verbs = readFileSync(
-    join(__dirname, "../../apps/desktop/renderer/workspace.js"),
-    "utf8",
-  ).match(/const activityVerbs = \{([^}]*)\}/)?.[1];
-  assert.deepEqual(
-    [...(verbs ?? "").matchAll(/(\w+):/g)]
-      .map((m) => m[1])
-      .concat("agent")
-      .sort(),
-    [...activityKinds].sort(),
-  );
+  for (const kind of activityKinds) {
+    const { doing, done } = stepBoardKinds[kind];
+    for (const words of [doing, done]) {
+      assert.equal(words.length, 2, kind);
+      assert.ok(words.every(Boolean), kind);
+    }
+  }
 });
 
 test("a gap the step board prints between two clock times is the difference of the whole seconds shown, and a real sub-second span stays under a second", () => {

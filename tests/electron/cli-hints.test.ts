@@ -321,7 +321,7 @@ test("help and errors that spell out a definition's members name every member", 
   );
   for (const mark of sessionMarks) has(commands.conversationMark.about, mark);
   for (const [state, name] of Object.entries(documentStates))
-    has(commands.record.about, `${state}=`);
+    has(commands.record.about, `${state}=${english(name)}`);
   const ruled = (rule: "needsReason" | "needsPerson") =>
     Object.entries(documentStateRules)
       .filter(([, rules]) => rules[rule])
@@ -337,6 +337,7 @@ test("help and errors that spell out a definition's members name every member", 
     resultOptions,
     resultStates.map((state) => `--${state}`),
   );
+  for (const flag of resultOptions) has(commands.taskNote.about, flag);
   for (const state of Object.keys(prLinkStateNames))
     has(commands.taskNote.options["--pr-state"].help, state);
   const type = commands.taskAdd.options["--type"];
