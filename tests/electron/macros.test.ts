@@ -27,6 +27,51 @@ import { DatabaseSync } from "node:sqlite";
 import { Runtime } from "../../packages/application/ports";
 import { downgradeSql } from "./database";
 import { shell } from "./fake-cli";
+import { loadRendererModule } from "./renderer-module";
+
+test("a poll during the initial macro load never saves existing macros as favorites, but the next addition is starred", async () => {
+  let macros = [{ id: "one" }];
+  const stored = new Map<string, string>();
+  const events = { addEventListener() {} };
+  const catalog = loadRendererModule(
+    "macros/index.js",
+    {
+      "../common.js": {
+        $(id: string) {
+          return id === "macro-keyboard" ? null : {};
+        },
+        exposeToScripts() {},
+        rpc: async () => ({ macros }),
+      },
+      "../conversations/names.js": {},
+      "../document-window.js": { documentWindow: true },
+      "../dock.js": {},
+      "../packages/agents/shared.js": {},
+      "../packages/contracts/shared.js": {},
+      "../documents/index.js": {},
+      "../i18n.js": {},
+      "../navigation.js": {},
+      "../terminal/index.js": {},
+      "../works/index.js": {},
+      "../time.js": {},
+    },
+    {
+      window: events,
+      document: events,
+      localStorage: {
+        getItem: stored.get.bind(stored),
+        setItem: stored.set.bind(stored),
+      },
+    },
+  );
+  await Promise.all([catalog.loadMacroItems(), catalog.refreshMacros()]);
+  assert.equal(stored.has("jipsa.macros"), false);
+  macros = [...macros, { id: "two" }];
+  await catalog.refreshMacros();
+  assert.deepEqual(JSON.parse(stored.get("jipsa.macros")!), {
+    two: { favorite: true },
+  });
+});
 
 test("macros carry the selected Work, short instructions and a working document CLI into resumed sessions", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa macro ' quote-"));

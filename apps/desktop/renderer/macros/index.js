@@ -68,12 +68,30 @@ export function saveMacroPreference(id, patch) {
   localStorage.setItem("jipsa.macros", JSON.stringify(macroPreferences));
   drawMacroKeyboard();
 }
+let macrosLoaded = false;
+let pendingMacroList;
 export async function loadMacroItems(reload = false) {
-  if (reload || !macroItems.length)
-    macroItems = (await rpc("macro_list")).macros;
-  return macroItems;
+  if (!reload && macrosLoaded) return macroItems;
+  const request = rpc("macro_list");
+  pendingMacroList = request;
+  try {
+    const { macros } = await request;
+    if (pendingMacroList === request) {
+      macroItems = macros;
+      macrosLoaded = true;
+    }
+    return macroItems;
+  } finally {
+    if (pendingMacroList === request) pendingMacroList = null;
+  }
 }
 export async function refreshMacros() {
+  if (pendingMacroList) return;
+  if (!macrosLoaded) {
+    await loadMacroItems();
+    drawMacroKeyboard();
+    return;
+  }
   const before = new Set(macroItems.map((macro) => macro.id)),
     drawn = JSON.stringify(macroItems);
   await loadMacroItems(true);
