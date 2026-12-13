@@ -4,8 +4,6 @@ import {
   documentStates,
   documentStatusActors,
 } from "../documents";
-import type { ActivityAgent, ActivityBoard, ActivityStep } from "./shared";
-export * from "./shared";
 export const repositoryTables = [
   "sessions",
   "works",
@@ -182,58 +180,4 @@ export interface DocumentStatusRepository {
     progress: DocumentStatusRecord,
     expectedRevision: number,
   ): void;
-}
-
-export interface ActivitySummary {
-  state: "working" | "waiting";
-  step: ActivityStep | null;
-  since: number;
-  agents?: (ActivityAgent & { name: string })[];
-}
-export interface ActivityDetail {
-  text: string;
-  start: number | null;
-  total: number | null;
-  truncated: boolean;
-}
-export interface ActivitySaid {
-  who: "user" | "ai";
-  at: number;
-  text: string;
-}
-export interface ActivityFound extends ActivitySaid {
-  count: number;
-  before: ActivitySaid | null;
-  after: ActivitySaid | null;
-}
-export interface ActivitySource {
-  boards(
-    session: Data,
-    subagent?: string | null,
-    alive?: number | null,
-  ): ActivityBoard[];
-  summary(session: Data, alive?: number | null): ActivitySummary | null;
-  detail(
-    session: Data,
-    step: string,
-    subagent?: string | null,
-  ): ActivityDetail | null;
-  agent(
-    session: Data,
-    subagent: string,
-    alive?: number | null,
-  ): ActivityAgent | null;
-  effort(session: Data): string | null;
-  turns(
-    session: Data,
-  ): { start: number; answered: number; answer: string | null }[];
-  continued(session: Data): string | null;
-  unstarted(session: Data): string | null;
-  moved(from: string, to: string): void;
-  forget(id: string): void;
-  find(
-    session: Data,
-    query: unknown,
-    before: unknown,
-  ): { hits: ActivityFound[]; next: number | null };
 }

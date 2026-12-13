@@ -4,12 +4,19 @@ import {
   dailyWidths,
   imageFormats,
   imageMaxBytes,
-  looseDocumentsMax,
   noteColors,
   reportBoardMaxColumns,
   reportCalendarWeekLines,
   reportListMaxColumns,
 } from "./shared";
+export const guideMarker = "[Jipsa Work guide]";
+const legacyGuideMarker = "1. Several conversations handle one Work";
+export const withoutGuide = (text: string) =>
+  text
+    .split("\n\n" + guideMarker + "\n")[0]
+    .split("\n\n" + legacyGuideMarker)[0];
+
+export const looseDocumentsMax = 5;
 type Option = {
   value: string;
   help: string;

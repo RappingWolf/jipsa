@@ -1,10 +1,8 @@
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
-import { Data, fail } from "../contracts";
-import { ActivityFound, ActivitySaid } from "../application/ports";
+import { Data, fail, withoutGuide } from "../contracts";
 import { commandLine, personSaid, queuedPrompt, texts } from "./claude";
-import { withoutGuide } from "../application";
 import { codexPersonText } from "./codex";
-import { findQueryMaxLength } from "./shared";
+import { ActivityFound, ActivitySaid, findQueryMaxLength } from "./shared";
 
 const chunkSize = 4 << 20,
   textLimit = 6000,

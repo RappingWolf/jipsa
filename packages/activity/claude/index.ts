@@ -1,8 +1,6 @@
-import { Data } from "../../contracts";
-import { ActivityDetail, ActivityKind } from "../../application/ports";
-import { withoutGuide } from "../../application";
+import { Data, withoutGuide } from "../../contracts";
 import { BoardLog, Located } from "../step-boards";
-import { claudeToolKinds } from "../shared";
+import { ActivityDetail, ActivityKind, claudeToolKinds } from "../shared";
 
 const kinds: Record<string, ActivityKind> = claudeToolKinds;
 export const claudeHookEvents = [

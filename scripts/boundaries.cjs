@@ -6,6 +6,7 @@ const edges = new Map(),
 const allowed = {
   contracts: [],
   application: [
+    "activity",
     "contracts",
     "conversations",
     "works",
@@ -26,7 +27,7 @@ const allowed = {
   platform: ["contracts"],
   terminal: ["contracts", "platform"],
   agents: ["contracts", "platform"],
-  activity: ["agents", "application", "contracts"],
+  activity: ["agents", "contracts"],
   main: [
     "activity",
     "agents",

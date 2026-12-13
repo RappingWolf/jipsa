@@ -1,3 +1,4 @@
+import type { ActivitySource } from "../activity";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { forgetUnusedDeployParts } from "./deploys";
@@ -26,12 +27,7 @@ import {
   type WorkStatus,
 } from "../works";
 import { WorkTask, taskClosed, taskCount } from "../tasks";
-import {
-  ActivitySource,
-  DocumentRepository,
-  Repository,
-  Runtime,
-} from "./ports";
+import { DocumentRepository, Repository, Runtime } from "./ports";
 
 export function namedWork(repo: Repository, value: unknown) {
   const name = typeof value === "string" ? value.trim() : "",

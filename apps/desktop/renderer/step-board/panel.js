@@ -35,7 +35,7 @@ import {
   stepBoardTime,
   stepBoardWaiting,
 } from "./model.js";
-/** @import { ActivityBoard, ActivityStep } from "../packages/application/shared.js" */
+/** @import { ActivityBoard, ActivityStep } from "../packages/activity/shared.js" */
 /** @import { BoardItem } from "./model.js" */
 export function stepBoardChips() {
   const host = $("step-board-chips");

@@ -1,5 +1,5 @@
 import { cliName, Data, fail } from "../contracts";
-import { ActivitySummary } from "./ports";
+import type { ActivitySummary } from "../activity/shared";
 import { Works } from "./works";
 
 export class Subagents extends Works {

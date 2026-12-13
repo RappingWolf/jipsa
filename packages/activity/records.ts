@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { Data, fail } from "../contracts";
-import { ActivityDetail } from "../application/ports";
+import { ActivityDetail } from "./shared";
 import { BoardLog } from "./step-boards";
 import { claudeHook } from "./claude";
 import { codexNotice, codexTurns } from "./codex";

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activityKinds } from "../../packages/application/ports";
+import { activityKinds } from "../../packages/activity/shared";
 import { loadRendererModule } from "./renderer-module";
 
 const stepBoardModel = (listing = { sessions: [] as object[] }) =>

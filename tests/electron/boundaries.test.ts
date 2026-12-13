@@ -33,6 +33,16 @@ test("architecture checks reject feature bypasses and Markdown documents and per
     const cases: [string, string, boolean][] = [
       [
         "packages/application/probe.ts",
+        'import type { ActivityStep } from "../activity/shared";',
+        true,
+      ],
+      [
+        "packages/activity/probe.ts",
+        'import { Workspace } from "../application";',
+        false,
+      ],
+      [
+        "packages/application/probe.ts",
         'import { renameConversation } from "../conversations";',
         true,
       ],

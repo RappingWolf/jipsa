@@ -5,7 +5,8 @@ import {
   required,
   stepBoardQuestionMaxLength,
 } from "../contracts";
-import { ActivityKind, Repository } from "./ports";
+import type { ActivityKind } from "../activity/shared";
+import { Repository } from "./ports";
 
 const kinds: Record<ActivityKind, [string, string]> = {
   read: ["읽기", "read"],

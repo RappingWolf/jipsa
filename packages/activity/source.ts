@@ -11,14 +11,14 @@ import { join } from "node:path";
 import { Data } from "../contracts";
 import { claudeModelName } from "../agents/shared";
 import { claudeFolder, codexRollouts, transcriptRoots } from "./recent";
-import { saidLimit } from "./shared";
 import {
   ActivityAgent,
   ActivityBoard,
   ActivityDetail,
-  ActivitySource,
+  ActivityFound,
+  saidLimit,
   ActivitySummary,
-} from "../application/ports";
+} from "./shared";
 import { BoardLog, Located } from "./step-boards";
 import { claudeDetail, claudeLine, injectedTurn } from "./claude";
 import { codexDetail, codexLine } from "./codex";
@@ -45,6 +45,38 @@ function end(file: string, bytes: number) {
     closeSync(fd);
   }
   return buffer.toString("utf8");
+}
+
+export interface ActivitySource {
+  boards(
+    session: Data,
+    subagent?: string | null,
+    alive?: number | null,
+  ): ActivityBoard[];
+  summary(session: Data, alive?: number | null): ActivitySummary | null;
+  detail(
+    session: Data,
+    step: string,
+    subagent?: string | null,
+  ): ActivityDetail | null;
+  agent(
+    session: Data,
+    subagent: string,
+    alive?: number | null,
+  ): ActivityAgent | null;
+  effort(session: Data): string | null;
+  turns(
+    session: Data,
+  ): { start: number; answered: number; answer: string | null }[];
+  continued(session: Data): string | null;
+  unstarted(session: Data): string | null;
+  moved(from: string, to: string): void;
+  forget(id: string): void;
+  find(
+    session: Data,
+    query: unknown,
+    before: unknown,
+  ): { hits: ActivityFound[]; next: number | null };
 }
 
 export class TranscriptActivity implements ActivitySource {

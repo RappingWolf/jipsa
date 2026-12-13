@@ -1,5 +1,5 @@
 import { Data } from "../../contracts";
-import { ActivityDetail, ActivityStep } from "../../application/ports";
+import { ActivityDetail, ActivityStep } from "../shared";
 import { BoardLog, Located } from "../step-boards";
 
 const truncation = "command output truncated for persistence";

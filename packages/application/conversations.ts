@@ -21,7 +21,8 @@ import {
   permissions,
   type Agent,
 } from "../agents/shared";
-import { ActivitySource, Repository, Runtime } from "./ports";
+import type { ActivitySource } from "../activity";
+import { Repository, Runtime } from "./ports";
 import { Subagents } from "./subagents";
 
 export function changeConversationId(

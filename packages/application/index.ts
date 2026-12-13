@@ -15,7 +15,6 @@ export {
   workGuide,
   workContext,
   readWorkAgain,
-  withoutGuide,
   guideDue,
   guideDelivery,
   withFirstGuide,

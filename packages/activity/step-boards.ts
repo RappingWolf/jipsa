@@ -1,8 +1,4 @@
-import {
-  ActivityBoard,
-  ActivityStep,
-  ActivitySummary,
-} from "../application/ports";
+import { ActivityBoard, ActivityStep, ActivitySummary } from "./shared";
 
 export interface Located {
   offset: number;

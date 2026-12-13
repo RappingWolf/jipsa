@@ -113,7 +113,6 @@ export const dailyIdMaxLength = 40;
 export const reportListMaxColumns = 6;
 export const reportBoardMaxColumns = 5;
 export const reportCalendarWeekLines = 3;
-export const looseDocumentsMax = 5;
 export const noteColors = ["yellow", "pink", "sky", "green", "purple"] as const;
 export const dailyMarkers = ["auto", ...noteColors] as const;
 export type NoteColor = (typeof noteColors)[number];

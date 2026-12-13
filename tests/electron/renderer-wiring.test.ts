@@ -45,7 +45,7 @@ import {
 import {
   activityAgentStates,
   activityKinds,
-} from "../../packages/application/ports";
+} from "../../packages/activity/shared";
 import {
   deployLinkMaxLength,
   deployNameMaxLength,

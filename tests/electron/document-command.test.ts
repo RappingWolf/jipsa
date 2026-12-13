@@ -11,7 +11,6 @@ import {
   guideDue,
   guideDelivery,
   withFirstGuide,
-  withoutGuide,
   workGuide,
   macroCatalog,
   seedMacroExamples,
@@ -23,7 +22,7 @@ import {
   taskTypes,
 } from "../../packages/tasks";
 import { loadRendererModule } from "./renderer-module";
-import { commands, groups } from "../../packages/contracts";
+import { commands, groups, withoutGuide } from "../../packages/contracts";
 import {
   documentKinds,
   documentStateRules,

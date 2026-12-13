@@ -1,15 +1,8 @@
-import { cliName, Data } from "../contracts";
+import { cliName, Data, guideMarker } from "../contracts";
 export const readWorkAgain = `Read ${cliName} guide, ${cliName} work and ${cliName} board, then continue.`;
 export function workContext(title: string, guide = workGuide()) {
   return `This conversation belongs to the Work "${title}". Read ${cliName} work and ${cliName} board, then continue.\nReply in the language of the person's own latest message, not the language of the Work, cards, documents or this guide: if they wrote in English, reply in English.\n${guide}`;
 }
-const guideMarker = "[Jipsa Work guide]";
-const legacyGuideMarker = "1. Several conversations handle one Work";
-export const withoutGuide = (text: string) =>
-  text
-    .split("\n\n" + guideMarker + "\n")[0]
-    .split("\n\n" + legacyGuideMarker)[0];
-
 export const guideDelivery = {
   startup: "first",
   resume: "skip",
