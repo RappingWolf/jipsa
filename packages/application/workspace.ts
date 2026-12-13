@@ -1,6 +1,4 @@
 import { validatePromptText } from "./prompt-text";
-import { rmSync } from "node:fs";
-import { join } from "node:path";
 import {
   Data,
   bracketedPaste,
@@ -10,70 +8,12 @@ import {
   type Request,
 } from "../contracts";
 import { workGuide } from "./guide";
-import { DocumentRepository, Runtime } from "./ports";
-import { forgetUnusedDeployParts } from "./deploys";
+import { Runtime } from "./ports";
 import { Notices } from "./notices";
-import { dataPaths } from "./data-paths";
-import { taskImageFiles } from "./task-image-files";
 
 type Handler = (data: Data) => Data | Promise<Data>;
 export type WorkspaceRequest = keyof Workspace["handlers"];
 export class Workspace extends Notices {
-  deleteWork(
-    id: string,
-    sure: unknown,
-    dataDir: string,
-    documents: Pick<DocumentRepository, "listDocuments">,
-  ) {
-    this.work(id);
-    const sessions = this.repo.rows("sessions", { work_id: id }),
-      tasks = this.repo.rows("work_tasks", { work_id: id }),
-      memos = [
-        ...this.repo.rows("memos", { work_id: id }),
-        ...sessions.flatMap((s) =>
-          this.repo.rows("memos", { session_id: s.id }),
-        ),
-      ],
-      counts = {
-        sessions: sessions.length,
-        tasks: tasks.length,
-        documents: new Set(
-          documents.listDocuments(id).map((d) => d.document_id),
-        ).size,
-        memos: new Set(memos.map((m) => m.id)).size,
-      };
-    if (sure !== true) return { counts };
-    if (sessions.some((s) => this.runtime?.status(s.id) === "running"))
-      fail("이 업무의 대화를 모두 종료한 뒤 지울 수 있습니다");
-    this.repo.transaction(() => {
-      const deploys = new Set<string>(
-        this.repo.rows("deploy_items", { work_id: id }).map((i) => i.deploy_id),
-      );
-      for (const s of sessions)
-        this.repo.forget(["session_id", "session"], s.id);
-      this.repo.forget(
-        ["work_id", "from_work_id", "to_work_id", "other_work_id"],
-        id,
-      );
-      this.repo.delete("works", { id });
-      for (const deploy of deploys) forgetUnusedDeployParts(this.repo, deploy);
-    });
-    this.forgetFiles(sessions, memos, dataDir);
-    rmSync(join(dataPaths(dataDir).workingCopies, id), {
-      recursive: true,
-      force: true,
-    });
-    const kept = new Set(
-      this.repo
-        .rows("work_tasks")
-        .flatMap((t) => JSON.parse(t.record_json).images ?? [])
-        .map((image: Data) => image.file),
-    );
-    for (const task of tasks)
-      for (const image of JSON.parse(task.record_json).images ?? [])
-        if (!kept.has(image.file)) taskImageFiles(dataDir).remove(image.file);
-    return { id, deleted: true, counts };
-  }
   private withSession(
     handle: (session: Data, data: Data) => Data | Promise<Data>,
   ): Handler {

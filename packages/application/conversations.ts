@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, realpathSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import {
   Data,
   required,
@@ -23,9 +22,7 @@ import {
   type Agent,
 } from "../agents/shared";
 import { ActivitySource, Repository, Runtime } from "./ports";
-import { memoImages } from "./memo-images";
 import { Subagents } from "./subagents";
-import { dataPaths } from "./data-paths";
 
 export function changeConversationId(
   repo: Repository,
@@ -94,18 +91,6 @@ export class Conversations extends Subagents {
     changeConversationId(this.repo, this.activity, session, id);
     return { ...session, provider_session_id: id };
   }
-  session(id: string): Data {
-    return (
-      this.repo.rows("sessions", { id })[0] ?? fail("대화를 찾을 수 없습니다")
-    );
-  }
-  protected linkSession(id: string, version: unknown, workId: string) {
-    if (this.session(id).work_id)
-      fail(
-        "이미 업무에 연결된 대화입니다. 다른 업무로 옮기려면 대화를 종료한 뒤 그 업무의 기존 대화 연결을 쓰세요",
-      );
-    this.moveSession(id, version, workId);
-  }
   newSession(now: number, fields: Data) {
     const session = {
       id: randomUUID().replaceAll("-", ""),
@@ -125,66 +110,6 @@ export class Conversations extends Subagents {
     };
     this.repo.insert("sessions", session);
     return session;
-  }
-  recordMove(
-    session_id: string,
-    from_work_id: string,
-    to_work_id: string | null,
-    moved_at: number,
-    continued_as: string | null = null,
-  ) {
-    this.repo.insert("session_moves", {
-      session_id,
-      from_work_id,
-      to_work_id,
-      moved_at,
-      continued_as,
-    });
-  }
-  moveSession(id: string, version: unknown, workId: string | null) {
-    return this.repo.transaction(() => {
-      const latest = this.session(id),
-        now = Date.now() / 1000;
-      expectVersion(latest.version, version);
-      const work = workId === null ? null : this.work(workId);
-      if ((latest.work_id || null) === (work?.id ?? null))
-        fail(work ? "이미 이 업무의 대화입니다" : "업무가 없는 대화입니다");
-      this.repo.update(
-        "sessions",
-        { id },
-        {
-          work_id: work?.id ?? null,
-          version: latest.version + 1,
-          updated_at: now,
-        },
-      );
-      if (latest.work_id)
-        this.recordMove(id, latest.work_id, work?.id ?? null, now);
-      this.runtime?.linkWork?.(id, work?.id ?? null);
-      return this.session(id);
-    });
-  }
-  movesFrom(work: string) {
-    return this.repo
-      .rows("session_moves", { from_work_id: work })
-      .sort((a, b) => a.moved_at - b.moved_at)
-      .map((move) => ({
-        conversation: this.session(move.session_id).title || move.session_id,
-        to: move.to_work_id ? this.work(move.to_work_id).title : null,
-        moved_at: move.moved_at,
-        ...(move.continued_as ? { continued: true } : {}),
-      }));
-  }
-  newWork(title: unknown, brief: unknown, session: string) {
-    return this.repo.transaction(() => {
-      const work = this.createWork({ title, brief, references: [] }),
-        current = session
-          ? this.repo.rows("sessions", { id: session })[0]
-          : undefined,
-        linked = !!current && !current.work_id;
-      if (linked) this.linkSession(session, current.version, work.id);
-      return { work_id: work.id, title: work.title, linked };
-    });
   }
   connectSession(id: string, identity: Data): Data {
     return this.repo.transaction(() => {
@@ -245,16 +170,6 @@ export class Conversations extends Subagents {
       return { session: this.session(s.id) };
     });
   }
-  protected forgetFiles(sessions: Data[], memos: Data[], dataDir: string) {
-    for (const memo of memos) memoImages(dataDir).clear(memo.id);
-    for (const s of sessions) {
-      rmSync(join(dataPaths(dataDir).attachments, s.id), {
-        recursive: true,
-        force: true,
-      });
-      if (s.provider_session_id) this.activity?.forget(s.provider_session_id);
-    }
-  }
   deleteSession(id: string, dataDir: string) {
     const s = this.session(id);
     if (this.runtime?.status(id) === "running")
@@ -264,7 +179,7 @@ export class Conversations extends Subagents {
       this.repo.forget(["session_id", "session"], id);
       this.repo.delete("sessions", { id });
     });
-    this.forgetFiles([s], memos, dataDir);
+    this.forgetConversationFiles([s], memos, dataDir);
     return { id, deleted: true };
   }
   protected sessions(): Data[] {
