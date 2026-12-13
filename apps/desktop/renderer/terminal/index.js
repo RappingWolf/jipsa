@@ -278,13 +278,18 @@ export async function selectSession(sid) {
   if (!state) {
     const host = element("div");
     host.style.visibility = "hidden";
-    const { term, addon } = createTerminal(sid, host);
+    const { term, addon, scroll } = createTerminal(
+      sid,
+      host,
+      updateTerminalBottom,
+    );
     state = {
       sid,
       runtimeId: listing.sessions.find((s) => s.id === sid)?.terminal_id,
       term,
       host,
       addon,
+      scroll,
       cursor: 0,
       ready: false,
       listeners: new Set(),
@@ -294,7 +299,6 @@ export async function selectSession(sid) {
       outputWrite: Promise.resolve(),
     };
     terminalSessions.set(sid, state);
-    state.scroll = attachTerminalScroll(term, host, updateTerminalBottom);
     term.onResize(() => tellSize(state));
   }
   showTerminalStatus(state);
@@ -332,7 +336,7 @@ export async function selectSession(sid) {
   outputController = new AbortController();
   output(state, g, outputController.signal);
 }
-export function createTerminal(sid, host) {
+export function createTerminal(sid, host, onScroll = () => {}) {
   const term = new Terminal({
     ...defaultTerminalSize,
     ...terminalView(),
@@ -370,7 +374,7 @@ export function createTerminal(sid, host) {
   const addon = new FitAddon.FitAddon();
   term.loadAddon(addon);
   term.loadAddon(new UnicodeGraphemesAddon.UnicodeGraphemesAddon());
-  return { term, addon };
+  return { term, addon, scroll: attachTerminalScroll(term, host, onScroll) };
 }
 export function openTerminal(term, host, sid, input, send = input) {
   term.open(host);
@@ -486,7 +490,7 @@ export function tellSize(state, failed) {
       else if (selected === state.sid) terminalError(e, g);
     });
 }
-export function fittedSize(addon) {
+function fittedSize(addon) {
   const dims = addon?.proposeDimensions();
   return dims &&
     dims.cols >= terminalSizeLimits.min.cols &&
@@ -497,7 +501,7 @@ export function fittedSize(addon) {
       }
     : null;
 }
-function fitTerminal(state) {
+export function fitTerminal(state) {
   const size = fittedSize(state.addon);
   if (!size) return;
   const restoreScroll = state.scroll.capture();
@@ -534,6 +538,29 @@ export function fit() {
     if (state?.ready) fitTerminal(state);
   }, 300);
 }
+export async function writeTerminalOutput(state, d, restoring) {
+  const restoreScroll = state.scroll.capture();
+  if (d.truncated) {
+    state.term.reset();
+    state.term.write(t("\r\n[이전 출력 일부 생략]\r\n"));
+    state.redraw = true;
+  }
+  if (restoring) state.term.resize(d.cols, d.rows);
+  if (d.data) {
+    state.outputWrite = new Promise((resolve) =>
+      state.term.write(
+        Uint8Array.from(atob(d.data), (c) => c.charCodeAt(0)),
+        () => {
+          state.cursor = d.cursor;
+          resolve();
+        },
+      ),
+    );
+    await state.outputWrite;
+  } else state.cursor = d.cursor;
+  if (d.truncated) state.scroll.bottom();
+  else restoreScroll();
+}
 export async function output(state, g, signal) {
   const receive = async (cursor) => {
     try {
@@ -568,27 +595,7 @@ export async function output(state, g, signal) {
       pending = finished ? null : receive(d.cursor);
       if (!state.ready)
         $("terminal-status").textContent = t("대화 기록 복원 중");
-      const restoreScroll = state.scroll.capture();
-      if (d.truncated) {
-        state.term.reset();
-        state.term.write(t("\r\n[이전 출력 일부 생략]\r\n"));
-        state.redraw = true;
-      }
-      if (!state.ready) state.term.resize(d.cols, d.rows);
-      if (d.data) {
-        state.outputWrite = new Promise((resolve) =>
-          state.term.write(
-            Uint8Array.from(atob(d.data), (c) => c.charCodeAt(0)),
-            () => {
-              state.cursor = d.cursor;
-              resolve();
-            },
-          ),
-        );
-        await state.outputWrite;
-      } else state.cursor = d.cursor;
-      if (d.truncated) state.scroll.bottom();
-      else restoreScroll();
+      await writeTerminalOutput(state, d, !state.ready);
       if (g !== generation || signal.aborted) return;
       if (!state.ready && d.cursor >= state.restoreEnd) {
         markTerminalReady(state);

@@ -980,14 +980,14 @@ export const translations: Record<string, string> = {
   "이미지를 준비하고 있습니다…": "Preparing image…",
   스크린샷: "Screenshot",
   "이미지 첨부 실패": "Image attachment failed",
-  "CLI가 응답을 마치고 일반 대화 입력을 기다리는 상태인가요? 현재 입력을 비우고 /exit를 전송합니다. 작업 중이거나 승인 화면이라면 닫기를 누르세요.":
-    "Is the CLI idle at its regular prompt? This clears the input and sends /exit. Press Close if it is working or showing an approval prompt.",
-  "/exit를 보냈습니다. 대화가 끝나면 '종료됨'으로 바뀝니다. 응답하지 않을 때만 강제 종료를 쓰세요.":
-    "Sent /exit. The conversation shows as stopped once it ends. Use Force stop only if it does not respond.",
+  "CLI가 응답을 마치고 일반 대화 입력을 기다리는 상태인가요? 현재 입력을 비우고 {exit}를 전송합니다. 작업 중이거나 승인 화면이라면 닫기를 누르세요.":
+    "Is the CLI idle at its regular prompt? This clears the input and sends {exit}. Press Close if it is working or showing an approval prompt.",
+  "{exit}를 보냈습니다. 대화가 끝나면 '종료됨'으로 바뀝니다. 응답하지 않을 때만 강제 종료를 쓰세요.":
+    "Sent {exit}. The conversation shows as stopped once it ends. Use Force stop only if it does not respond.",
   "셸을 닫습니다. 실행 중인 명령이 있으면 먼저 끝내세요.":
     "This closes the shell. Finish any running command first.",
-  "exit를 보냈습니다. 셸이 닫히면 '종료됨'으로 바뀝니다.":
-    "Sent exit. The terminal shows as stopped once the shell closes.",
+  "{exit}를 보냈습니다. 셸이 닫히면 '종료됨'으로 바뀝니다.":
+    "Sent {exit}. The terminal shows as stopped once the shell closes.",
   "이 칸을 채우세요.": "Fill in this field.",
   "이 대화는 지금 꺼져 있습니다.": "This conversation is not running.",
   "대화 열기": "Open conversation",

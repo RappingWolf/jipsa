@@ -24,7 +24,8 @@ import { withTyping } from "./tasks/typing.mjs";
 import { sideShow } from "./side.js";
 import {
   createTerminal,
-  fittedSize,
+  writeTerminalOutput,
+  fitTerminal,
   leaveCenter,
   openCenterTab,
   openTerminal,
@@ -48,6 +49,7 @@ export const dock = {
   sid: null,
   term: null,
   addon: null,
+  scroll: null,
   controller: null,
   timer: 0,
   open: [],
@@ -121,6 +123,7 @@ export async function dockSync(active) {
     sid: next?.id ?? null,
     term: null,
     addon: null,
+    scroll: null,
     controller: null,
   });
   $("dock-closed").hidden = $("dock-empty").hidden = true;
@@ -185,7 +188,13 @@ async function dockStop(sid) {
 function dockRelease() {
   dock.controller?.abort();
   dock.term?.dispose();
-  Object.assign(dock, { sid: null, term: null, addon: null, controller: null });
+  Object.assign(dock, {
+    sid: null,
+    term: null,
+    addon: null,
+    scroll: null,
+    controller: null,
+  });
 }
 function dockEmpty() {
   dockRelease();
@@ -209,9 +218,7 @@ async function dockLeave(s) {
 export function keepRunningNotice(s) {
   notice(t("계속 실행 중") + " · " + sessionTitle(s), {
     label: t("대화 종료"),
-    run: async () => {
-      if (await endConversation(s)) await refresh();
-    },
+    run: () => endConversation(s),
   });
   const shown = $("alert").firstChild;
   setTimeout(() => {
@@ -238,10 +245,7 @@ export function applyDockView() {
 }
 function dockFit() {
   clearTimeout(dock.timer);
-  dock.timer = setTimeout(() => {
-    const size = fittedSize(dock.addon);
-    if (size) dock.term.resize(size.cols, size.rows);
-  }, 300);
+  dock.timer = setTimeout(() => fitTerminal(dock), 300);
 }
 async function dockShow(sid, start = false) {
   dock.controller?.abort();
@@ -252,15 +256,23 @@ async function dockShow(sid, start = false) {
     !agents[s.agent].cli || s.runtime === "running" || start;
   if (!$("dock-closed").hidden) {
     $("dock-closed-text").textContent = closedText(s);
-    Object.assign(dock, { sid, term: null, addon: null, controller: null });
+    Object.assign(dock, {
+      sid,
+      term: null,
+      addon: null,
+      scroll: null,
+      controller: null,
+    });
     return drawDock();
   }
   const host = element("div"),
-    { term, addon } = createTerminal(sid, host);
+    { term, addon, scroll } = createTerminal(sid, host);
   $("dock-terminal").replaceChildren(host);
   const state = {
     sid,
     term,
+    scroll,
+    cursor: 0,
     ready: s.runtime !== "running",
     resizeQueue: Promise.resolve(),
   };
@@ -272,10 +284,19 @@ async function dockShow(sid, start = false) {
         ?.terminal_id,
       text,
     }).catch(error);
-  openTerminal(term, host, sid, send);
+  openTerminal(
+    term,
+    host,
+    sid,
+    (text) => {
+      scroll.bottom();
+      send(text);
+    },
+    send,
+  );
   addon.fit();
   const controller = new AbortController();
-  Object.assign(dock, { sid, term, addon, controller });
+  Object.assign(dock, { sid, term, addon, scroll, controller });
   if (s.runtime !== "running") {
     await rpc(startedBefore(s) ? "resume" : "launch", {
       session: sid,
@@ -290,39 +311,31 @@ async function dockShow(sid, start = false) {
     await refresh();
     s = listing.sessions.find((item) => item.id === sid);
   }
-  const terminal = (state.runtimeId = s.terminal_id);
+  state.runtimeId = s.terminal_id;
   term.onResize(() => tellSize(state, error));
   drawDock();
   term.focus();
   dock.input = true;
-  dockStream(sid, terminal, term, controller, () => {
+  dockStream(state, controller, () => {
     state.ready = true;
     dockFit();
   }).catch(error);
 }
-async function dockStream(sid, terminal, term, controller, caughtUp) {
-  let cursor = 0,
-    end = null,
+async function dockStream(state, controller, caughtUp) {
+  let end = null,
     caught = false;
   while (!controller.signal.aborted) {
-    const result = await window.jipsa.output(terminal, cursor);
+    const result = await window.jipsa.output(state.runtimeId, state.cursor);
     if (controller.signal.aborted || !result.ok) return;
     const d = result.data;
     end ??= d.end;
-    if (!caught) term.resize(d.cols, d.rows);
-    if (d.data)
-      await new Promise((resolve) =>
-        term.write(
-          Uint8Array.from(atob(d.data), (c) => c.charCodeAt(0)),
-          resolve,
-        ),
-      );
-    cursor = d.cursor;
-    if (!caught && cursor >= end) {
+    await writeTerminalOutput(state, d, !caught);
+    if (controller.signal.aborted) return;
+    if (!caught && state.cursor >= end) {
       caught = true;
       caughtUp();
     }
-    if (d.exited && d.cursor === d.end) return dockExited(sid);
+    if (d.exited && d.cursor === d.end) return dockExited(state.sid);
   }
 }
 async function dockNew() {

@@ -885,6 +885,15 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           dock.term.input('echo jipsa-dock-$((6*7))\\r');
           const dockScreen=()=>{const b=dock.term.buffer.active;return Array.from({length:b.length},(_,i)=>b.getLine(i)?.translateToString()).join('\\n')};
           await until(()=>dockScreen().includes('jipsa-dock-42'),'side terminal did not run the command');
+          dock.term.input('seq 1 180; sleep 1; echo history-$((7*13))\\r');
+          await until(()=>dock.term.buffer.active.baseY>60,'the side terminal did not fill up');
+          dock.term.element.dispatchEvent(new Event('wheel',{bubbles:true}));
+          dock.term.scrollToTop();
+          const write=dock.term.write.bind(dock.term);
+          dock.term.write=(data,done)=>write(data,()=>{dock.term.scrollToBottom();done?.()});
+          await until(()=>dockScreen().includes('history-91'),'new output in the side terminal');
+          dock.term.write=write;
+          assert(dock.term.buffer.active.viewportY===0,'the side terminal lost its history position on output');
           dock.term.input("printf '\\\\033[>c'; sleep 1; echo asked-$((2*4))\\r");
           await until(()=>dockScreen().includes('asked-8'),'the side terminal did not run the query line');
           await wait(600);

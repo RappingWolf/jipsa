@@ -16,6 +16,7 @@ import {
   agentOptions,
   sessionTitle,
 } from "./conversations/names.js";
+import { mountConversationStop } from "./conversations/stop/index.mjs";
 import { dock, dockDrop, dockOpenSession } from "./dock.js";
 import { activeDocumentWork } from "./documents/index.js";
 import { configureSessionHandoff, handoffSessionInput } from "./handoff.js";
@@ -444,7 +445,7 @@ export function sessionButton(s) {
   if (running) remove.title = t("대화를 종료한 뒤 지울 수 있습니다");
   const end = button(t("대화 종료"), async () => {
     menu.hidePopover();
-    if (await endConversation(s)) await refresh();
+    await endConversation(s);
   });
   end.disabled = !running;
   for (const link of [...links, end, remove])
@@ -693,23 +694,20 @@ $("new-form").onsubmit = async (event) => {
   }
 };
 let finishNotice = null;
-export async function endConversation(session) {
-  const { cli, exit } = agents[session.agent];
-  if (
-    !(await ask(
-      t(
-        cli
-          ? "CLI가 응답을 마치고 일반 대화 입력을 기다리는 상태인가요? 현재 입력을 비우고 /exit를 전송합니다. 작업 중이거나 승인 화면이라면 닫기를 누르세요."
-          : "셸을 닫습니다. 실행 중인 명령이 있으면 먼저 끝내세요.",
-      ),
-    ))
-  )
-    return false;
-  await rpc("input", { session: session.id, text: "\x15" + exit });
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  await rpc("input", { session: session.id, text: "\r" });
-  return true;
-}
+export const endConversation = mountConversationStop({
+  view: {
+    stop: $("stop"),
+    forceStop: $("force-stop"),
+    status: $("attachment-status"),
+  },
+  current: () => current?.session ?? null,
+  ask,
+  notify: (session, message) => notice(sessionTitle(session) + " · " + message),
+  rpc,
+  t,
+  refresh,
+  error,
+});
 export function ask(message) {
   if (finishNotice) finishNotice(false);
   showNotice(message);

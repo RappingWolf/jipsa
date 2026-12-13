@@ -48,10 +48,8 @@ import {
 import { openLink } from "./links.js";
 import { setLastOpen } from "./conversations/running.js";
 import {
-  ask,
   canCloseNewConversation,
   current,
-  endConversation,
   latestSession,
   openNew,
   refresh,
@@ -218,25 +216,6 @@ setInterval(() => {
     error(e);
   }
 })();
-
-import("./conversations/stop/index.mjs")
-  .then(({ mountConversationStop }) =>
-    mountConversationStop({
-      view: {
-        stop: $("stop"),
-        forceStop: $("force-stop"),
-        status: $("attachment-status"),
-      },
-      current: () => current?.session ?? null,
-      ask,
-      end: endConversation,
-      request: rpc,
-      t,
-      changed: refresh,
-      error,
-    }),
-  )
-  .catch(error);
 
 import("./conversations/rename/index.mjs")
   .then(({ mountConversationRename }) => {
