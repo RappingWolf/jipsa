@@ -4,6 +4,7 @@ import {
   commitHashMaxLength,
   commitHashMinLength,
   fail,
+  serviceName,
   serviceNameMaxLength,
 } from "../contracts";
 import {
@@ -52,26 +53,18 @@ export function deployServices(input: unknown): DeployService[] {
   if (!Array.isArray(input) || !input.length)
     fail("배포할 서비스를 하나 이상 적으세요");
   const services = input.map((item) => {
-    const service =
-      typeof item?.service === "string" ? item.service.trim() : "";
-    if (!service || service.length > serviceNameMaxLength)
+    const service = serviceName(item?.service);
+    if (!service)
       fail(`서비스 이름은 ${serviceNameMaxLength}자 이내로 적으세요`);
     const step = item.step ?? null;
     if (step !== null && (!Number.isSafeInteger(step) || step < 1))
       fail("단계 번호는 1 이상의 정수입니다");
     const after: string[] = [
       ...new Set<string>(
-        (Array.isArray(item.after) ? item.after : []).map((name: unknown) =>
-          String(name).trim(),
-        ),
+        (Array.isArray(item.after) ? item.after : []).map(serviceName),
       ),
     ];
-    if (
-      after.some(
-        (name) =>
-          !name || name === service || name.length > serviceNameMaxLength,
-      )
-    )
+    if (after.some((name) => !name || name === service))
       fail(
         `${service}보다 먼저 나갈 서비스 이름을 +로 이어 적으세요. 자기 자신은 적지 않습니다`,
       );
@@ -86,9 +79,11 @@ export function deployServices(input: unknown): DeployService[] {
       ? { service, step, after, merge_commit }
       : { service, step, merge_commit };
   });
-  for (const [i, { service }] of services.entries())
-    if (services.findIndex((other) => other.service === service) !== i)
-      fail(`${service}를 한 항목에 두 번 적었습니다`);
+  const seen = new Set<string>();
+  for (const { service } of services) {
+    if (seen.has(service)) fail(`${service}를 한 항목에 두 번 적었습니다`);
+    seen.add(service);
+  }
   return services;
 }
 

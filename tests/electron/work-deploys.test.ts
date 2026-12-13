@@ -276,7 +276,7 @@ test("a deploy is marked service by service, and each story or card follows its 
     deploys.add(other, second, {
       name: "배포",
       services: [
-        { service: "account", merge_commit: "a1b2c3d" },
+        { service: " account ", merge_commit: "a1b2c3d" },
         { service: "member", merge_commit: "a1b2c3d" },
       ],
     });
@@ -295,7 +295,10 @@ test("a deploy is marked service by service, and each story or card follows its 
     assert.throws(() =>
       tasks.add(work, { title: "x", criteria: "c", ticket: "nope" }),
     );
-    deploys.markServices(deploy, ["account"], "deployed");
+    assert.deepEqual(
+      deploys.markServices(deploy, ["  account  "], "deployed").services,
+      ["account"],
+    );
     assert.deepEqual(states(), { 하나: ["partial", 1], 둘: ["partial", 1] });
     assert.deepEqual(deploys.all()[0].service_states, { account: "deployed" });
     assert.throws(

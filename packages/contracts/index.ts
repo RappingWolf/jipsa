@@ -163,6 +163,10 @@ export const commitHash = new RegExp(
   `^[0-9a-f]{${commitHashMinLength},${commitHashMaxLength}}$`,
 );
 export const serviceNameMaxLength = 80;
+export function serviceName(value: unknown) {
+  const name = typeof value === "string" ? value.trim() : "";
+  return name.length <= serviceNameMaxLength ? name : "";
+}
 export function calendarDate(value: unknown): value is string {
   return (
     typeof value === "string" &&

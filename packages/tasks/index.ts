@@ -10,7 +10,7 @@ import {
   isOneLine,
   isPlainText,
   resultOptions,
-  serviceNameMaxLength,
+  serviceName,
   ticketKey,
 } from "../contracts";
 import {
@@ -457,17 +457,14 @@ export function taskMerged(
   for (const value of values) {
     const found =
       typeof value === "string" ? /^([^@\s]+)@(.*)$/.exec(value.trim()) : null;
-    if (
-      !found ||
-      found[1].length > serviceNameMaxLength ||
-      !commitHash.test(found[2])
-    )
+    const service = serviceName(found?.[1]);
+    if (!found || !service || !commitHash.test(found[2]))
       fail(
         "머지 커밋은 서비스@커밋해시로 적고(예: payment-api@a91c0e2), 지우려면 none을 쓰세요",
       );
     merged = [
-      ...merged.filter((entry) => entry.service !== found[1]),
-      { service: found[1], commit: found[2] },
+      ...merged.filter((entry) => entry.service !== service),
+      { service, commit: found[2] },
     ];
   }
   return merged;

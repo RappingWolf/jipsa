@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { cliName, Data, expectVersion, fail, isPlainText } from "../contracts";
+import {
+  cliName,
+  Data,
+  expectVersion,
+  fail,
+  isPlainText,
+  serviceName,
+} from "../contracts";
 import {
   afterOutside,
   DeployItem,
@@ -459,15 +466,16 @@ export class WorkDeploys {
               `${name}에 ${work_id ? "#" + number : looseDeployKey(number)} 항목이 없습니다`,
               "DEPLOY_ITEM_NOT_FOUND",
             );
-        const shared = new Set(
-          this.items({ deploy_id: id })
-            .filter(
-              (other) => other.work_id !== work_id || other.number !== number,
-            )
-            .flatMap((other) => other.services.map((s) => s.service)),
+        const shared = servicesOf(
+          this.items({ deploy_id: id }).filter(
+            (other) => other.work_id !== work_id || other.number !== number,
+          ),
         );
         for (const { service } of found.services)
-          if (["deployed", "pending"].includes(next) || !shared.has(service))
+          if (
+            ["deployed", "pending"].includes(next) ||
+            !shared.includes(service)
+          )
             this.setService(id, service, next);
         this.repo.update("deploy_items", key, { state: next, updated });
       }
@@ -491,10 +499,11 @@ export class WorkDeploys {
         known = this.serviceNames(this.items({ deploy_id: id }));
       if (!Array.isArray(services) || !services.length)
         fail("표시할 서비스를 적으세요");
-      for (const service of services) {
+      const names = services.map(serviceName);
+      for (const [i, service] of names.entries()) {
         if (!known.includes(service))
           fail(
-            `${name}에 ${service} 서비스가 없습니다. 이 배포의 서비스: ${known.join(", ")}`,
+            `${name}에 ${services[i]} 서비스가 없습니다. 이 배포의 서비스: ${known.join(", ")}`,
             "DEPLOY_SERVICE_NOT_FOUND",
           );
         this.setService(id, service, next);
@@ -502,7 +511,7 @@ export class WorkDeploys {
       return {
         deploy: name,
         state: next,
-        services,
+        services: names,
         items: this.items({ deploy_id: id }).map(
           ({ work_id, number, state, deployed, services }) => ({
             ...(work_id
@@ -689,7 +698,7 @@ export class WorkDeploys {
           ),
         ),
       ),
-      shipped = new Set(items.flatMap((i) => i.services.map((s) => s.service)));
+      shipped = new Set(servicesOf(items));
     return this.repo.rows("works").flatMap((work) => {
       const tasks = new WorkTasks(this.repo)
           .list(work.id)
