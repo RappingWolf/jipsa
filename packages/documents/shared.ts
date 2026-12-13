@@ -121,6 +121,7 @@ export function linkEnd(link: string) {
   }
   return link;
 }
+export const documentMaxBytes = 8 * 1024 * 1024;
 export const documentNoteMaxLength = 4000;
 export const documentQuoteMaxLength = 2000;
 export const documentEvidenceMaxLength = 4000;

@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import {
   SqliteRepository,
   movedDocumentTables,
+  documentProgressAspect,
   schemaVersion,
 } from "../../packages/persistence";
 import {
@@ -98,7 +99,17 @@ test("every CHECK list in a new database allows exactly the members of the defin
       ["document_transfers", "kind", Object.keys(documentSendModes)],
       [
         "document_progress",
-        "aspect='document' AND status",
+        "aspect",
+        [documentProgressAspect, "implementation"],
+      ],
+      [
+        "document_progress",
+        "aspect='implementation' AND status",
+        ["todo", "doing", "done"],
+      ],
+      [
+        "document_progress",
+        `aspect='${documentProgressAspect}' AND status`,
         Object.keys(documentStates),
       ],
       ["document_progress", "actor", Object.keys(documentStatusActors)],

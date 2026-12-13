@@ -1241,7 +1241,7 @@ export const translations: Record<string, string> = {
     "Order reason must be up to {n} characters",
   "대응은 {n}자 이내의 글로 적으세요":
     "Write the response as text of up to {n} characters",
-  "8 MiB 이내의 UTF-8 파일을 사용하세요": "Use a UTF-8 file of up to 8 MiB",
+  "{n} MiB 이내의 UTF-8 파일을 사용하세요": "Use a UTF-8 file of up to {n} MiB",
   "파일이 변경됐습니다. 다시 등록하세요": "The file changed. Add it again",
   "UTF-8 문서만 지원합니다": "Only UTF-8 documents are supported",
   "이어갈 대화와 검토한 내용이 필요합니다":

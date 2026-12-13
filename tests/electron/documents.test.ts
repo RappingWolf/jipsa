@@ -607,7 +607,10 @@ test("independent documents, explicit rename, unambiguous reads and exact basis 
     );
     assert.equal(docs.register("w", "spec", renamed).version, 3);
     assert.throws(() => docs.register("other", "spec", a, [], one.document_id));
-    assert.throws(() => docs.register("w", "report", a, [], one.document_id));
+    assert.throws(
+      () => docs.register("w", "report", a, [], one.document_id),
+      /문서 종류를 바꿀 수 없습니다/,
+    );
     const report = docs.register("w", "report", a, [
       { kind: two.document_id, version: 1 },
     ]);

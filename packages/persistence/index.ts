@@ -14,6 +14,7 @@ import {
   Table,
   repositoryTables,
   DocumentRepository,
+  checkDocumentKind,
   DocumentTransfer,
   DocumentVersion,
   DocumentNote,
@@ -23,6 +24,7 @@ import {
   DocumentStatusRecord,
 } from "../application/ports";
 import { migrations } from "./migrations";
+export const documentProgressAspect = "document";
 export const schemaVersion = migrations.at(-1)![0];
 const tables = new Set(repositoryTables);
 export const movedDocumentTables = [
@@ -124,20 +126,25 @@ export class SqliteRepository
   listDocumentStatus(work: string, document?: string): DocumentStatusRecord[] {
     return this.db
       .prepare(
-        "SELECT work_id,document_id,version,status,evidence,updated,actor,revision FROM document_progress WHERE aspect='document' AND work_id=?" +
+        "SELECT work_id,document_id,version,status,evidence,updated,actor,revision FROM document_progress WHERE aspect=? AND work_id=?" +
           (document ? " AND document_id=?" : "") +
           " ORDER BY version DESC, revision DESC, updated DESC",
       )
-      .all(...(document ? [work, document] : [work]))
+      .all(documentProgressAspect, ...(document ? [work, document] : [work]))
       .map((row) => ({ ...row })) as unknown as DocumentStatusRecord[];
   }
   saveDocumentStatus(progress: DocumentStatusRecord, expectedRevision: number) {
     this.transaction(() => {
       const current = this.db
         .prepare(
-          "SELECT MAX(revision) AS revision FROM document_progress WHERE work_id=? AND document_id=? AND version=? AND aspect='document'",
+          "SELECT MAX(revision) AS revision FROM document_progress WHERE work_id=? AND document_id=? AND version=? AND aspect=?",
         )
-        .get(progress.work_id, progress.document_id, progress.version);
+        .get(
+          progress.work_id,
+          progress.document_id,
+          progress.version,
+          documentProgressAspect,
+        );
       if (Number(current?.revision || 0) !== expectedRevision)
         fail(
           "문서 상태가 변경되었습니다. 최신 상태를 다시 읽어 주세요",
@@ -146,12 +153,13 @@ export class SqliteRepository
       this.db
         .prepare(
           `INSERT INTO document_progress
-        (work_id,document_id,version,aspect,status,evidence,actor,revision,updated) VALUES (?,?,?,'document',?,?,?,?,?)`,
+        (work_id,document_id,version,aspect,status,evidence,actor,revision,updated) VALUES (?,?,?,?,?,?,?,?,?)`,
         )
         .run(
           progress.work_id,
           progress.document_id,
           progress.version,
+          documentProgressAspect,
           progress.status,
           progress.evidence,
           progress.actor,
@@ -438,7 +446,7 @@ export class SqliteRepository
       const old = this.readDocument(d.work_id, id);
       if (d.document_id && !old)
         fail("등록된 문서가 없습니다", "DOCUMENT_NOT_FOUND");
-      if (old && old.kind !== d.kind) fail("문서 종류를 바꿀 수 없습니다");
+      if (old) checkDocumentKind(old, d.kind);
       if (session && old && old.sha256 !== d.sha256) {
         const read = this.db
           .prepare(

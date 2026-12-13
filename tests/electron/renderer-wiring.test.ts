@@ -384,7 +384,7 @@ test("every message the app shows through fail, Error, AppError or t() has an En
     return [[null]];
   };
   const fixedLimit =
-    /\d[\d,]*(?:글자|자|개|줄|건|MB|바이트)(?:\s*이내|\s*이상|\s*이하|까지|를? 넘|로 제한)|(?:up to |at most |maximum (?:of )?)[\d,]+ (?:characters|items|lines)|\d+MB\b/i;
+    /\d[\d,]*\s*(?:글자|자|개|줄|건|MiB|MB|바이트)(?:\s*이내|\s*이상|\s*이하|까지|를? 넘|로 제한)|(?:up to |at most |maximum (?:of )?)[\d,]+ (?:characters|items|lines|MiB)|\d+MB\b/i;
   const keys = Object.keys(contractsShared.translations);
   for (const key of keys) {
     assert.doesNotMatch(key, fixedLimit, key);

@@ -19,6 +19,7 @@ import {
 import { tagList, tagName } from "./tags";
 import {
   documentKinds,
+  documentMaxBytes,
   documentFolderMaxLength,
   documentNoteMaxLength,
   documentNotesSendMax,
@@ -28,7 +29,11 @@ import {
   documentQuoteMaxLength,
   documentSingle,
 } from "../documents";
-import { DocumentRepository, DocumentVersion } from "./ports";
+import {
+  checkDocumentKind,
+  DocumentRepository,
+  DocumentVersion,
+} from "./ports";
 import { compareDocumentText } from "./document-diff";
 function documentKind(value: string): string {
   if (!Object.hasOwn(documentKinds, value))
@@ -401,8 +406,12 @@ ${n.text}`;
     this.work(work);
     documentKind(kind);
     const text = purpose ? purposeText(purpose) : "";
-    if (documentId && this.read(work, documentId).document_id !== documentId)
-      fail("정확한 문서 ID를 지정하세요");
+    if (documentId) {
+      const current = this.read(work, documentId);
+      if (current.document_id !== documentId)
+        fail("정확한 문서 ID를 지정하세요");
+      checkDocumentKind(current, kind);
+    }
     if (documentSingle(kind) && !documentId)
       documentId =
         this.repo
@@ -422,8 +431,11 @@ ${n.text}`;
     let content: string;
     try {
       const before = fstatSync(fd);
-      if (!before.isFile() || before.size > 8 * 1024 * 1024)
-        fail("8 MiB 이내의 UTF-8 파일을 사용하세요", "FILE_LIMIT");
+      if (!before.isFile() || before.size > documentMaxBytes)
+        fail(
+          `${documentMaxBytes / 1024 / 1024} MiB 이내의 UTF-8 파일을 사용하세요`,
+          "FILE_LIMIT",
+        );
       const bytes = Buffer.alloc(before.size + 1);
       // A bounded read also detects files growing after stat.
       let length = 0,

@@ -1,4 +1,4 @@
-import { Data } from "../contracts";
+import { Data, fail } from "../contracts";
 import {
   type DocumentSendMode,
   documentStates,
@@ -47,6 +47,12 @@ export interface Runtime {
   linkWork?(id: string, work: string | null): void;
 }
 
+export function checkDocumentKind(
+  current: Pick<DocumentVersion, "kind">,
+  kind: string,
+) {
+  if (current.kind !== kind) fail("문서 종류를 바꿀 수 없습니다");
+}
 export interface DocumentVersion {
   document_id: string;
   work_id: string;
