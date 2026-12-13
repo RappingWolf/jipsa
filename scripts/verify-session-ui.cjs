@@ -590,6 +590,8 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           const until=async(check,label)=>{for(let i=0;i<960;i++){if(check())return;await wait(50)}throw Error(label)};
           await until(()=>current?.session?.runtime==='running'&&terminalSessions.get(selected)?.ready,'running conversation after reload');
           const shot=document.createElement('canvas');shot.width=4;shot.height=4;const png=await new Promise(r=>shot.toBlob(r,'image/png'));
+          const other=new DataTransfer();other.items.add(new File(['pdf'],'brief.pdf',{type:'application/pdf'}));
+          if (!$('terminal-area').dispatchEvent(new ClipboardEvent('paste',{clipboardData:other,bubbles:true,cancelable:true})))throw Error('PDF paste should bypass image attachment');
           const mixed=new DataTransfer();mixed.items.add(new File([png],'ok.png',{type:'image/png'}));mixed.items.add(new File([new Uint8Array([71,73,70,56,57,97])],'anim.gif',{type:'image/gif'}));
           $('terminal-area').dispatchEvent(new ClipboardEvent('paste',{clipboardData:mixed,bubbles:true,cancelable:true}));
           await until(()=>$('attachment-status').textContent===t('이미지 첨부 실패'),'pasting a PNG with a GIF is refused');

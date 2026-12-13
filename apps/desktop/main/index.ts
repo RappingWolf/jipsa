@@ -70,6 +70,7 @@ import {
   Request,
   errorResult,
   fail,
+  imageFormatHint,
   imageMaxBytes,
   imageType,
   commandKey,
@@ -772,7 +773,7 @@ async function start() {
       if (!(bytes instanceof Uint8Array) || bytes.length > imageMaxBytes)
         fail(`이미지는 ${imageMaxBytes / 1024 / 1024}MB 이내로 첨부하세요`);
       const b = Buffer.from(bytes);
-      const ext = imageType(b) ?? fail("PNG, JPEG, WebP 이미지를 사용하세요");
+      const ext = imageType(b) ?? fail(imageFormatHint);
       return { path: saveAttachment(sid, b, ext) };
     },
   );

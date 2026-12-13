@@ -6,6 +6,7 @@ import { join } from "node:path";
 import * as ts from "typescript";
 import {
   Request,
+  commands,
   commitHashMaxLength,
   commitHashMinLength,
   dailyMarkers,
@@ -707,25 +708,32 @@ test("every limit a translated text states is the limit its check enforces, what
       );
 });
 
-test("every text that lists the image formats names each format the image check accepts", () => {
-  const root = join(__dirname, "../../..");
-  const lines = ["apps", "packages"].flatMap((dir) =>
-    (readdirSync(join(root, dir), { recursive: true }) as string[])
-      .filter(
-        (file) => /\.(ts|js|mjs|html)$/.test(file) && !/\.test\./.test(file),
-      )
-      .flatMap((file) =>
-        readFileSync(join(root, dir, file), "utf8").split("\n"),
-      )
-      .filter((line) => /PNG, JPEG/.test(line)),
-  );
-  assert.ok(lines.length >= 5, lines.join("\n"));
-  for (const line of lines)
-    for (const type of Object.values(contractsShared.imageMimeTypes))
+test("supported files, signatures and image hints agree in the app and CLI", () => {
+  const { imageFile, imageFormatHint, imageMimeTypes, imageType, english } =
+    contractsShared;
+  const samples: Record<keyof typeof imageMimeTypes, number[]> = {
+    png: [137, 80, 78, 71, 13, 10, 26, 10],
+    jpg: [255, 216, 255],
+    webp: [...Buffer.from("RIFF0000WEBP")],
+  };
+  for (const [ext, type] of Object.entries(imageMimeTypes)) {
+    assert.ok(imageFile({ type }));
+    assert.equal(
+      imageType(Uint8Array.from(samples[ext as keyof typeof samples])),
+      ext,
+    );
+    for (const text of [
+      imageFormatHint,
+      english(imageFormatHint),
+      commands.taskNote.options["--image"].help,
+    ])
       assert.ok(
-        line.toUpperCase().includes(type.split("/")[1].toUpperCase()),
-        `${type} missing from: ${line.trim()}`,
+        text.toUpperCase().includes(type.split("/")[1].toUpperCase()),
+        text,
       );
+  }
+  assert.equal(imageFile({ type: "application/pdf" }), false);
+  assert.equal(imageType(new Uint8Array()), undefined);
 });
 
 test("every memo colour, title marker, Work status, deploy state, document state, Task status and PR state has its own style", () => {

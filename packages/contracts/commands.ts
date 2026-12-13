@@ -1,6 +1,7 @@
 import {
   dailyMarkers,
   dailyWidths,
+  imageFormats,
   imageMaxBytes,
   looseDocumentsMax,
   noteColors,
@@ -695,7 +696,7 @@ export const commands = {
         value: "FILE TEXT",
         pair: true,
         repeat: true,
-        help: `Image to attach to the work results (PNG, JPEG, WebP, up to ${imageMaxBytes / 1024 / 1024}MB) and one line on what it shows. If you changed a screen, capture the changed screen and attach it`,
+        help: `Image to attach to the work results (${imageFormats}, up to ${imageMaxBytes / 1024 / 1024}MB) and one line on what it shows. If you changed a screen, capture the changed screen and attach it`,
       },
       "--related": { ...number, repeat: true, help: "Related Task number" },
       "--pr-remove": {

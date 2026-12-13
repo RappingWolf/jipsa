@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { installer, pendingBuild, windows } from "../platform";
-import { fail } from "../contracts";
+import { english, fail, updateReady } from "../contracts";
 
 export function installedBuild(root: string): string {
   return (
@@ -94,6 +94,6 @@ export function update(root: string) {
     update: "ready",
     installed,
     build: latest,
-    next: "Downloaded and prepared the new build. Tell the person, in their language, that after they quit Jipsa it switches to the new build and opens again by itself in a moment, so they should wait instead of opening it themselves. Do not quit Jipsa or end the Jipsa process yourself; that ends every running conversation.",
+    next: `Tell the person in their language: ${english(updateReady)} Do not quit Jipsa or end the Jipsa process yourself; that ends every running conversation.`,
   };
 }

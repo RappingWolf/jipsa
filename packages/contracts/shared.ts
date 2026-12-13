@@ -7,19 +7,30 @@ export const imageMimeTypes = {
 export function imageFile(file: { type: string }) {
   return Object.values<string>(imageMimeTypes).includes(file.type);
 }
-export function imageType(
-  bytes: Uint8Array,
-): keyof typeof imageMimeTypes | undefined {
-  const text = (start: number, end: number) =>
-    String.fromCharCode(...bytes.subarray(start, end));
-  return [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => bytes[i] === byte)
-    ? "png"
-    : bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
-      ? "jpg"
-      : text(0, 4) === "RIFF" && text(8, 12) === "WEBP"
-        ? "webp"
-        : undefined;
+type ImageExtension = keyof typeof imageMimeTypes;
+const imageSignatures: Record<ImageExtension, (bytes: Uint8Array) => boolean> =
+  {
+    png: (bytes) =>
+      [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => bytes[i] === byte),
+    jpg: (bytes) => bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255,
+    webp: (bytes) =>
+      String.fromCharCode(...bytes.subarray(0, 4)) === "RIFF" &&
+      String.fromCharCode(...bytes.subarray(8, 12)) === "WEBP",
+  };
+export function imageType(bytes: Uint8Array) {
+  return (Object.keys(imageMimeTypes) as ImageExtension[]).find((ext) =>
+    imageSignatures[ext](bytes),
+  );
 }
+export const imageFormats = Object.values(imageMimeTypes)
+  .map((type) =>
+    type
+      .split("/")[1]
+      .toUpperCase()
+      .replace(/^WEBP$/, "WebP"),
+  )
+  .join(", ");
+export const imageFormatHint = `${imageFormats} 이미지를 사용하세요`;
 export function bracketedPaste(text: string) {
   return "\x1b[200~" + text + "\x1b[201~";
 }
@@ -121,6 +132,8 @@ export const noteColorNames: Record<NoteColor, string> = {
 export const macroNameMaxLength = 60;
 export const macroDescriptionMaxLength = 160;
 
+export const updateReady =
+  "새 판을 받았습니다. Jipsa를 끄면 새 판으로 다시 열립니다. 직접 다시 열어도 됩니다.";
 export const translations: Record<string, string> = {
   "AI가 일을 관리하고, 유저는 결정합니다.":
     "Your AI manages the work. You make the decisions.",
@@ -832,7 +845,7 @@ export const translations: Record<string, string> = {
   "대화·터미널은 새 창으로 열 수 없습니다":
     "Conversations and terminals cannot open in a new window",
   "목록 너비 조절": "Resize navigation",
-  "업무 없는 대화": "Sessions without work",
+  "업무 없는 대화": "Conversations without a Work",
   "내가 한 말": "What I said",
   "최근 {n}개": "Latest {n}",
   "아직 한 말이 없습니다": "Nothing said yet",
@@ -1109,8 +1122,8 @@ export const translations: Record<string, string> = {
   "새 판을 받지 못했습니다": "Could not get the new build",
   "새 판을 받지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 해 보세요.":
     "Could not get the new build. Check your connection and try again in a moment.",
-  "새 판을 받았습니다. Jipsa를 끄면 잠시 뒤 새 판으로 저절로 다시 켜집니다. 직접 열지 말고 기다려 주세요.":
-    "The new build is ready. After you quit Jipsa, it reopens on the new build by itself in a moment. Wait for it instead of opening it yourself.",
+  [updateReady]:
+    "The new build is ready. After you quit Jipsa, it reopens on the new build automatically. You can also reopen it yourself.",
   무제한: "Unlimited",
   "실시간 기보 기록": "Record step boards live",
   "기보 보관 기간은 1일 이상으로 쓰세요": "Keep step boards for at least 1 day",
@@ -1150,7 +1163,7 @@ export const translations: Record<string, string> = {
   "파일 선택 버튼으로 참고자료를 선택하세요":
     "Choose reference files with the file button",
   "이미지는 {n}MB 이내로 첨부하세요": "Attach images up to {n} MB",
-  "PNG, JPEG, WebP 이미지를 사용하세요": "Use PNG, JPEG or WebP images",
+  [imageFormatHint]: `Use ${imageFormats} images`,
   "지원하지 않는 링크입니다": "Unsupported link",
   "올바른 링크를 사용하세요": "Use a valid link",
   "파일 링크를 연 대화의 작업 폴더가 필요합니다":

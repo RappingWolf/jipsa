@@ -62,6 +62,7 @@ import {
   english,
   errorResult,
   fail,
+  imageFormatHint,
   imageMaxBytes,
   imageType,
   looseDocumentsMax,
@@ -146,7 +147,7 @@ function fromFile<T>(file: string, read: (file: string) => T) {
 }
 function picture(file: string) {
   const bytes = fromFile(file, (path) => readFileSync(path)),
-    ext = imageType(bytes) ?? fail("Images must be PNG, JPEG or WebP: " + file);
+    ext = imageType(bytes) ?? fail(english(imageFormatHint) + ": " + file);
   if (bytes.length > imageMaxBytes)
     fail(`Images must be ${imageMaxBytes / 1024 / 1024}MB or smaller: ` + file);
   return { ext, bytes };

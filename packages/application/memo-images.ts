@@ -8,7 +8,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { fail, imageMaxBytes, imageMimeTypes, imageType } from "../contracts";
+import {
+  fail,
+  imageFormatHint,
+  imageMaxBytes,
+  imageMimeTypes,
+  imageType,
+} from "../contracts";
 
 const named = new RegExp(
   `^([0-9a-f-]{36})-\\d{13}-[0-9a-f]{8}\\.(${Object.keys(imageMimeTypes).join("|")})$`,
@@ -37,7 +43,7 @@ export function memoImages(dataDir: string) {
       if (!(bytes instanceof Uint8Array) || bytes.length > imageMaxBytes)
         fail(`이미지는 ${imageMaxBytes / 1024 / 1024}MB 이내로 첨부하세요`);
       const data = Buffer.from(bytes),
-        ext = imageType(data) ?? fail("PNG, JPEG, WebP 이미지를 사용하세요"),
+        ext = imageType(data) ?? fail(imageFormatHint),
         name = `${id}-${Date.now()}-${randomBytes(4).toString("hex")}.${ext}`;
       mkdirSync(dir, { recursive: true, mode: 0o700 });
       writeFileSync(join(dir, name), data, { flag: "wx", mode: 0o600 });

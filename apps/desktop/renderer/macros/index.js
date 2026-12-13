@@ -9,7 +9,7 @@ import {
   rpc,
   selected,
 } from "../common.js";
-import { agentName } from "../conversations/names.js";
+import { agentName, workTitle } from "../conversations/names.js";
 import { documentWindow } from "../document-window.js";
 import { dock } from "../dock.js";
 import { agents } from "../packages/agents/shared.js";
@@ -203,9 +203,7 @@ export function conversationPicker(workId) {
       .filter(Boolean)
       .join(" · "),
   );
-  const work =
-    listing.works?.find((item) => item.id === workId)?.title ||
-    languageText("업무 없는 대화", "No work");
+  const work = workTitle(workId);
   sessions.forEach((session, at) => {
     const option = new Option(
       ([selected, dock.sid].includes(session.id)
@@ -495,7 +493,6 @@ $("macro-fold").onclick = () => {
 };
 export async function openMacros(initialMacro, prepared) {
   const workId = prepared?.work_id || activeDocumentWork() || null;
-  const work = listing.works?.find((item) => item.id === workId);
   if (workId !== (activeDocumentWork() || null))
     throw Error(
       languageText("먼저 업무를 선택하세요.", "Select a work first."),
@@ -510,15 +507,7 @@ export async function openMacros(initialMacro, prepared) {
     prepared?.title || languageText("AI 매크로", "AI macros"),
   );
   title.id = "macros-title";
-  titles.append(
-    title,
-    element(
-      "p",
-      work?.title ??
-        languageText("업무 없는 대화", "Conversations without a Work"),
-      "muted",
-    ),
-  );
+  titles.append(title, element("p", workTitle(workId), "muted"));
   const close = button("×", () => dialog.close(), "macro-close");
   close.setAttribute("aria-label", languageText("닫기", "Close"));
   heading.append(titles, close);

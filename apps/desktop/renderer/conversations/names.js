@@ -1,8 +1,8 @@
 import { exposeToScripts, listing } from "../common.js";
 import { t } from "../i18n.js";
 import { agents } from "../packages/agents/shared.js";
-export function workTitle(id) {
-  return listing.works?.find((w) => w.id === id)?.title ?? t("업무 없는 대화");
+export function workTitle(id, fallback = t("업무 없는 대화")) {
+  return listing.works?.find((w) => w.id === id)?.title ?? fallback;
 }
 export function conversationPlace(session, work = session.work_id) {
   return workTitle(work) + " › " + sessionTitle(session);
@@ -17,7 +17,9 @@ export function agentOptions() {
     .filter((agent) => agents[agent].cli)
     .map((agent) => new Option(agentName(agent), agent));
 }
-export function sessionTitle(s) {
+export function sessionTitle(s, shellNumber = 0) {
+  if (!agents[s.agent].cli && shellNumber)
+    return s.title || t("터미널") + " " + shellNumber;
   return (
     s.title ||
     (!agents[s.agent].cli

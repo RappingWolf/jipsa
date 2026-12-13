@@ -21,6 +21,7 @@ import {
   spawn,
   spawnSync,
 } from "node:child_process";
+import { english, updateReady } from "../../packages/contracts";
 import { SqliteRepository } from "../../packages/persistence";
 import { pendingBuild } from "../../packages/platform";
 import { within } from "./deadline";
@@ -264,6 +265,7 @@ test(
       );
       const result = JSON.parse(out.stdout);
       assert.deepEqual([result.update, result.build], ["ready", "new"]);
+      assert.ok(result.next.includes(english(updateReady)));
       assert.match(
         result.next,
         /Do not quit Jipsa or end the Jipsa process yourself/,

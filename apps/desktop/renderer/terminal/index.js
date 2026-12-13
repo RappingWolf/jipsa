@@ -16,6 +16,8 @@ import { insertMacroText, macroDestination } from "../macros/index.js";
 import { startedBefore } from "../packages/agents/shared.js";
 import {
   bracketedPaste,
+  imageFile,
+  imageFormatHint,
   imageMaxBytes,
   imageType,
 } from "../packages/contracts/shared.js";
@@ -630,11 +632,11 @@ function attachImages(files) {
   }
   state.inputQueue = state.inputQueue
     .then(async () => {
+      if (!images.every(imageFile)) throw Error(t(imageFormatHint));
       const bytes = await Promise.all(
         images.map(async (file) => new Uint8Array(await file.arrayBuffer())),
       );
-      if (bytes.some((b) => !imageType(b)))
-        throw Error(t("PNG, JPEG, WebP 이미지를 사용하세요"));
+      if (bytes.some((b) => !imageType(b))) throw Error(t(imageFormatHint));
       for (const [i, file] of images.entries()) {
         if (g === generation)
           $("attachment-status").textContent = t("이미지를 준비하고 있습니다…");
@@ -668,7 +670,8 @@ $("terminal-area").addEventListener(
   "paste",
   (event) => {
     const files = Array.from(event.clipboardData?.files || []);
-    if (!files.length || event.target.closest?.(".conversation-memo")) return;
+    if (!files.some(imageFile) || event.target.closest?.(".conversation-memo"))
+      return;
     event.preventDefault();
     event.stopImmediatePropagation();
     attachImages(files);
@@ -683,8 +686,7 @@ $("terminal-area").addEventListener("drop", (event) => {
   event.preventDefault();
   event.stopPropagation();
   const files = Array.from(event.dataTransfer.files);
-  if (files.every((file) => file.type.startsWith("image/")))
-    attachImages(files);
+  if (files.every(imageFile)) attachImages(files);
   else {
     const state = terminalSessions.get(selected);
     if (!state?.ready || state.exited) return;

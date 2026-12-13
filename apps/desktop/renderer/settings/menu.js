@@ -7,6 +7,7 @@ import {
   mac,
   rpc,
 } from "../common.js";
+import { updateReady } from "../packages/contracts/shared.js";
 import { applyDockView } from "../dock.js";
 import { t, uiLanguage } from "../i18n.js";
 import { applyTerminalView } from "../terminal/index.js";
@@ -249,11 +250,7 @@ export function drawSettings() {
     try {
       const result = await rpc("app_update");
       check.replaceWith(
-        t(
-          result.update === "latest"
-            ? "최신 판입니다."
-            : "새 판을 받았습니다. Jipsa를 끄면 잠시 뒤 새 판으로 저절로 다시 켜집니다. 직접 열지 말고 기다려 주세요.",
-        ),
+        t(result.update === "latest" ? "최신 판입니다." : updateReady),
       );
     } catch (e) {
       check.disabled = false;

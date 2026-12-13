@@ -1,5 +1,5 @@
 import { $, element, error, listing, rpc } from "../common.js";
-import { sessionTitle } from "./names.js";
+import { sessionTitle, workTitle } from "./names.js";
 import { agents } from "../packages/agents/shared.js";
 import { activeDocumentWork } from "../documents/index.js";
 import { t } from "../i18n.js";
@@ -50,11 +50,7 @@ function countLink({ menu, more }, label, sessions, cls) {
     row.append(
       element(
         "small",
-        [
-          listing.works?.find((w) => w.id === s.work_id)?.title ??
-            t("업무 없는 대화"),
-          waiting && t("내 차례"),
-        ]
+        [workTitle(s.work_id), waiting && t("내 차례")]
           .filter(Boolean)
           .join(" · "),
       ),
@@ -81,8 +77,7 @@ function lastOpenLink(running) {
       element(
         "small",
         [
-          listing.works?.find((w) => w.id === s.work_id)?.title ??
-            t("업무 없는 대화"),
+          workTitle(s.work_id),
           was === "working" && t("일하던 중에 꺼짐"),
           was === "waiting" && t("내 차례였음"),
         ]

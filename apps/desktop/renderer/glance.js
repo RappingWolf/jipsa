@@ -8,6 +8,7 @@ import {
   listing,
   rpc,
 } from "./common.js";
+import { workTitle } from "./conversations/names.js";
 import { refreshDaily } from "./daily.js";
 import { deployList, shownState } from "./deploys/index.js";
 import { readWorkDocument } from "./documents/index.js";
@@ -119,9 +120,7 @@ const view = () =>
     value.toLocaleDateString(uiLanguage === "en" ? "en-US" : "ko-KR", {
       month: "numeric",
       day: "numeric",
-    }),
-  workTitle = (id) =>
-    listing.works?.find((work) => work.id === id)?.title ?? "";
+    });
 export const glanceTitles = {
   report: "주간 보고",
   prs: "PR 명단",
@@ -396,7 +395,7 @@ function roll() {
     rows = prStates()
       .filter(
         (card) =>
-          workTitle(card.work_id) &&
+          workTitle(card.work_id, "") &&
           card.updated >= since &&
           card.updated <= until,
       )

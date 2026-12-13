@@ -89,7 +89,7 @@ function drawDock() {
         return tab;
       }
       const name = button(
-        s.title || t("터미널") + " " + (shells.indexOf(s) + 1),
+        sessionTitle(s, shells.indexOf(s) + 1),
         () => dockShow(s.id),
         "icon icon-terminal",
       );
