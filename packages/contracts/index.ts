@@ -171,6 +171,7 @@ export function checkedImage(bytes: unknown, file?: string) {
   const ext = imageType(bytes) ?? reject(imageFormatHint);
   return { bytes, ext };
 }
+export const webProtocols: readonly string[] = ["http:", "https:"];
 export const ticketKey = /^[A-Z][A-Z0-9]+-\d+$/;
 export const commitHashMinLength = 7,
   commitHashMaxLength = 40;

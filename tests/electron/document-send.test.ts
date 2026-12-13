@@ -1,5 +1,6 @@
 import { documentSendModes } from "../../packages/documents";
-import { english } from "../../packages/contracts";
+import { english, webProtocols } from "../../packages/contracts";
+import { terminalLinkTarget } from "../../apps/desktop/main/links";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -121,6 +122,13 @@ test("a document sent to another Work arrives as a copy of its latest version or
     const notePath = join(dir, "note.md");
     writeFileSync(notePath, "# note");
     const note = docs.register(here, "review", notePath).document_id;
+    for (const protocol of webProtocols) {
+      const link = protocol + "//example.test/plan";
+      const { refs } = docs.setRefs(here, note, [
+        { kind: "link", value: link, title: "계획" },
+      ]);
+      assert.deepEqual(terminalLinkTarget(refs[0].value), { url: link });
+    }
     docs.setRefs(here, note, [{ kind: "doc", value: plan, title: "" }]);
     assert.deepEqual(
       list.documents(here).find((d) => d.document_id === note)?.refs,

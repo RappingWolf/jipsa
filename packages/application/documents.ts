@@ -15,6 +15,7 @@ import {
   isOneLine,
   isPlainText,
   promptMaxLength,
+  webProtocols,
 } from "../contracts";
 import { tagList, tagName } from "./tags";
 import {
@@ -35,6 +36,14 @@ import {
   DocumentVersion,
 } from "./ports";
 import { compareDocumentText } from "./document-diff";
+function relatedDocumentLink(value: string) {
+  if (!isOneLine(value) || /\s/.test(value)) return false;
+  if (/^jipsa:\/\/.+$/.test(value)) return true;
+  return (
+    webProtocols.some((protocol) => value.startsWith(protocol + "//")) &&
+    URL.canParse(value)
+  );
+}
 function documentKind(value: string): string {
   if (!Object.hasOwn(documentKinds, value))
     fail("문서 종류: " + Object.keys(documentKinds).join(", "), "INVALID_KIND");
@@ -138,12 +147,11 @@ export class WorkDocuments {
           );
         return { kind: "doc" as const, value: ref.value, title };
       }
-      if (
-        ref?.kind === "link" &&
-        typeof ref.value === "string" &&
-        /^(https?|jipsa):\/\/\S+$/.test(ref.value.trim())
-      )
-        return { kind: "link" as const, value: ref.value.trim(), title };
+      if (ref?.kind === "link" && typeof ref.value === "string") {
+        const value = ref.value.trim();
+        if (relatedDocumentLink(value))
+          return { kind: "link" as const, value, title };
+      }
       fail("관련 문서는 문서 ID나 http(s)·jipsa:// 링크로 붙이세요");
     });
     const once = clean.filter(

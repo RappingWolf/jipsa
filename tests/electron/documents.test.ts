@@ -229,6 +229,18 @@ test(
         ).refs.length,
         2,
       );
+      for (const url of [
+        "https://?",
+        "http://example.test:99999",
+        "file:///tmp/x",
+      ]) {
+        assert.equal(
+          cli("related", spec.document_id, "--link", url, "열 수 없는 링크")
+            .status,
+          2,
+          url,
+        );
+      }
       assert.equal(cli("related", spec.document_id, "--doc", "nope").status, 2);
       for (const gone of ["3", "첫째"])
         assert.match(

@@ -2,7 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fail, isOneLine } from "../../../packages/contracts";
+import { fail, isOneLine, webProtocols } from "../../../packages/contracts";
 import { fileLocation } from "../../../packages/terminal";
 
 const wslShare = (path: string) =>
@@ -35,7 +35,7 @@ export function terminalLinkTarget(
     } catch {
       return fail("올바른 링크를 사용하세요");
     }
-    if (["http:", "https:"].includes(url.protocol)) return { url: url.href };
+    if (webProtocols.includes(url.protocol)) return { url: url.href };
     if (
       url.protocol !== "file:" ||
       (url.hostname &&
