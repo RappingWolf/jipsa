@@ -86,6 +86,23 @@ app.whenReady().then(async () => {
       if(style(1).backgroundColor !== dark) throw Error('A shell colour changed');
       term.reset();
       attachHistory(term, '›');
+      term.resize(75, 14);
+      const image = '\x1b[38;2;121;180;249;' + bg + 'm';
+      const files = [1,2,3,4].map(i => image + '\x1b[K  [Image #' + i + ']\x1b[0m\r\n').join('');
+      await render(row('') + files + row('') +
+        row(text + '\x1b[1;2m› \x1b[22m질문 ' + image + '[Image #5]') +
+        row('') + '\r\n' + image + '  example\x1b[0m');
+      const attachments = [...rows].flatMap(row => [...row.children])
+        .filter(span => span.textContent.includes('[Image #'));
+      if ([0,1,2,3,4,5,6,7].some(i => style(i).backgroundColor === dark) ||
+          attachments.length !== 5 || attachments.some(s => getComputedStyle(s).color !== 'rgb(28, 100, 200)'))
+        throw Error('Codex listed and inline attachments must use the light prompt palette');
+      if (rows[6].firstElementChild.style.color)
+        throw Error('The dim prompt must inherit the terminal foreground');
+      if (style(9).backgroundColor !== dark || style(9).color !== 'rgb(121, 180, 249)')
+        throw Error('Unrelated command output in the same colours was changed');
+      term.reset();
+      term.resize(50, 8);
       await render(content);
       const check = () => {
         if ([0,1,2,3].some(i => style(i).backgroundColor === dark))

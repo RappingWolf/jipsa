@@ -38,10 +38,15 @@ export function terminalTheme() {
 // query times out. Only adjust submitted prompts, never the underlying PTY.
 export function attachCodexHistory(term, prompt) {
   const grid = term.element.querySelector(".xterm-rows");
-  const grey = (value) => `rgb(${value}, ${value}, ${value})`;
-  const background = 68;
-  const fill = grey(background),
-    ink = grey(238);
+  const rgb = (value) =>
+    `rgb(${value >> 16}, ${(value >> 8) & 255}, ${value & 255})`;
+  const background = 0x444444,
+    attachment = 0x79b4f9;
+  const fill = rgb(background);
+  const foreground = new Map([
+    [rgb(0xeeeeee), ""],
+    [rgb(attachment), "rgb(28, 100, 200)"],
+  ]);
   // Codex truncates each channel after mixing in 2% black on a light surface.
   const channels = ["r", "g", "b"].map((c) => `round(down, ${c} * 0.98, 1)`);
   const historyFill = `rgb(from var(--surface) ${channels.join(" ")})`;
@@ -52,9 +57,14 @@ export function attachCodexHistory(term, prompt) {
     const rowAt = (y) => {
       const line = buffer.getLine(y);
       const cell = line?.getCell(0);
-      if (cell?.getBgColor() !== background * 0x010101) return;
+      if (cell?.getBgColor() !== background) return;
       const text = cell.getChars();
       if (text === prompt && cell.isDim()) return "prompt";
+      if (
+        cell.getFgColor() === attachment &&
+        /^\s+\[Image #\d+\]$/.test(line.translateToString(true))
+      )
+        return "prompt";
       if (line.isWrapped || !text.trim()) return "padding";
     };
     let y = buffer.viewportY;
@@ -72,7 +82,8 @@ export function attachCodexHistory(term, prompt) {
       for (const { style } of grid.children[i].children) {
         if (style.backgroundColor !== fill) continue;
         style.backgroundColor = historyFill;
-        if (style.color === ink) style.color = "var(--ink)";
+        const color = foreground.get(style.color);
+        if (color !== undefined) style.color = color;
       }
     }
   }).observe(grid, { childList: true, subtree: true });
