@@ -846,6 +846,10 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           $('alert').hidden=true;$('terminal-open').click();
           await until(()=>!$('alert').hidden,'opening without the CLI showed no error');
           await until(()=>!$('terminal-closed').hidden&&!$('terminal-open').hidden,'after a failed open the open button is gone');
+          const starting=dockOpenSession(side.id,true);
+          await dockHide(side.id,true);
+          await starting.then(opened,()=>{});
+          assert(!dock.sid&&!dock.term&&$('dock-closed').hidden,'a failed launch must not reopen a side conversation closed while waiting');
           await dockOpenSession(side.id,true).then(opened,()=>{});
           assert(dock.sid===side.id&&!dock.term&&!$('dock-closed').hidden,'a side conversation that could not start shows no open button');
           await dockHide(side.id);await rpc('session_delete',{session:side.id});

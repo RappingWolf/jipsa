@@ -248,9 +248,10 @@ function dockFit() {
   dock.timer = setTimeout(() => fitTerminal(dock), 300);
 }
 async function dockShow(sid, start = false) {
+  const s = listing.sessions.find((item) => item.id === sid);
+  if (!s) return;
   dock.controller?.abort();
   dock.term?.dispose();
-  let s = listing.sessions.find((item) => item.id === sid);
   $("dock-empty").hidden = true;
   $("dock-closed").hidden =
     !agents[s.agent].cli || s.runtime === "running" || start;
@@ -273,6 +274,7 @@ async function dockShow(sid, start = false) {
     term,
     scroll,
     cursor: 0,
+    runtimeId: s.terminal_id,
     ready: s.runtime !== "running",
     resizeQueue: Promise.resolve(),
   };
@@ -298,20 +300,21 @@ async function dockShow(sid, start = false) {
   const controller = new AbortController();
   Object.assign(dock, { sid, term, addon, scroll, controller });
   if (s.runtime !== "running") {
-    await rpc(startedBefore(s) ? "resume" : "launch", {
+    const launched = await rpc(startedBefore(s) ? "resume" : "launch", {
       session: sid,
       cols: term.cols,
       rows: term.rows,
       permission: permissionKept(s) || null,
       colors: terminalColors(),
     }).catch(async (e) => {
-      if (agents[s.agent].cli) await dockShow(sid);
+      if (!controller.signal.aborted && agents[s.agent].cli)
+        await dockShow(sid);
       throw e;
     });
+    state.runtimeId = launched.session.terminal_id;
     await refresh();
-    s = listing.sessions.find((item) => item.id === sid);
+    if (controller.signal.aborted) return;
   }
-  state.runtimeId = s.terminal_id;
   term.onResize(() => tellSize(state, error));
   drawDock();
   term.focus();
