@@ -125,10 +125,7 @@ function paper(n, whole, run) {
   if (i >= 0)
     head.append(
       number(i),
-      element(
-        "span",
-        stepBoardSentence(stepBoardState.boards[k].steps[i], false),
-      ),
+      element("span", stepBoardSentence(stepBoardState.boards[k].steps[i])),
     );
   else head.append(element("span", k < 0 || n.step ? n.place : whole));
   head.append(
@@ -199,7 +196,7 @@ function compose(b, step) {
       color: noteColors[0],
       place:
         `${boardName(k)} · ${question(b).slice(0, 60)}` +
-        (step ? ` · ${i + 1}. ${stepBoardSentence(step, false)}` : ""),
+        (step ? ` · ${i + 1}. ${stepBoardSentence(step)}` : ""),
     },
   });
 }
@@ -274,8 +271,7 @@ function found() {
     const rows = favorites().map(([k, i, step]) => {
       const row = button("", () => stepBoardGo(k, i), "step-board-found-row");
       row.append(element("span", "★", "step-board-star-mark"));
-      if (step)
-        row.append(number(i), element("b", stepBoardSentence(step, false)));
+      if (step) row.append(number(i), element("b", stepBoardSentence(step)));
       else
         row.append(
           element("b", boardName(k) + languageText(" 전체", " (whole)")),

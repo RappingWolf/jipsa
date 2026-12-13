@@ -9,8 +9,7 @@ import {
   stepBoardEnd,
   stepBoardEnding,
   stepBoardFailColor,
-  stepBoardFailed,
-  stepBoardSpan,
+  stepBoardGroup,
   stepBoardKinds,
   stepBoardLines,
   stepBoardNow,
@@ -178,17 +177,8 @@ export const stepBoardView = (() => {
     if (tile.kind === "start") return { on: true, status: "done", items: [] };
     if (tile.kind === "turn")
       return { on: T >= b.answered, status: "done", items: [] };
-    const items = tile.items.filter((x) => T >= x.started);
-    if (!items.length) return { on: false };
-    const last = items.at(-1);
-    return {
-      on: true,
-      status:
-        last.ended === null || T < last.ended || stepBoardAgentBusy(last)
-          ? "run"
-          : "done",
-      items,
-    };
+    const group = stepBoardGroup(tile.items, T);
+    return { on: group.items.length > 0, ...group };
   }
   function face(tile, state) {
     if (tile.kind === "start")
@@ -219,7 +209,7 @@ export const stepBoardView = (() => {
         band: languageText(...type.doing),
         art: type.art,
       };
-    if (state.items.some(stepBoardFailed))
+    if (state.status === "fail")
       return {
         kind: "fail",
         color: stepBoardFailColor,
@@ -405,7 +395,7 @@ export const stepBoardView = (() => {
       ).textContent = "★";
     }
   }
-  function caption(tile, state, b, T) {
+  function caption(tile, state, b) {
     if (tile.kind === "turn") {
       const next = stepBoardState.boards[stepBoardState.boards.indexOf(b) + 1];
       if (next) {
@@ -416,9 +406,7 @@ export const stepBoardView = (() => {
         const gap = duration(stepBoardNow() - b.answered);
         return languageText(`${gap}째 기다림`, `Waiting ${gap}`);
       }
-      return stepBoardState.agent
-        ? stepBoardClock(b.answered)
-        : languageText("답 없음", "No reply");
+      return stepBoardClock(b.answered);
     }
     const first = state.items[0],
       last = state.items.at(-1);
@@ -427,15 +415,10 @@ export const stepBoardView = (() => {
     const number = languageText(`${n}번`, `#${n}`);
     if (first.agent && first.agent.ended === null && !stepBoardAgentBusy(first))
       return number + languageText(" · 멈춤", " · stopped");
-    const took = state.items.reduce((total, item) => {
-      const span = stepBoardSpan(item);
-      const at = item.agent ? (stepBoardState.time ?? stepBoardNow()) : T;
-      return total + Math.max(0, Math.min(span.ended ?? at, at) - span.started);
-    }, 0);
     return (
       number +
       " · " +
-      duration(took) +
+      duration(state.elapsed) +
       (state.status === "run" ? languageText("째", "") : "")
     );
   }
@@ -444,9 +427,8 @@ export const stepBoardView = (() => {
     for (let k = 1; k <= on; k++) {
       const prev = tiles[k - 1],
         tile = tiles[k];
-      const prevEnd =
-        prev.kind === "start" ? b.asked : prev.items.at(-1)?.ended;
-      const begin = tile.kind === "turn" ? b.answered : tile.items[0].started;
+      const prevEnd = prev.kind === "start" ? b.asked : prev.ended;
+      const begin = tile.kind === "turn" ? b.answered : tile.started;
       if (prevEnd == null || begin - prevEnd < 8) continue;
       const a = points[k - 1],
         c = points[k];
@@ -516,7 +498,7 @@ export const stepBoardView = (() => {
       tile.g.classList.toggle("selected", stepBoardState.pick?.tile === k);
       tile.g.classList.toggle("wait", waiting);
       if (tile.caption) {
-        const text = caption(tile, state, b, T);
+        const text = caption(tile, state, b);
         if (text !== tile.captionText) {
           tile.captionText = text;
           fit(tile.caption, text, tileWidth + 18);

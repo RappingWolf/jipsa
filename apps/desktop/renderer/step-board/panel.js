@@ -9,19 +9,22 @@ import { stepBoardBoardSign, stepBoardMark, stepBoardMarked } from "./notes.js";
 import { stepBoardDraw, stepBoardShowAgent } from "./index.js";
 import {
   stepBoardAgentWords,
+  stepBoardAnswered,
   stepBoardBetween,
   stepBoardClip,
   stepBoardClock,
   stepBoardCurrent,
+  stepBoardCursor,
   stepBoardEnd,
   stepBoardFailColor,
-  stepBoardFailed,
+  stepBoardGroup,
   stepBoardIcon,
   stepBoardIndex,
   stepBoardKinds,
   stepBoardLines,
   stepBoardName,
   stepBoardNow,
+  stepBoardProgress,
   stepBoardSentence,
   stepBoardSession,
   stepBoardSpan,
@@ -41,6 +44,8 @@ export function stepBoardChips() {
     stepBoardState.boards.map((b) => [
       b.asked,
       b.answered,
+      stepBoardStatus(b),
+      stepBoardWaiting(b),
       b.question,
       stepBoardBoardSign(b),
     ]),
@@ -104,26 +109,17 @@ export function stepBoardGo(k, i = null) {
   if (i !== null) stepBoardSeekStep(i);
   stepBoardDraw();
 }
+let stripBoard;
 export function stepBoardStrip(b, picked) {
   const start = b.asked,
     end = stepBoardEnd(b),
     span = Math.max(1, end - start),
     T = stepBoardTime(b);
   const host = $("step-board-segments");
-  if (
-    host.dataset.key !==
-    `${stepBoardState.session}|${stepBoardIndex()}|${b.steps.length}`
-  ) {
-    host.dataset.key = `${stepBoardState.session}|${stepBoardIndex()}|${b.steps.length}`;
+  if (stripBoard !== b) {
+    stripBoard = b;
     host.replaceChildren(
-      ...b.steps.map((step, i) => {
-        const seg = button("", () => stepBoardSeekStep(i), "");
-        seg.title = stepBoardSentence(step, step.ended === null);
-        seg.style.background = stepBoardFailed(step)
-          ? stepBoardFailColor
-          : stepBoardKinds[step.kind].color;
-        return seg;
-      }),
+      ...b.steps.map((_, i) => button("", () => stepBoardSeekStep(i), "")),
     );
   }
   [...host.children].forEach((seg, i) => {
@@ -131,9 +127,18 @@ export function stepBoardStrip(b, picked) {
       left = ((step.started - start) / span) * 100,
       right =
         (((step.ended ?? Math.min(T, stepBoardNow())) - start) / span) * 100;
+    const progress = stepBoardProgress(step, T);
+    if (seg.dataset.progress !== progress) {
+      seg.dataset.progress = progress;
+      seg.title = stepBoardSentence(step, progress);
+      seg.style.background =
+        progress === "fail"
+          ? stepBoardFailColor
+          : stepBoardKinds[step.kind].color;
+    }
     seg.style.left = `${Math.min(99.4, left)}%`;
     seg.style.width = `${Math.max(0.6, right - left)}%`;
-    seg.classList.toggle("future", T < step.started);
+    seg.classList.toggle("future", progress === "future");
     seg.classList.toggle("selected", picked?.i === i);
   });
   $("step-board-head").style.left =
@@ -279,11 +284,13 @@ function stepBoardBox(label, text, open) {
       ]
     : [box];
 }
-function stepBoardStepCard(b, step) {
+function stepBoardStepCard(b, step, T) {
   const card = [];
-  const running = step.ended === null && stepBoardTime(b) >= step.started;
+  const progress = stepBoardProgress(step, T);
+  if (progress === "future") return card;
   const span = stepBoardSpan(step),
-    failed = !running && stepBoardFailed(step),
+    running = progress === "run",
+    failed = progress === "fail",
     [what, whatEn] = stepBoardKinds[step.kind].what,
     [verb, verbEn] = running
       ? stepBoardKinds[step.kind].doing
@@ -311,20 +318,20 @@ function stepBoardStepCard(b, step) {
         : step.path || stepBoardName(step);
   if (sub) named.append(element("small", sub));
   const state = step.agent
-    ? stepBoardAgentWords[step.agent.state]
+    ? stepBoardAgentWords[running ? "working" : step.agent.state]
     : running
       ? ["진행 중", "In progress"]
       : failed
         ? ["실패", "Failed"]
         : ["끝남", "Done"];
   head.append(
-    element("span", stepBoardIcon(step, running), "step-board-face"),
+    element("span", stepBoardIcon(step, progress), "step-board-face"),
     named,
     element(
       "span",
-      `${languageText(...state)} · ${stepBoardBetween(span.started, span.ended ?? stepBoardNow())}${span.ended === null ? languageText("째", "") : ""}`,
+      `${languageText(...state)} · ${stepBoardBetween(span.started, running ? stepBoardCursor(step, T) : span.ended)}${running ? languageText("째", "") : ""}`,
       "step-board-pill " +
-        (step.agent?.state === "working" || (!step.agent && running)
+        (running
           ? "run"
           : failed
             ? "fail"
@@ -341,7 +348,7 @@ function stepBoardStepCard(b, step) {
   card.push(
     element(
       "div",
-      (prevEnd == null
+      (prevEnd == null || prevEnd > step.started
         ? languageText(`${start} 시작`, `Started ${start}`)
         : step.i === 0
           ? languageText(
@@ -373,14 +380,11 @@ function stepBoardStepCard(b, step) {
         step.title.split("\n").length > 4 && show(step.title),
       ),
     );
-  const detail = step.agent ? null : stepBoardState.details.get(step.id);
-  if (
-    !step.agent &&
-    step.ended !== null &&
-    !stepBoardState.details.has(step.id)
-  )
+  const detail =
+    step.agent || running ? null : stepBoardState.details.get(step.id);
+  if (detail === undefined && !stepBoardState.details.has(step.id))
     stepBoardDetail(step);
-  if (detail === undefined && step.ended !== null)
+  if (detail === undefined)
     card.push(
       element("div", languageText("불러오는 중…", "Loading…"), "muted"),
     );
@@ -440,24 +444,38 @@ function stepBoardStepCard(b, step) {
   card.push(actions);
   return card;
 }
-function stepBoardGroupCard(tile) {
-  const first = tile.items[0];
-  const took = tile.items.reduce((n, x) => n + (x.ended - x.started), 0);
+function stepBoardRow(step, T, entry) {
+  const progress = stepBoardProgress(step, T);
+  const { started, ended } = stepBoardSpan(step);
+  const start = stepBoardClock(started);
+  const time =
+    progress === "future"
+      ? start
+      : progress === "run"
+        ? `${start} · ⏱ ${stepBoardBetween(started, stepBoardCursor(step, T))}${languageText("째", "")}`
+        : `${start} → ${stepBoardClock(ended)} · ⏱ ${stepBoardBetween(started, ended)}`;
+  entry.append(
+    `${stepBoardIcon(step, progress)} ${stepBoardSentence(step, progress)}`,
+    element("small", time),
+  );
+  const li = element("li");
+  li.classList.toggle("future", progress === "future");
+  li.classList.toggle("bad", progress === "fail");
+  li.append(entry);
+  return li;
+}
+function stepBoardGroupCard(tile, T) {
+  const { items, status, elapsed } = stepBoardGroup(tile.items, T);
+  const first = items[0];
+  if (!first) return [];
   const list = element("ol", undefined, "step-board-steps");
   tile.items.forEach((item, j) => {
-    const entry = button(
-      `${stepBoardIcon(item, false)} ${stepBoardSentence(item, false)}`,
-      () => stepBoardPick({ ...stepBoardState.pick, item: j }),
+    const entry = button("", () =>
+      item.started > T
+        ? stepBoardSeekStep(item.i)
+        : stepBoardPick({ ...stepBoardState.pick, item: j }),
     );
-    entry.append(
-      element(
-        "small",
-        `${stepBoardClock(item.started)} → ${stepBoardClock(item.ended)} · ⏱ ${stepBoardBetween(item.started, item.ended)}`,
-      ),
-    );
-    const li = element("li");
-    li.append(entry);
-    list.append(li);
+    list.append(stepBoardRow(item, T, entry));
   });
   return [
     element(
@@ -473,16 +491,20 @@ function stepBoardGroupCard(tile) {
       "muted",
     ),
     stepBoardTimes([
-      [languageText("시작", "Started"), stepBoardClock(first.started)],
-      [languageText("끝", "Ended"), stepBoardClock(tile.items.at(-1).ended)],
-      [languageText("걸린 시간", "Took"), duration(took)],
+      [languageText("시작", "Started"), stepBoardClock(tile.started)],
+      [
+        languageText("끝", "Ended"),
+        status === "run" || items.length < tile.items.length
+          ? "—"
+          : stepBoardClock(tile.ended),
+      ],
+      [languageText("걸린 시간", "Took"), duration(elapsed)],
     ]),
     list,
   ];
 }
-function stepBoardTalk(b) {
-  const T = stepBoardTime(b),
-    me = element("div", undefined, "step-board-me"),
+function stepBoardTalk(b, T, showAnswer) {
+  const me = element("div", undefined, "step-board-me"),
     label = element(
       "small",
       stepBoardState.agent
@@ -544,7 +566,7 @@ function stepBoardTalk(b) {
       element("div", said.text, "step-board-said"),
     );
   const talk = [me];
-  if (b.answer && b.answered !== null && T >= b.answered) {
+  if (showAnswer) {
     const reply = element("div", undefined, "step-board-reply");
     reply.append(
       element("small", languageText("AI 답", "AI answer")),
@@ -554,69 +576,49 @@ function stepBoardTalk(b) {
   }
   return talk;
 }
+let panelBoard;
 export function stepBoardPanel(b, picked) {
   const T = stepBoardTime(b);
-  const live =
-    stepBoardStatus(b) === "live" ||
-    stepBoardWaiting(b) ||
-    stepBoardState.playing ||
-    stepBoardState.time !== null;
+  const showAnswer = stepBoardAnswered(b) && T >= b.answered;
   const key = JSON.stringify([
     stepBoardState.session,
     stepBoardIndex(),
     stepBoardState.pick,
-    b.steps.length,
-    b.answered,
+    showAnswer,
     (b.said ?? []).filter((s) => T >= s.at).length,
-    b.steps.filter((s) => T >= s.started).length,
-    b.steps.filter((s) => s.ended !== null && T >= s.ended).length,
-    live ? Math.floor(stepBoardNow()) : 0,
+    b.steps.map((s) => stepBoardProgress(s, T)),
+    Math.floor(
+      stepBoardState.time ??
+        (b.steps.some((s) => s.agent?.state === "working")
+          ? stepBoardNow()
+          : T),
+    ),
     stepBoardState.details.size,
   ]);
-  if (key === stepBoardState.panel) return;
+  if (panelBoard === b && key === stepBoardState.panel) return;
+  panelBoard = b;
   stepBoardState.panel = key;
   const tile = stepBoardState.pick
     ? stepBoardTiles(b, stepBoardSession()?.cwd || "")[stepBoardState.pick.tile]
     : null;
-  $("step-board-talk").replaceChildren(...stepBoardTalk(b));
-  $("step-board-detail").replaceChildren(
-    ...(picked
-      ? stepBoardStepCard(b, picked)
-      : tile
-        ? stepBoardGroupCard(tile)
-        : []),
-  );
-  $("step-board-detail").hidden = !picked && !tile;
+  $("step-board-talk").replaceChildren(...stepBoardTalk(b, T, showAnswer));
+  const detail = picked
+    ? stepBoardStepCard(b, picked, T)
+    : tile
+      ? stepBoardGroupCard(tile, T)
+      : [];
+  $("step-board-detail").replaceChildren(...detail);
+  $("step-board-detail").hidden = !detail.length;
   drawBoardAsk();
   $("step-board-steps").replaceChildren(
     ...b.steps.map((step, i) => {
-      const running = step.ended === null && T >= step.started;
       const entry = button(
         "",
         () => stepBoardSeekStep(i),
         picked?.i === i ? "selected" : "",
       );
-      const number = element("span", String(i + 1), "step-board-n");
-      entry.append(
-        number,
-        `${stepBoardIcon(step, running)} ${stepBoardSentence(step, running)}`,
-      );
-      const span = stepBoardSpan(step);
-      entry.append(
-        element(
-          "small",
-          span.ended === null
-            ? `${stepBoardClock(span.started)} · ⏱ ${stepBoardBetween(span.started, stepBoardNow())}${languageText("째", "")}`
-            : `${stepBoardClock(span.started)} → ${stepBoardClock(span.ended)} · ⏱ ${stepBoardBetween(span.started, span.ended)}`,
-        ),
-      );
-      const li = element(
-        "li",
-        undefined,
-        [T < step.started && "future", stepBoardFailed(step) && "bad"]
-          .filter(Boolean)
-          .join(" ") || undefined,
-      );
+      entry.append(element("span", String(i + 1), "step-board-n"));
+      const li = stepBoardRow(step, T, entry);
       const marked = stepBoardMarked(step),
         mark = button(
           marked ? "★" : "☆",
@@ -625,7 +627,7 @@ export function stepBoardPanel(b, picked) {
         );
       mark.setAttribute("aria-pressed", String(marked));
       mark.title = languageText("즐겨찾기", "Favorite");
-      li.append(entry, mark);
+      li.append(mark);
       return li;
     }),
   );
@@ -685,21 +687,28 @@ function stepBoardViewer(step, detail) {
   } else
     lines.forEach((line, k) => row("", (detail.start ?? 1) + k, "", "", line));
   body.replaceChildren(...rows);
-  $("step-board-viewer-title").textContent = `${stepBoardIcon(step, false)} ${
-    step.assignee
-      ? languageText(`${step.assignee}에게 맡김`, `Handed to ${step.assignee}`)
-      : stepBoardClip(
-          step.kind === "agent" ? stepBoardName(step) : step.path || step.title,
-          160,
-        )
-  }`;
+  const progress = stepBoardProgress(step, stepBoardTime(stepBoardCurrent()));
+  $("step-board-viewer-title").textContent =
+    `${stepBoardIcon(step, progress)} ${
+      step.assignee
+        ? languageText(
+            `${step.assignee}에게 맡김`,
+            `Handed to ${step.assignee}`,
+          )
+        : stepBoardClip(
+            step.kind === "agent"
+              ? stepBoardName(step)
+              : step.path || step.title,
+            160,
+          )
+    }`;
   $("step-board-viewer-sub").textContent =
     step.kind === "read" && detail.start
       ? languageText(
           `${detail.start}~${detail.start + lines.length - 1}줄${detail.total ? ` · 파일 전체 ${detail.total}줄` : ""} · ${stepBoardClock(step.ended)}에 읽은 내용`,
           `Lines ${detail.start}–${detail.start + lines.length - 1}${detail.total ? ` of ${detail.total}` : ""} · read at ${stepBoardClock(step.ended)}`,
         )
-      : `${stepBoardSentence(step, false)} · ${stepBoardClock(step.ended)}`;
+      : `${stepBoardSentence(step, progress)} · ${stepBoardClock(progress === "run" ? step.started : step.ended)}`;
   $("step-board-viewer-foot").textContent =
     languageText(
       "기록에 남은 그대로입니다. 지금 파일과 다를 수 있습니다. ",

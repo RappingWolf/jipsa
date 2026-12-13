@@ -172,6 +172,46 @@ if (!process.argv.includes("--print")) {
           assert($('step-board-talk').querySelector('.step-board-me')&&![...$('step-board-talk').querySelectorAll('button')].some(b=>/터미널/.test(b.textContent)),'the step board question has no show-in-terminal link');
           await rpc('stop');
         })()`);
+        await js(`(async()=>{${wait}
+          const {stepBoardDraw}=await import('./step-board/index.js');
+          const {stepBoardKinds,stepBoardClock}=await import('./step-board/model.js');
+          const saved={...stepBoardState},board=$('step-board-svg'),rows=$('step-board-steps'),detail=$('step-board-detail');
+          const command=(id,started,ended,ok)=>({id,kind:'command',title:'echo '+id,started,ended,ok});
+          const replay=(record,time,pick=null)=>{
+            Object.assign(stepBoardState,{boards:[record],index:0,time,pick,state:null,playing:false});
+            stepBoardDraw();
+          };
+          const record={asked:0,question:'Replay',answered:12,answer:'Done',steps:[command('A',1,9,true),command('B',2,3,true)]};
+          stepBoardState.details=new Map([['A',{text:'output A'}]]);
+          replay(record,1.5);
+          assert(rows.children[1].textContent.includes('시작 전')&&!rows.textContent.includes('✅'),'commands do not show a result before starting');
+          replay(record,4,{tile:1});
+          assert(board.querySelector('.step-board-tile.run')?.textContent.includes('2개'),'a short parallel command cannot finish the tile while the first command runs');
+          assert(rows.children[0].textContent.includes('실행 중')&&rows.children[1].textContent.includes('실행함'),'the list follows each command at the replay cursor');
+          assert(detail.querySelector('li')?.textContent.includes('실행 중')&&detail.querySelector('.step-board-times').textContent.includes('3초'),'the expanded group counts overlapping time once');
+          replay(record,4,{tile:1,item:0});
+          assert(detail.querySelector('.step-board-pill.run')&&!detail.textContent.includes('output A'),'the picked step is running and its result is still hidden');
+          const band=stepBoardKinds.command.band;
+          stepBoardKinds.command.band=['실행 확인','Verified'];
+          replay(record,9,{tile:1,item:0});
+          assert(board.querySelector('.step-board-tile.win')?.textContent.includes(stepBoardKinds.command.band[0])&&detail.textContent.includes('output A'),'the final command ends at its own time and uses the command label');
+          stepBoardKinds.command.band=band;
+          replay(record,9,{tile:1});
+          assert(detail.querySelector('.step-board-times').textContent.includes(stepBoardClock(9))&&detail.querySelector('.step-board-times').textContent.includes('8초'),'the group ends at the last result');
+          replay(record,2,{tile:1,item:0});
+          assert(board.querySelector('.step-board-tile.run')&&!detail.textContent.includes('output A'),'seeking backwards restores the running state and hides the result');
+          const failed={...record,steps:[command('A',1,9,false),record.steps[1]]};
+          replay(failed,4);
+          assert(board.querySelector('.step-board-tile.run')&&!rows.querySelector('.bad')&&$('step-board-segments').firstChild.title.includes('실행 중'),'replay does not reveal a future failure');
+          replay(failed,9);
+          assert(board.querySelector('.step-board-tile.fail')&&rows.querySelector('.bad'),'a failed command marks the finished group');
+          replay(record,12);
+          assert(board.textContent.includes('답변 완료')&&!board.textContent.includes('답 없음'),'a real answer is not labelled as missing');
+          replay({...record,answer:null},12);
+          assert(!board.querySelector('.step-board-tile.turn')&&!$('step-board-talk').querySelector('.step-board-reply')&&!$('step-board-chips').textContent.includes('✓'),'a cancelled prompt has no answer turn or completion mark');
+          Object.assign(stepBoardState,saved);
+          stepBoardDraw();
+        })()`);
         const first = asked()[0];
         check(
           JSON.stringify(first.args.slice(0, 5)) ===
@@ -637,13 +677,14 @@ if (!process.argv.includes("--print")) {
             dir,
             checks: [
               "board drawing follows the theme",
+              "replay keeps overlapping commands running until the last result and distinguishes a cancelled prompt from an answer",
               "ask box follows the board and the picked step",
               "fork runs read-only without saving the copy",
               "prompt carries the board, step, question and transcript",
               "answer rendered as markdown",
               "asking again keeps earlier answers and passes them along",
               "each board and step keeps its own question draft",
-              "the question links to its line in the conversation terminal, except in the separate board window",
+              "neither step board window shows a terminal link",
               "separate board window asks too",
               "a web link in the separate board window opens in the browser",
               "my questions list jumps to its board; favorite steps and boards are listed, jump to their place and stay after a reload",

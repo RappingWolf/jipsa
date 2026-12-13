@@ -184,24 +184,56 @@ export const stepBoardSpan = (step) =>
     ? step.agent
     : step;
 export const stepBoardFailColor = "#e0574f";
-export const stepBoardFailed = (step) => step.ok === false;
-export function stepBoardSentence(step, running) {
+export function stepBoardProgress(step, at) {
+  if (at < step.started) return "future";
+  if (step.ended === null || at < step.ended || stepBoardAgentBusy(step))
+    return "run";
+  return step.ok === false ? "fail" : "done";
+}
+export const stepBoardCursor = (step, at) =>
+  step.agent ? (stepBoardState.time ?? stepBoardNow()) : at;
+export function stepBoardGroup(steps, at) {
+  const items = steps.filter((item) => item.started <= at);
+  const ordered =
+    items.length > 1 ? items.toSorted((a, b) => a.started - b.started) : items;
+  let status = "done",
+    elapsed = 0,
+    through = -Infinity;
+  for (const item of ordered) {
+    const progress = stepBoardProgress(item, at);
+    if (progress === "run" || (progress === "fail" && status !== "run"))
+      status = progress;
+    const span = stepBoardSpan(item);
+    const end = Math.min(span.ended ?? Infinity, stepBoardCursor(item, at));
+    elapsed += Math.max(0, end - Math.max(through, span.started));
+    through = Math.max(through, end);
+  }
+  return { items, status, elapsed };
+}
+export function stepBoardSentence(
+  step,
+  progress = stepBoardProgress(step, Infinity),
+) {
+  const name = stepBoardClip(stepBoardName(step), 48);
+  if (progress === "future")
+    return name + languageText(" · 시작 전", " · not started");
+  const running = progress === "run";
   const [ko, en] = running
     ? stepBoardKinds[step.kind].doing
     : stepBoardKinds[step.kind].done;
-  const name = stepBoardClip(stepBoardName(step), 48);
   if (step.agent)
-    return `${name} · 🤖 ${languageText(...stepBoardAgentWords[step.agent.state])}`;
+    return `${name} · 🤖 ${languageText(...stepBoardAgentWords[running ? "working" : step.agent.state])}`;
   const failed =
-    !running && stepBoardFailed(step)
-      ? languageText(" · 실패", " · failed")
-      : "";
+    progress === "fail" ? languageText(" · 실패", " · failed") : "";
   return languageText(`${name} ${ko}`, `${en} ${name}`) + failed;
 }
-export function stepBoardIcon(step, running) {
-  if (!running && stepBoardFailed(step)) return "💥";
+export function stepBoardIcon(
+  step,
+  progress = stepBoardProgress(step, Infinity),
+) {
+  if (progress === "fail") return "💥";
   const kind = stepBoardKinds[step.kind];
-  return !running && kind.success ? kind.success.icon : kind.icon;
+  return progress === "done" && kind.success ? kind.success.icon : kind.icon;
 }
 function stepBoardPlace(step, cwd) {
   if (stepBoardKinds[step.kind].place)
@@ -237,8 +269,10 @@ export const stepBoardVisible = () =>
   $("document-split").dataset.view !== "conversation";
 const stepBoardNext = (b) =>
   stepBoardState.boards[stepBoardState.boards.indexOf(b) + 1] || null;
+export const stepBoardAnswered = (b) =>
+  b.answered !== null && !!b.answer?.trim();
 export function stepBoardStatus(b) {
-  if (b.answered !== null) return "done";
+  if (b.answered !== null) return stepBoardAnswered(b) ? "done" : "stopped";
   if (stepBoardNext(b)) return "continued";
   const alive = stepBoardState.agent
     ? stepBoardState.agent.state === "working"
@@ -278,7 +312,7 @@ export function stepBoardWaiting(b) {
   return (
     !stepBoardState.agent &&
     b === stepBoardState.boards.at(-1) &&
-    b.answered !== null &&
+    stepBoardAnswered(b) &&
     stepBoardState.state === "waiting"
   );
 }
@@ -292,15 +326,22 @@ export function stepBoardTiles(b, cwd) {
       last.kind === "step" &&
       step.ended !== null &&
       stepBoardKinds[step.kind].grouped &&
-      last.items.every(
-        (x) =>
-          x.kind === step.kind && x.place === item.place && x.ended !== null,
-      )
-    )
+      last.ended !== null &&
+      last.items[0].kind === step.kind &&
+      last.items[0].place === item.place
+    ) {
       last.items.push(item);
-    else tiles.push({ kind: "step", items: [item] });
+      last.started = Math.min(last.started, item.started);
+      last.ended = Math.max(last.ended, item.ended);
+    } else
+      tiles.push({
+        kind: "step",
+        items: [item],
+        started: item.started,
+        ended: item.ended,
+      });
   });
-  if (b.answered !== null) tiles.push({ kind: "turn", items: [] });
+  if (stepBoardAnswered(b)) tiles.push({ kind: "turn", items: [] });
   return tiles;
 }
 exposeToScripts({}, { stepBoardState: () => stepBoardState });
