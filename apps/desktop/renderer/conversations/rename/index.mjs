@@ -37,24 +37,26 @@ export function mountConversationRename({
   };
   view.cancel.onclick = () => view.dialog.close();
   view.dialog.addEventListener("close", () => {
-    target = null;
+    if (!view.dialog.open) target = null;
   });
   /** @param {Event} event */
   const submit = async (event) => {
     event.preventDefault();
-    if (!target) return;
+    const editing = target;
+    if (!editing || !view.dialog.open) return;
     try {
       const now = await saveConversationName(
         request,
         latest,
-        { ...target, title: view.title.value },
+        { ...editing, title: view.title.value },
         shown,
       );
       if (!now) {
-        view.dialog.close();
+        if (target === editing) view.dialog.close();
         return await changed();
       }
-      target.session_version = now.version;
+      if (target !== editing || !view.dialog.open) return;
+      editing.session_version = now.version;
       view.title.value = withTyping(
         now.title || "",
         shown,
@@ -64,7 +66,7 @@ export function mountConversationRename({
       shown = now.title || "";
       error(Error(conversationRenamedMeanwhile));
     } catch (e) {
-      error(e);
+      if (!target || target === editing) error(e);
     }
   };
   view.form.onsubmit = submit;

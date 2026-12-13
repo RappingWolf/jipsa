@@ -70,11 +70,43 @@ function fixture() {
     store: (session: Session) => {
       stored = session;
     },
+    fireClose: () => handlers.close(),
     changes: () => changes,
     submit: () => view.form.onsubmit({ preventDefault() {} }),
   };
 }
 
+test("a close event from the previous edit cannot discard a reopened conversation rename", async () => {
+  const f = fixture();
+  f.view.open.onclick();
+  f.view.cancel.onclick();
+  f.view.open.onclick();
+  f.view.title.value = "다시 연 이름";
+  f.fireClose();
+  await f.submit();
+  assert.equal(f.requests[0]?.data.title, "다시 연 이름");
+  assert.equal(f.changes(), 1);
+});
+test("a late save or conflict cannot close or overwrite another conversation rename", async () => {
+  for (const conflict of [false, true]) {
+    const f = fixture();
+    f.view.open.onclick();
+    if (conflict) f.store({ id: "a", version: 4, title: "바뀐 이름" });
+    const first = f.submit();
+    f.view.cancel.onclick();
+    f.select({ id: "b", version: 1, title: "다른 대화" });
+    f.view.open.onclick();
+    f.view.title.value = "아직 쓰는 중";
+    await first;
+    assert.equal(f.view.dialog.open, true);
+    assert.equal(f.view.title.value, "아직 쓰는 중");
+    assert.equal(f.errors.length, 0);
+    assert.equal(f.changes(), conflict ? 0 : 1);
+    await f.submit();
+    assert.equal(f.requests.at(-1)?.data.session, "b");
+    assert.equal(f.requests.at(-1)?.data.session_version, 1);
+  }
+});
 test("rename targets the dialog snapshot even if the selected conversation changes", async () => {
   const f = fixture();
   f.view.open.onclick();
