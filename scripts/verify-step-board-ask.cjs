@@ -188,6 +188,7 @@ if (!process.argv.includes("--print")) {
           replay(record,4,{tile:1});
           assert(board.querySelector('.step-board-tile.run')?.textContent.includes('2개'),'a short parallel command cannot finish the tile while the first command runs');
           assert(rows.children[0].textContent.includes('실행 중')&&rows.children[1].textContent.includes('실행함'),'the list follows each command at the replay cursor');
+          assert(detail.querySelector('h4').textContent.split(stepBoardKinds.command.icon).length===2,'the expanded group shows its command icon once');
           assert(detail.querySelector('li')?.textContent.includes('실행 중')&&detail.querySelector('.step-board-times').textContent.includes('3초'),'the expanded group counts overlapping time once');
           replay(record,4,{tile:1,item:0});
           assert(detail.querySelector('.step-board-pill.run')&&!detail.textContent.includes('output A'),'the picked step is running and its result is still hidden');
