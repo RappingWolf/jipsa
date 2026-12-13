@@ -86,8 +86,16 @@ const taskFilters = [
     matches: (task) => taskReviewsPr(task.record),
   },
 ];
+export function taskStatusParts(status) {
+  return status === "sent"
+    ? { symbol: "↗", name: t("넘어감") }
+    : {
+        symbol: taskStatusSymbols[status],
+        name: taskStatusNames[status][uiLanguage === "en" ? 1 : 0],
+      };
+}
 export function taskStatusName(status) {
-  return taskStatusNames[status][uiLanguage === "en" ? 1 : 0];
+  return taskStatusParts(status).name;
 }
 export function taskShownStatus(task) {
   return task.record?.sent && task.status === "cancelled"
@@ -95,9 +103,8 @@ export function taskShownStatus(task) {
     : task.status;
 }
 export function taskStatusText(status) {
-  return status === "sent"
-    ? "↗ " + t("넘어감")
-    : taskStatusSymbols[status] + " " + taskStatusName(status);
+  const { symbol, name } = taskStatusParts(status);
+  return symbol + " " + name;
 }
 export function taskTypeName(type) {
   return taskTypeNames[type][uiLanguage === "en" ? 1 : 0];

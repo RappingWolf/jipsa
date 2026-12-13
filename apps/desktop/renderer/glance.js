@@ -16,18 +16,15 @@ import { t, uiLanguage } from "./i18n.js";
 import { localDate } from "./time.js";
 import "./memos/reminders.js";
 import { noteColorOf } from "./packages/contracts/shared.js";
-import {
-  taskChangesCode,
-  taskReviewsPr,
-  taskStatusSymbols,
-} from "./packages/tasks/shared.js";
+import { taskChangesCode, taskReviewsPr } from "./packages/tasks/shared.js";
 import { savedChoice, viewChoice, viewChoices } from "./settings/choices.js";
-import { taskColumnStatuses } from "./tasks/views.js";
+import { taskColumnStatus, taskColumnStatuses } from "./tasks/views.js";
 import { openWorkTask } from "./tasks/decisions.js";
 import {
   openWorkBoard,
   taskMarks,
-  taskStatusName,
+  taskShownStatus,
+  taskStatusParts,
   taskStatusText,
 } from "./tasks/index.js";
 import {
@@ -170,9 +167,11 @@ function tray(task, wide) {
     const line = pressable(element("span", undefined, "glance-tray-line"), () =>
         openWorkTask(task.work_id, card.number).catch(error),
       ),
-      mark = element("i", taskStatusSymbols[card.status]);
-    mark.dataset.status = card.status;
-    mark.title = taskStatusName(card.status);
+      status = taskShownStatus(card),
+      { symbol, name } = taskStatusParts(status),
+      mark = element("i", symbol);
+    mark.dataset.status = status;
+    mark.title = name;
     line.append(
       mark,
       element("small", "#" + card.number),
@@ -207,7 +206,7 @@ function board() {
   const columns = element("div", undefined, "glance-columns");
   columns.style.setProperty("--task-status-count", taskColumnStatuses.length);
   for (const status of taskColumnStatuses) {
-    const items = listed().filter((task) => task.status === status),
+    const items = listed().filter((task) => taskColumnStatus(task) === status),
       column = element("section", undefined, "task-column"),
       head = element("h3", undefined, "task-column-head");
     column.dataset.status = status;
@@ -219,7 +218,7 @@ function board() {
       head,
       ...items.map((task) => {
         const card = button("", openTask(task), "task-card");
-        card.dataset.status = task.status;
+        card.dataset.status = taskShownStatus(task);
         const where = element("span", undefined, "glance-sub");
         where.append(workLink(task), ...belongs(task));
         card.append(
@@ -268,13 +267,14 @@ function list() {
   }
   const rowOf = (task, grouped) => {
     const row = button("", openTask(task), "glance-row"),
-      status = element("span", taskStatusText(task.status), "glance-status"),
+      shownStatus = taskShownStatus(task),
+      status = element("span", taskStatusText(shownStatus), "glance-status"),
       main = element("span", undefined, "glance-main"),
       title = element("span", undefined, "glance-title"),
       where = element("span", undefined, "glance-sub"),
       fold = cardsButton(task),
       open = fold.length && opened.has(keyOf(task));
-    status.dataset.status = task.status;
+    status.dataset.status = shownStatus;
     title.append(element("small", "#" + task.number));
     if (task.kind === "story") title.append(storyTag());
     title.append(" " + task.title);

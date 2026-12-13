@@ -77,7 +77,11 @@ function storyHead(story, tasks, lane, context) {
     handle,
     element(
       "span",
-      t("스토리") + " #" + story.number + " · " + taskStatusName(story.status),
+      t("스토리") +
+        " #" +
+        story.number +
+        " · " +
+        taskStatusName(taskShownStatus(story)),
     ),
   );
   top.append(...taskMarks(story), ...taskDue(story), ...taskPr(story));
