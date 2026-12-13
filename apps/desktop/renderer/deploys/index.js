@@ -1351,7 +1351,7 @@ function releaseNote(deploy) {
         item.title +
         (item.why ? " — " + item.why.replaceAll("\n", " ") : ""),
       item.services
-        .map((s) => s.service + " " + (s.merge_commit ?? ""))
+        .map((s) => [s.service, s.merge_commit].filter(Boolean).join(" "))
         .join(", "),
       ...(item.prs ?? []),
       item.link,

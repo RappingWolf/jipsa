@@ -508,7 +508,6 @@ const timer = setTimeout(() => {
                   service: "audit",
                   step: null,
                   after: ["notify"],
-                  merge_commit: "1234567",
                 },
               ]),
             },
@@ -529,6 +528,7 @@ const timer = setTimeout(() => {
             [...$('deploy-dialog').querySelectorAll('.deploy-view-head button')].find(b=>b.textContent==='릴리즈 노트 복사').click();
             await wait(()=>copied);
             assert(copied.startsWith('*12-02 배포*'),'release notes of a deploy whose services wait for each other still copy: '+copied);
+            assert(copied.includes('notify abc1234, audit · '),'a service without a commit is named without a trailing blank: '+JSON.stringify(copied));
           }finally{navigator.clipboard.writeText=kept;}}
         })()`);
         cli(refund.id, "deploy", "remove", "12-02 배포", String(draft));
