@@ -7,7 +7,7 @@ import { duration } from "../time.js";
 /** @typedef {[string, string]} Wording */
 /** @type {Record<ActivityStep["kind"], {
  *   band: Wording, what: Wording, done: Wording, doing: Wording,
- *   art: string, icon: string, color: string, codexSource: string,
+ *   art: string, icon: string, color: string, codexSource: Record<NonNullable<ActivityBoard["codexFormat"]>, string>,
  *   grouped?: boolean, place?: Wording, claudeFields?: string,
  *   success?: {kind: string, art: string, icon: string, color: string}
  * }>} */
@@ -23,7 +23,10 @@ export const stepBoardKinds = {
     done: ["읽음", "Read"],
     doing: ["읽는 중", "Reading"],
     grouped: true,
-    codexSource: "parsed_cmd: read",
+    codexSource: {
+      transcript: "parsed_cmd: read",
+      "app-server": "commandActions: read",
+    },
   },
   edit: {
     band: ["파일 수정", "Edit file"],
@@ -41,7 +44,10 @@ export const stepBoardKinds = {
     done: ["고침", "Edited"],
     doing: ["고치는 중", "Editing"],
     claudeFields: " · structuredPatch",
-    codexSource: "FileChange · unified_diff",
+    codexSource: {
+      transcript: "FileChange · unified_diff / content",
+      "app-server": "fileChange · changes.diff",
+    },
   },
   search: {
     band: ["검색", "Search"],
@@ -54,7 +60,10 @@ export const stepBoardKinds = {
     done: ["찾음", "Searched"],
     doing: ["찾는 중", "Searching"],
     grouped: true,
-    codexSource: "parsed_cmd: search / list_files",
+    codexSource: {
+      transcript: "parsed_cmd: search / list_files",
+      "app-server": "commandActions: search / listFiles",
+    },
   },
   command: {
     band: ["명령 성공", "Success"],
@@ -75,7 +84,10 @@ export const stepBoardKinds = {
     grouped: true,
     place: ["명령", "Command"],
     claudeFields: " · stdout/stderr, is_error",
-    codexSource: "CommandExecution · exit_code, aggregated_output",
+    codexSource: {
+      transcript: "CommandExecution · exit_code, aggregated_output",
+      "app-server": "commandExecution · exitCode, aggregatedOutput",
+    },
   },
   web: {
     band: ["웹 탐색", "Browse"],
@@ -89,7 +101,7 @@ export const stepBoardKinds = {
     doing: ["보는 중", "Browsing"],
     grouped: true,
     place: ["웹", "Web"],
-    codexSource: "web.search",
+    codexSource: { transcript: "web.search", "app-server": "webSearch" },
   },
   agent: {
     band: ["맡긴 일", "Delegated"],
@@ -103,7 +115,10 @@ export const stepBoardKinds = {
     doing: ["맡기는 중", "Delegating"],
     place: ["맡긴 일", "Delegated"],
     claudeFields: " · subagents/agent-*.jsonl",
-    codexSource: "CollabAgentToolCall / SubAgentActivity",
+    codexSource: {
+      transcript: "CollabAgentToolCall / SubAgentActivity",
+      "app-server": "collabAgentToolCall",
+    },
   },
   other: {
     band: ["도구 사용", "Tool"],
@@ -114,7 +129,7 @@ export const stepBoardKinds = {
     done: ["사용함", "Used"],
     doing: ["사용 중", "Using"],
     place: ["도구", "Tool"],
-    codexSource: "McpToolCall",
+    codexSource: { transcript: "McpToolCall", "app-server": "mcpToolCall" },
   },
 };
 export const stepBoardState = {

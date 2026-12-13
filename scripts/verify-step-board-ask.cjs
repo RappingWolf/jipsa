@@ -197,6 +197,13 @@ if (!process.argv.includes("--print")) {
           replay(record,9,{tile:1,item:0});
           assert(board.querySelector('.step-board-tile.win')?.textContent.includes(stepBoardKinds.command.band[0])&&detail.textContent.includes('output A'),'the final command ends at its own time and uses the command label');
           stepBoardKinds.command.band=band;
+          for(const [codexFormat,field,wrong] of [['app-server','aggregatedOutput','aggregated_output'],['transcript','aggregated_output','aggregatedOutput']]){
+            replay({...record,codexFormat},9,{tile:1,item:0});
+            detail.querySelector('.step-board-more').click();
+            const footer=$('step-board-viewer-foot').textContent;
+            assert(footer.includes(codexFormat)&&footer.includes(field)&&!footer.includes(wrong),'the viewer identifies the source of the recorded command: '+footer);
+            $('step-board-viewer').close();
+          }
           replay(record,9,{tile:1});
           assert(detail.querySelector('.step-board-times').textContent.includes(stepBoardClock(9))&&detail.querySelector('.step-board-times').textContent.includes('8초'),'the group ends at the last result');
           replay(record,2,{tile:1,item:0});

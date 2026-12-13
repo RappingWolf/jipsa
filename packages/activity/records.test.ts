@@ -622,6 +622,7 @@ test("Codex notifications keep exact times and old turns are read once from Code
     notice("turn/completed", { turn: { id: "u1", completedAt: 1004 } });
     const session = { agent: "codex", provider_session_id: codexId };
     const [board] = activity(kept).boards(session);
+    assert.equal(board.codexFormat, "app-server");
     assert.deepEqual(
       [board.question, board.asked, board.answer, board.answered],
       ["a.ts 읽어 줘", 1000, "읽었습니다", 1004],
@@ -678,6 +679,7 @@ test("Codex notifications keep exact times and old turns are read once from Code
         ],
       ],
     );
+    assert.equal(first.codexFormat, "app-server");
     assert.equal(source.detail(past, "f0:0")?.text, "+b");
     source.boards(past);
     assert.equal(asked, 1);

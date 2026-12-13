@@ -104,16 +104,17 @@ export class TranscriptActivity implements ActivitySource {
     subagent: string | null = null,
     alive: number | null = null,
   ): ActivityBoard[] {
-    return (this.source(session, subagent, true)?.log.boards ?? []).map(
-      (board) => ({
-        ...board,
-        steps: board.steps.map((step) =>
-          step.kind === "agent"
-            ? { ...step, agent: this.linked(session, step.id, alive) }
-            : step,
-        ),
-      }),
-    );
+    const source = this.source(session, subagent, true);
+    if (!source) return [];
+    return source.log.boards.map((board) => ({
+      ...board,
+      ...(session.agent === "codex" && { codexFormat: source.codexFormat }),
+      steps: board.steps.map((step) =>
+        step.kind === "agent"
+          ? { ...step, agent: this.linked(session, step.id, alive) }
+          : step,
+      ),
+    }));
   }
 
   summary(session: Data, alive: number | null = null): ActivitySummary | null {
@@ -363,6 +364,7 @@ export class TranscriptActivity implements ActivitySource {
     const kept = this.records?.get(key);
     if (kept)
       return {
+        codexFormat: "app-server" as const,
         log: kept.log,
         detail: (step: string) => kept.details.get(step) ?? null,
       };
@@ -371,6 +373,7 @@ export class TranscriptActivity implements ActivitySource {
       this.fill(key);
     return (
       followed && {
+        codexFormat: "transcript" as const,
         log: followed.log,
         detail: (step: string) => this.read(session, followed, step),
       }

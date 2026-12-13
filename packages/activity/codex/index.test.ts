@@ -153,6 +153,7 @@ test("a Codex question becomes a board of completed steps; turns without a quest
     step: null,
     since: t0 + 50,
   });
+  assert.equal(board.codexFormat, "transcript");
   assert.equal(activity.detail(session, "f:1")!.text, "new");
   assert.equal(activity.detail(session, "c2")!.truncated, true);
   appendFileSync(

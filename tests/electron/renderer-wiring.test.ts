@@ -46,6 +46,7 @@ import {
 import {
   activityAgentStates,
   activityKinds,
+  codexFormats,
 } from "../../packages/activity/shared";
 import {
   deployLinkMaxLength,
@@ -908,11 +909,13 @@ test("every step kind and subagent state has its step board and session list wor
   );
   for (const [kind, words] of Object.entries(stepBoardKinds)) {
     const { codexSource, band, art } = words as {
-      codexSource: string;
+      codexSource: Record<string, string>;
       band: string[];
       art: string;
     };
-    assert.ok(codexSource && art, kind);
+    assert.ok(art, kind);
+    for (const format of codexFormats)
+      assert.ok(codexSource[format], kind + " · " + format);
     assert.equal(band.length, 2, kind);
     assert.ok(band.every(Boolean), kind);
   }

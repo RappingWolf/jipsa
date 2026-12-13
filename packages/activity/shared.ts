@@ -33,7 +33,9 @@ export interface ActivityStep {
   assignee?: string | null;
   prompt?: string | null;
 }
+export const codexFormats = ["transcript", "app-server"] as const;
 export interface ActivityBoard {
+  codexFormat?: (typeof codexFormats)[number];
   question: string;
   asked: number;
   answered: number | null;

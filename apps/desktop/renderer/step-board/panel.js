@@ -246,17 +246,24 @@ async function stepBoardDetail(step) {
 }
 /** @param {Pick<ActivityStep, "kind">} step */
 function stepBoardSource(step) {
-  const claude = stepBoardSession()?.agent === "claude";
+  const format = stepBoardCurrent()?.codexFormat;
+  if (format) {
+    const source = stepBoardKinds[step.kind].codexSource[format];
+    return languageText(
+      `가져오는 곳: Codex ${format}의 ${source}`,
+      `Source: Codex ${format} · ${source}`,
+    );
+  }
+  if (stepBoardSession()?.agent !== "claude")
+    return languageText("가져오는 곳: Codex 기록", "Source: Codex");
   const tools =
     Object.keys(claudeToolKinds)
       .filter((tool) => claudeToolKinds[tool] === step.kind)
       .join(" / ") || "tool_use";
-  const source = claude
-    ? tools + (stepBoardKinds[step.kind].claudeFields ?? "")
-    : stepBoardKinds[step.kind].codexSource;
+  const source = tools + (stepBoardKinds[step.kind].claudeFields ?? "");
   return languageText(
-    `가져오는 곳: ${claude ? "Claude" : "Codex"} 기록의 ${source}`,
-    `Source: ${claude ? "Claude" : "Codex"} transcript ${source}`,
+    `가져오는 곳: Claude 기록의 ${source}`,
+    `Source: Claude · ${source}`,
   );
 }
 function stepBoardTimes(cells) {
@@ -406,7 +413,7 @@ function stepBoardStepCard(b, step, T) {
           "div",
           languageText(
             "기록에 잘린 채 남아 있습니다",
-            "Truncated in the transcript",
+            "Truncated in the saved record",
           ),
           "muted",
         ),
@@ -723,12 +730,12 @@ function stepBoardViewer(step, detail) {
   $("step-board-viewer-foot").textContent =
     languageText(
       "기록에 남은 그대로입니다. 지금 파일과 다를 수 있습니다. ",
-      "As recorded in the transcript; the file may have changed since. ",
+      "The file may have changed since this was recorded. ",
     ) +
     (detail.truncated
       ? languageText(
           "기록에 잘린 채 남아 있습니다. ",
-          "Truncated in the transcript. ",
+          "Truncated in the saved record. ",
         )
       : "") +
     stepBoardSource(step);
