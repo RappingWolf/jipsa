@@ -30,6 +30,7 @@ import {
   reportCellRules,
   reportKinds,
   reportStates,
+  updateReady,
   resultOptions,
   translations,
 } from "../../packages/contracts";
@@ -340,6 +341,7 @@ test("a blank value is refused with a message naming what is missing", async () 
 test("help and errors that spell out a definition's members name every member", async () => {
   const has = (text: string, part: string) =>
     assert.ok(text.includes(part), `${part} is missing from: ${text}`);
+  has(commands.update.about, english(updateReady));
   assert.equal(commands.workStatus.args[0], workStatuses.join("|"));
   for (const status of workStatuses) has(commands.workStatus.about, status);
   assert.equal(commands.deployMark.args[2], deployStates.join("|"));

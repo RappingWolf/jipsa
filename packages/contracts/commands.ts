@@ -2,6 +2,8 @@ import {
   cliName,
   dailyMarkers,
   dailyWidths,
+  english,
+  updateReady,
   imageFormats,
   imageMaxBytes,
   noteColors,
@@ -107,8 +109,7 @@ export const commands = {
   update: {
     words: ["update"],
     workless: true,
-    about:
-      "Use when the person asks to update Jipsa. It only downloads and prepares the latest version; when the person quits Jipsa, it switches to the new version and opens again by itself in a moment, so the person should wait instead of opening it (the previous version stays next to it). If it is already the latest, it says so. Do not quit Jipsa yourself or kill the Jipsa process: every running conversation would end.",
+    about: `Use when the person asks to update Jipsa. It downloads and prepares the latest version and keeps the previous version. If it is already the latest, it says so. After a successful download, tell the person in their language: ${english(updateReady)} Do not quit Jipsa yourself or kill the Jipsa process. That would end every running conversation.`,
     args: [],
     options: {},
   },

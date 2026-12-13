@@ -409,6 +409,14 @@ test("both installers publish the complete directory at the exact location check
       ),
       file,
     );
+    assert.ok(
+      script.includes(
+        win
+          ? "Start-Process (Join-Path $target 'Jipsa.exe')"
+          : 'open "$target"',
+      ),
+      file + " must reopen the new build after quitting",
+    );
     assert.doesNotMatch(
       script,
       /Expand-Archive .*\$pending|ditto .*"\$pending"/,
