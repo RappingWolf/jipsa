@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { drawingJsonMaxLength, drawingsMax } from "../../packages/documents";
 import { SqliteRepository } from "../../packages/persistence";
 import {
   DocumentDrawings,
@@ -46,6 +47,24 @@ test("drawings are kept per document version, an empty set removes them, and sen
     assert.deepEqual(drawings.read(work, first.document_id, 1).shapes, [shape]);
     assert.deepEqual(drawings.read(work, first.document_id, 2).shapes, []);
     assert.throws(() => drawings.save(work, first.document_id, 1, "x"));
+    assert.throws(
+      () =>
+        drawings.save(
+          work,
+          first.document_id,
+          1,
+          Array(drawingsMax + 1).fill(shape),
+        ),
+      new RegExp(String(drawingsMax)),
+    );
+    assert.throws(
+      () =>
+        drawings.save(work, first.document_id, 1, [
+          { ...shape, note: { text: "x".repeat(drawingJsonMaxLength) } },
+        ]),
+      /그림이 너무 큽니다/,
+    );
+    assert.deepEqual(drawings.read(work, first.document_id, 1).shapes, [shape]);
     const sent = drawings.prompt(work, first.document_id, 1, [
       { n: 1, line: 3, text: "줄여 주세요", image: "/tmp/a.png" },
     ]);

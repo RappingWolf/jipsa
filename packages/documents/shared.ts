@@ -132,6 +132,20 @@ export const documentEvidenceMaxLength = 4000;
 export const documentFolderMaxLength = 40;
 export const drawingSendMax = 40;
 export const drawingsMax = 300;
+export const drawingJsonMaxLength = 2_000_000;
+export const drawingsLimit = `그림은 ${drawingsMax}개까지 저장합니다`;
+
+export function drawingPayload(
+  shapes: unknown,
+): { json: string; count: number } | { error: string } {
+  if (!Array.isArray(shapes) || shapes.length > drawingsMax)
+    return { error: drawingsLimit };
+  const json = JSON.stringify(shapes);
+  if (json.length > drawingJsonMaxLength)
+    return { error: "그림이 너무 큽니다" };
+  return { json, count: shapes.length };
+}
+
 export const documentPurposeMaxLength = 120;
 export const documentRefsMax = 30;
 export const documentRefTitleMaxLength = 200;

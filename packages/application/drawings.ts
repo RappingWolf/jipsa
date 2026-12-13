@@ -1,5 +1,5 @@
 import { cliName, fail } from "../contracts";
-import { drawingSendMax, drawingsMax } from "../documents";
+import { drawingPayload, drawingSendMax } from "../documents";
 import { WorkDocuments } from "./documents";
 import { DocumentRepository, Repository } from "./ports";
 
@@ -17,21 +17,19 @@ export class DocumentDrawings {
     return { shapes: row ? JSON.parse(row.shapes_json) : [] };
   }
   save(work: string, document: string, version: number, shapes: unknown) {
-    if (!Array.isArray(shapes) || shapes.length > drawingsMax)
-      fail(`그림은 ${drawingsMax}개까지 저장합니다`);
-    const shapes_json = JSON.stringify(shapes);
-    if (shapes_json.length > 2_000_000) fail("그림이 너무 큽니다");
+    const payload = drawingPayload(shapes);
+    if ("error" in payload) fail(payload.error);
     const key = this.key(work, document, version);
     this.repo.transaction(() => {
       this.repo.delete("document_drawings", key);
-      if (shapes.length)
+      if (payload.count)
         this.repo.insert("document_drawings", {
           ...key,
-          shapes_json,
+          shapes_json: payload.json,
           updated: Date.now() / 1000,
         });
     });
-    return { shapes: shapes.length };
+    return { shapes: payload.count };
   }
   prompt(
     work: string,

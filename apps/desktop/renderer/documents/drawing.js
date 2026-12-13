@@ -11,7 +11,12 @@ import {
 import { t, uiLanguage } from "../i18n.js";
 import { commandKey } from "../packages/contracts/shared.js";
 import { openMacros } from "../macros/index.js";
-import { drawingSendMax } from "../packages/documents/shared.js";
+import {
+  drawingPayload,
+  drawingSendMax,
+  drawingsLimit,
+  drawingsMax,
+} from "../packages/documents/shared.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const colors = [
@@ -289,16 +294,20 @@ export function attachDrawing(work, doc) {
   };
   let saveTimer = 0;
   const save = () => {
+    const shapes = state.shapes;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(
-      () =>
-        rpc("document_drawing_save", { ...key, shapes: state.shapes }).catch(
-          error,
-        ),
+      () => rpc("document_drawing_save", { ...key, shapes }).catch(error),
       250,
     );
   };
   const commit = (next) => {
+    const payload = drawingPayload(next);
+    if ("error" in payload) {
+      render();
+      error(payload.error);
+      return;
+    }
     state.past.push(state.shapes);
     state.future = [];
     state.shapes = next;
@@ -605,6 +614,8 @@ export function attachDrawing(work, doc) {
       if (hitN !== null) commit(state.shapes.filter((s) => s.n !== hitN));
       return;
     }
+    if (state.tool !== "select" && state.shapes.length >= drawingsMax)
+      return error(drawingsLimit);
     if (state.tool === "text") {
       writeText(x, y);
       return;

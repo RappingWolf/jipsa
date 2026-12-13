@@ -1,5 +1,6 @@
 require("./hidden-windows.cjs");
 const { app } = require("electron");
+const { drawingsMax } = require("../dist/packages/documents");
 const fs = require("node:fs"),
   path = require("node:path"),
   os = require("node:os");
@@ -87,7 +88,15 @@ process.stdin.on('data',data=>process.stdout.write(data));
             assert(fill.dataset.tip===t('채우기')&&getComputedStyle(fill,'::after').content==='none','the fill tool is named, and the name stays hidden until the pointer is on it');}
           await drag(clip(),[60,40],[200,70]);
           assert(badges()==='1'&&host().querySelector('.draw-send span').textContent==='그림 1개','a pen stroke gets number 1 and the send bar');
-          tool('rect');await drag(clip(),[80,120],[200,150],{shiftKey:true});
+          tool('rect');
+          clip().dispatchEvent(new PointerEvent('pointerdown',at(80,120)));
+          dispatchEvent(new PointerEvent('pointermove',at(81,121)));
+          await wait(400);
+          const drawingKey={work_id:'${work.id}',document_id:'${plan.document_id}',version:1};
+          const duringDrag=await rpc('document_drawing',drawingKey);
+          dispatchEvent(new PointerEvent('pointerup',at(81,121)));
+          assert(duringDrag.shapes.length===1&&badges()==='1','autosave never includes an unfinished drag');
+          await drag(clip(),[80,120],[200,150],{shiftKey:true});
           const square=host().querySelector('[data-n="2"] rect');
           assert(square&&Math.abs(square.getAttribute('width')-square.getAttribute('height'))<1,'Shift keeps a rectangle square');
           tool('arrow');await drag(clip(),[260,200],[360,240]);
@@ -190,6 +199,18 @@ process.stdin.on('data',data=>process.stdout.write(data));
           await until(()=>/translate\\(-?0px, -100px\\)/.test(frame()?.querySelector('.draw-layer')?.style.transform||''),'the HTML document opens at its scroll position: '+frame()?.querySelector('.draw-layer')?.style.transform);
           await readWorkDocument('${work.id}','${plan.document_id}',1);
           await until(()=>badges()==='1,3,4','back to the plan again');
+          const max=${drawingsMax},total=()=>host().querySelectorAll('.draw-badge').length;
+          await rpc('document_drawing_save',{...drawingKey,shapes:Array.from({length:max-1},(_,i)=>({...saved.shapes[1],n:i+1}))});
+          await readWorkDocument(drawingKey.work_id,drawingKey.document_id,1);
+          await until(()=>total()===max-1,'open a nearly full drawing');
+          host().querySelector('.draw-start').click();
+          tool('rect');
+          await drag(clip(),[40,30],[95,60]);
+          assert(total()===max,'the last allowed drawing is accepted');
+          await drag(clip(),[80,45],[135,75]);
+          assert(total()===max&&$('alert').textContent.includes(String(max)),'the limit is shown before an unsavable drawing appears');
+          key('z');
+          assert(total()===max-1,'a rejected drawing never enters undo history');
           return {images};
         })()`);
         for (const image of result.images) {
@@ -238,6 +259,7 @@ process.stdin.on('data',data=>process.stdout.write(data));
               "pen, square rectangle with Shift, arrow and text get numbers in drawing order",
               "the eraser removes one drawing and the other numbers stay; undo and redo with the platform keys",
               "the select tool moves a drawing",
+              "only completed drawings within the storage limit enter autosave and undo history",
               "a number opens a comment shown as a post-it or as plain text",
               "drawings with their line and comment are saved per version and come back when the document opens again",
               "sending crops each drawing into the conversation's attachments as PNG and previews numbers, lines, images and comments",
