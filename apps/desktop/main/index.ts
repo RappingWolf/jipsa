@@ -73,9 +73,7 @@ import {
   imageFormatHint,
   imageMaxBytes,
   imageType,
-  commandKey,
   jipsaLinkStart,
-  placeMove,
   requests,
   required,
   validateRequest,
@@ -83,7 +81,7 @@ import {
 import { CloseCoordinator } from "./close";
 import { LastOpen } from "./last-open";
 import { terminalLinkTarget } from "./links";
-import { documentFinder } from "../../../packages/documents/shared";
+import { documentFrame } from "./document-frame";
 import { workCommandDirectory } from "./work-command";
 const root = resolve(__dirname, "../../..");
 const dataDir =
@@ -250,10 +248,7 @@ async function start() {
   protocol.handle("jipsa-doc", (request) => {
     const [, work, id, version] = new URL(request.url).pathname.split("/");
     return new Response(
-      documents.read(work, id, Number(version)).content +
-        "<style>::highlight(document-find){background-color:#fde68a;color:#1f2328}::highlight(document-find-now){background-color:#f59e0b;color:#1f2328}img:not(a img){cursor:zoom-in}</style>" +
-        '<script>document.addEventListener("selectionchange",()=>parent.postMessage({jipsaSelection:String(getSelection()).trim()},"*"));addEventListener("scroll",()=>parent.postMessage({jipsaScroll:[scrollX,scrollY]},"*"));addEventListener("message",e=>Array.isArray(e.data?.jipsaScrollTo)&&scrollTo(...e.data.jipsaScrollTo));addEventListener("click",e=>{const i=e.target.closest?.("img");if(i&&!i.closest("a"))parent.postMessage({jipsaImage:{src:i.currentSrc,alt:i.alt}},"*")});' +
-        `{const find=(${documentFinder})(()=>document.body,"script, style");addEventListener("message",e=>{if(e.source!==parent)return;if(Array.isArray(e.data?.jipsaFind))parent.postMessage({jipsaFound:find(...e.data.jipsaFind)},"*");if(e.data?.jipsaFindClear)find("",0)});addEventListener("keydown",e=>{if((${commandKey})(e,${mac})&&e.code==="KeyF"){e.preventDefault();parent.postMessage({jipsaFindOpen:true},"*")}})}addEventListener("keydown",e=>{const move=(${placeMove})(e,${mac});if(move){e.preventDefault();parent.postMessage({jipsaMove:move},"*")}});addEventListener("mouseup",e=>{if(e.button===3||e.button===4)parent.postMessage({jipsaMove:e.button===3?-1:1},"*")});addEventListener("click",e=>{const a=e.target.closest?.("a[href]");if(!a||a.getAttribute("href").startsWith("#"))return;e.preventDefault();parent.postMessage({jipsaLink:a.href},"*")});</script>`,
+      documents.read(work, id, Number(version)).content + documentFrame(mac),
       {
         headers: {
           "content-type": "text/html; charset=utf-8",

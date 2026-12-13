@@ -62,6 +62,9 @@ export function commandKey(
 ) {
   return mac ? event.metaKey : event.ctrlKey && !event.altKey;
 }
+export function placeMouseMove(button: number) {
+  return button === 3 ? -1 : button === 4 ? 1 : 0;
+}
 export function placeMove(event: KeyboardEvent, mac: boolean, moved = false) {
   const field = (event.target as Element | null)?.closest?.(
     "input, textarea, select",

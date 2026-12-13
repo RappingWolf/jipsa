@@ -1,7 +1,7 @@
 import { $, error, listing, mac, rpc, selected } from "./common.js";
 import { documentWindow } from "./document-window.js";
 import { readWorkDocument, selectedDocument } from "./documents/index.js";
-import { placeMove } from "./packages/contracts/shared.js";
+import { placeMouseMove, placeMove } from "./packages/contracts/shared.js";
 import { glanceShown, showGlance } from "./glance.js";
 import { sidePanel } from "./side.js";
 import { stepBoardRefresh, stepBoardShowAgent } from "./step-board/index.js";
@@ -135,8 +135,9 @@ addEventListener(
 );
 addEventListener("pointerdown", () => (moved = false), true);
 addEventListener("mouseup", (event) => {
-  if (event.button === 3) go(past, ahead);
-  if (event.button === 4) go(ahead, past);
+  const move = placeMouseMove(event.button);
+  if (move < 0) go(past, ahead);
+  if (move > 0) go(ahead, past);
 });
 addEventListener("message", (event) => {
   const move = event.data?.jipsaMove;

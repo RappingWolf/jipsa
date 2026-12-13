@@ -462,6 +462,30 @@ process.stdin.on('data',data=>{fs.appendFileSync(${JSON.stringify(capture)},data
           await until(()=>!bar.hidden&&count()==='1/3','Command-F inside an HTML document opens find and the frame reports its matches: '+count());
         })()`);
         assert.deepEqual(await frameMarks(), [3, 1]);
+        const highlightColors = `(()=>{
+          const style=name=>getComputedStyle(document.documentElement,"::highlight("+name+")");
+          return [style("document-find").backgroundColor,style("document-find-now").backgroundColor,style("document-find-now").color]
+        })()`;
+        const theme = await win.webContents.executeJavaScript(
+          "document.documentElement.dataset.theme",
+        );
+        for (const name of [theme, "latte", theme]) {
+          await win.webContents.executeJavaScript(
+            "document.documentElement.dataset.theme=" + JSON.stringify(name),
+          );
+          const wanted =
+            await win.webContents.executeJavaScript(highlightColors);
+          let actual = await findFrame.executeJavaScript(highlightColors);
+          for (let i = 0; i < 50 && String(actual) !== String(wanted); i++) {
+            await new Promise((r) => setTimeout(r, 20));
+            actual = await findFrame.executeJavaScript(highlightColors);
+          }
+          assert.deepEqual(
+            actual,
+            wanted,
+            "HTML matches follow the active document theme",
+          );
+        }
         await user.key("Enter", "Enter", 0, "\r");
         await win.webContents.executeJavaScript(`(async()=>{${until}
           await until(()=>count()==='2/3','Enter in an HTML document: '+count());

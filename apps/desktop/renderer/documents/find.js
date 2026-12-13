@@ -18,10 +18,30 @@ const page = () => $("document-content").querySelector(".document-html iframe");
 const show = ([at, total]) => {
   count.textContent = input.value ? Number(at) + "/" + Number(total) : "";
 };
+function findColors() {
+  const root = document.documentElement;
+  const all = getComputedStyle(root, "::highlight(document-find)");
+  const current = getComputedStyle(root, "::highlight(document-find-now)");
+  return {
+    all: all.backgroundColor,
+    current: current.backgroundColor,
+    text: current.color,
+  };
+}
+new MutationObserver(() => {
+  if (!bar.hidden)
+    page()?.contentWindow.postMessage({ jipsaFindColors: findColors() }, "*");
+}).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ["data-theme"],
+});
 function find(step) {
   const frame = page();
   if (frame)
-    frame.contentWindow.postMessage({ jipsaFind: [input.value, step] }, "*");
+    frame.contentWindow.postMessage(
+      { jipsaFind: [input.value, step], jipsaFindColors: findColors() },
+      "*",
+    );
   else show(finder(input.value, step));
 }
 function clear() {
