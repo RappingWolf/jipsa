@@ -1366,6 +1366,8 @@ export const translations: Record<string, string> = {
   "메모 색은 yellow, pink, sky, green, purple 중 하나입니다":
     "Note color must be yellow, pink, sky, green or purple",
   "붙일 카드 번호가 올바르지 않습니다": "Invalid card number to stick on",
+  "메모 위치는 가로와 세로를 모두 0에서 1 사이로 보내세요":
+    "Send both note coordinates as fractions between 0 and 1",
   "메모 크기·각도·위치는 숫자로 보내세요":
     "Send note size, angle and position as numbers",
   "메모는 {n}자 이내로 작성하세요": "Notes must be up to {n} characters",

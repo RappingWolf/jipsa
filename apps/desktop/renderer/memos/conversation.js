@@ -17,6 +17,7 @@ import {
   memoDone,
 } from "../packages/memos/shared.js";
 import { noteColors } from "../packages/contracts/shared.js";
+import { memoPosition, placeMemo } from "./position.js";
 import { memoColorDots } from "./save.js";
 import { viewChoice } from "../settings/choices.js";
 import {
@@ -71,13 +72,6 @@ const on = () =>
     !!selected &&
     !area.hasAttribute("data-work"),
   foldShown = () => viewChoice(foldKey) === "on";
-function spot(paper, note) {
-  paper.classList.add("placed");
-  paper.style.left =
-    note.card_x * Math.max(0, layer.clientWidth - paper.offsetWidth) + "px";
-  paper.style.top =
-    note.card_y * Math.max(0, layer.clientHeight - paper.offsetHeight) + "px";
-}
 function drag(paper, down, place) {
   down.preventDefault();
   const rect = paper.getBoundingClientRect(),
@@ -97,6 +91,7 @@ function drag(paper, down, place) {
     if (!moved) {
       moved = true;
       paper.classList.add("placed", "dragging");
+      paper.style.translate = "";
       layer.append(paper);
     }
     paper.style.left =
@@ -110,10 +105,14 @@ function drag(paper, down, place) {
     removeEventListener("pointercancel", up);
     paper.classList.remove("dragging");
     if (moved)
-      await place({
-        card_x: parseFloat(paper.style.left) / wide,
-        card_y: parseFloat(paper.style.top) / tall,
-      });
+      await place(
+        memoPosition(
+          layer,
+          paper,
+          parseFloat(paper.style.left),
+          parseFloat(paper.style.top),
+        ),
+      );
     busy = false;
     draw();
   };
@@ -134,6 +133,7 @@ function resize(paper, down, side, place) {
     moved = false;
   const set = () =>
     Object.assign(paper.style, {
+      translate: "",
       left: left + "px",
       top: top + "px",
       width: width + "px",
@@ -174,8 +174,7 @@ function resize(paper, down, side, place) {
     await place({
       width: Math.round(width),
       ...(tall ? { height: Math.round(height) } : {}),
-      card_x: left / Math.max(1, layer.clientWidth - paper.offsetWidth),
-      card_y: top / Math.max(1, layer.clientHeight - paper.offsetHeight),
+      ...memoPosition(layer, paper, left, top),
     });
     if (paper.classList.contains("expanded")) return;
     busy = false;
@@ -309,12 +308,6 @@ function paperFor(stuck) {
     paper.classList.add("expanded");
     text.replaceWith(field);
     field.after(palette, fade);
-    if (paper.classList.contains("placed"))
-      paper.style.top =
-        Math.max(
-          0,
-          Math.min(paper.offsetTop, layer.clientHeight - paper.offsetHeight),
-        ) + "px";
     field.focus();
     let closed = false;
     field.onkeydown = (event) => {
@@ -363,7 +356,7 @@ function put(note) {
   if (note.card_x === null) stack.append(paper);
   else {
     layer.append(paper);
-    spot(paper, note);
+    placeMemo(paper, note);
   }
 }
 function draw() {
@@ -417,7 +410,7 @@ function watch() {
     else {
       const next = paperFor(note);
       paper.replaceWith(next);
-      if (note.card_x !== null) spot(next, note);
+      if (note.card_x !== null) placeMemo(next, note);
     }
   }
   layerUp();

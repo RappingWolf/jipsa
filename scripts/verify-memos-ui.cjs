@@ -128,7 +128,14 @@ app.once("browser-window-created", (_event, win) => {
         dispatchEvent(new PointerEvent('pointermove',{clientX:g.x-240,clientY:g.y+140}));
         dispatchEvent(new PointerEvent('pointerup',{clientX:g.x-240,clientY:g.y+140}));
         await wait(async()=>{const n=await saved('카드에서 고친 메모 https://example.com/t/7');return Number.isFinite(n.card_x)&&Number.isFinite(n.card_y);});
+        const position=await saved('카드에서 고친 메모 https://example.com/t/7');
+        assert(position.card_x>0&&position.card_x<=1&&position.card_y>=0&&position.card_y<=1,'a card and a conversation both save drag positions as fractions');
         assert(onCard.classList.contains('placed')&&onCard.parentElement.classList.contains('paper-layout')&&Math.abs(onCard.getBoundingClientRect().left-(from.left-240))<8,'a card note dragged by its grip stays where it was dropped');
+        const layout=onCard.parentElement;
+        layout.style.width='90%';
+        const spot=onCard.getBoundingClientRect(),cardBox=layout.getBoundingClientRect();
+        assert(Math.abs(spot.left-cardBox.left-position.card_x*(layout.clientWidth-onCard.offsetWidth))<6,'a dragged memo follows a narrower card');
+        layout.style.width='';
         openSettings();
         const range=$('settings-memo-opacity');range.value='60';range.dispatchEvent(new Event('input'));
         $('settings-dialog').close();

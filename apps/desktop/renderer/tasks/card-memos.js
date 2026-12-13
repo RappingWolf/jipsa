@@ -13,6 +13,7 @@ import {
   saveMemo,
   takePictures,
 } from "../memos/index.js";
+import { memoPosition, placeMemo } from "../memos/position.js";
 import { memoTools } from "../memos/save.js";
 import { noteColors } from "../packages/contracts/shared.js";
 import { taskTextArea } from "./card-parts.js";
@@ -29,9 +30,7 @@ export function cardMemos(card, layout) {
       stack.append(paper);
       return;
     }
-    paper.classList.add("placed");
-    paper.style.left = note.card_x + "px";
-    paper.style.top = note.card_y + "px";
+    placeMemo(paper, note);
     layout.append(paper);
   };
   const drag = (paper, down, place) => {
@@ -50,6 +49,7 @@ export function cardMemos(card, layout) {
       if (!moved) {
         moved = true;
         paper.classList.add("placed", "dragging");
+        paper.style.translate = "";
         layout.append(paper);
         settle();
       }
@@ -67,7 +67,7 @@ export function cardMemos(card, layout) {
           0,
           Math.min(
             next.clientY - dy - box.top,
-            layout.scrollHeight - paper.offsetHeight,
+            layout.clientHeight - paper.offsetHeight,
           ),
         ) + "px";
     };
@@ -83,10 +83,14 @@ export function cardMemos(card, layout) {
       };
       document.addEventListener("click", suppress, true);
       setTimeout(() => document.removeEventListener("click", suppress, true));
-      await place({
-        card_x: parseFloat(paper.style.left),
-        card_y: parseFloat(paper.style.top),
-      });
+      const position = memoPosition(
+        layout,
+        paper,
+        parseFloat(paper.style.left),
+        parseFloat(paper.style.top),
+      );
+      placeMemo(paper, position);
+      await place(position);
     };
     addEventListener("pointermove", move);
     addEventListener("pointerup", up);
@@ -108,7 +112,7 @@ export function cardMemos(card, layout) {
           note = (await saveMemo(note, spot)) || note;
         } catch (e) {
           paper.classList.remove("placed");
-          paper.style.left = paper.style.top = "";
+          paper.style.translate = paper.style.left = paper.style.top = "";
           put(paper, note);
           error(e);
         }

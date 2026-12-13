@@ -33,6 +33,9 @@ export const memoLinkPattern = /^jipsa:\/\/memo\/([0-9a-f-]{36})$/i;
 export function memoLink(id: string) {
   return "jipsa://memo/" + id;
 }
+export function memoRatios(x: number | null, y: number | null) {
+  return x !== null && y !== null && x >= 0 && y >= 0 && x <= 1 && y <= 1;
+}
 export const memoOpacityMin = 0.2;
 export function memoBlank(content: string, pictures = 0) {
   return !content.trim() && !pictures;

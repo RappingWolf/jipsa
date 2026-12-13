@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { loadRendererModule } from "./renderer-module";
+import * as memoRules from "../../packages/memos/shared";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import {
@@ -648,16 +650,35 @@ test("the AI edits and deletes only memos it wrote and cannot leave one without 
       app.notes().map((n) => n.id),
       [person.id],
     );
+    repo.update("memos", { id: person.id }, { card_x: 120, card_y: 48.5 });
     const placed = (
       await app.dispatch("memo_save", {
         id: person.id,
         version: app.notes()[0].version,
         content: "사람 메모",
-        card_x: 120,
-        card_y: 48.5,
       })
     ).note;
     assert.deepEqual([placed.card_x, placed.card_y], [120, 48.5]);
+    const { placeMemo } = loadRendererModule("memos/position.js", {
+      "../packages/memos/shared.js": memoRules,
+    });
+    const paper = { style: {}, classList: { add() {} } };
+    placeMemo(paper, placed);
+    assert.deepEqual(paper.style, { left: "120px", top: "48.5px" });
+    for (const point of [
+      { card_x: 12, card_y: 0.5 },
+      { card_x: 0, card_y: -1 },
+      { card_x: 0.5 },
+    ])
+      await assert.rejects(
+        app.dispatch("memo_save", {
+          id: person.id,
+          version: placed.version,
+          content: "사람 메모",
+          ...point,
+        }),
+        /메모 위치/,
+      );
     await assert.rejects(
       app.dispatch("memo_save", {
         id: person.id,

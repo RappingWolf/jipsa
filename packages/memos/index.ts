@@ -9,6 +9,7 @@ import {
 import {
   memoMaxLength,
   memoOpacityMin,
+  memoRatios,
   type MemoAuthor,
   type MemoStatus,
 } from "./shared";
@@ -107,6 +108,11 @@ function noteFields(data: Data) {
         fail("메모 크기·각도·위치는 숫자로 보내세요");
       fields[key] = data[key];
     }
+  if (Object.hasOwn(fields, "card_x") || Object.hasOwn(fields, "card_y")) {
+    const { card_x: x, card_y: y } = fields;
+    if (!(x === null && y === null) && !memoRatios(x, y))
+      fail("메모 위치는 가로와 세로를 모두 0에서 1 사이로 보내세요");
+  }
   return fields;
 }
 
