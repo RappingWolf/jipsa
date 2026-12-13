@@ -135,6 +135,12 @@ export const drawingsMax = 300;
 export const drawingJsonMaxLength = 2_000_000;
 export const drawingsLimit = `그림은 ${drawingsMax}개까지 저장합니다`;
 
+export function drawingShortcut(event: KeyboardEvent, mac: boolean) {
+  if (event.defaultPrevented || event.isComposing) return null;
+  if (event.code === "KeyZ") return event.shiftKey ? "redo" : "undo";
+  return !mac && event.code === "KeyY" ? "redo" : null;
+}
+
 export function drawingPayload(
   shapes: unknown,
 ): { json: string; count: number } | { error: string } {

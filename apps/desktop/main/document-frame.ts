@@ -3,7 +3,38 @@ import {
   placeMove,
   placeMouseMove,
 } from "../../../packages/contracts/shared";
-import { documentFinder } from "../../../packages/documents/shared";
+import {
+  documentFinder,
+  drawingShortcut,
+} from "../../../packages/documents/shared";
+
+function drawingKeys(
+  command: typeof commandKey,
+  shortcut: typeof drawingShortcut,
+  mac: boolean,
+) {
+  const { port1, port2 } = new MessageChannel();
+  const send = port1.postMessage.bind(port1);
+  parent.postMessage({ jipsaDrawingKeys: true }, "*", [port2]);
+  window.addEventListener("keydown", (event) => {
+    if (!event.isTrusted || !command(event, mac)) return;
+    const action = shortcut(event, mac);
+    if (
+      !action ||
+      event
+        .composedPath()
+        .some(
+          (node) =>
+            node instanceof Element &&
+            node.matches("input,textarea,select,[contenteditable]"),
+        )
+    )
+      return;
+    event.preventDefault();
+    send(action);
+  });
+  document.currentScript?.remove();
+}
 
 function insideDocument(
   finder: typeof documentFinder,
@@ -69,8 +100,14 @@ function insideDocument(
   });
 }
 
-export function documentFrame(mac: boolean) {
-  return `<style>
+export function documentFrame(mac: boolean, html: string) {
+  // Keep the document mode and establish a private key channel before any page script runs.
+  const keys = `<script>(${drawingKeys})(${commandKey},${drawingShortcut},${mac})</script>`;
+  const page = html.replace(
+    /^(?:\s|<!--[^<]*?-->|<!doctype\s+html\b[^>]*>|<(?:html|head)(?=[\s>])(?:[^<>"']|"[^"<]*"|'[^'<]*')*>)*/i,
+    (start) => start + keys,
+  );
+  return `${page}<style>
  ::highlight(document-find){background-color:var(--jipsa-find)}
  ::highlight(document-find-now){background-color:var(--jipsa-current);color:var(--jipsa-current-text)}
  img:not(a img){cursor:zoom-in}

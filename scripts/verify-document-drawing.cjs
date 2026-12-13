@@ -11,6 +11,78 @@ const timeout = setTimeout(() => {
   console.error("drawing UI timeout", dir);
   app.exit(1);
 }, 170000);
+
+async function checkHtmlUndo(contents) {
+  const keys = contents.debugger;
+  keys.attach("1.3");
+  try {
+    await keys.sendCommand("Emulation.setFocusEmulationEnabled", {
+      enabled: true,
+    });
+    await contents.executeJavaScript(`(()=>{
+      const page=$('document-content').querySelector('.document-html');
+      page.querySelector('.draw-start').click();
+      page.querySelector('[data-tool="eraser"]').click();
+      page.querySelector('.draw-hit').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));
+      page.querySelector('.draw-tools button:last-child').click();
+      if(page.classList.contains('drawing')||page.querySelector('.draw-badge'))throw Error('erase one shape and close the tools');
+      page.querySelector('iframe').focus();
+    })()`);
+    const frame = contents.mainFrame.framesInSubtree.find((f) =>
+      f.url.startsWith("jipsa-doc://"),
+    );
+    const press = async (redo) => {
+      for (const type of ["keyDown", "keyUp"])
+        await keys.sendCommand("Input.dispatchKeyEvent", {
+          type,
+          key: redo ? "Z" : "z",
+          code: "KeyZ",
+          windowsVirtualKeyCode: 90,
+          modifiers: (process.platform === "darwin" ? 4 : 2) | (redo ? 8 : 0),
+        });
+    };
+    const count =
+      "document.querySelectorAll('#document-content .draw-badge').length";
+    for (const redo of [false, true]) {
+      await press(redo);
+      await contents.executeJavaScript(`(async()=>{
+        for(let i=0;i<200;i++){
+          if(${count}===${redo ? 0 : 1})return;
+          await new Promise(r=>setTimeout(r,25));
+        }
+        throw Error('HTML ${redo ? "redo" : "undo"} with drawing tools closed');
+      })()`);
+    }
+    await frame.executeJavaScript(`
+      if(document.compatMode!=='CSS1Compat'||document.head.dataset.label!=='A > B')throw Error('the HTML preamble changed');
+      const other=new MessageChannel();
+      parent.postMessage({jipsaDrawingKeys:true},'*',[other.port2]);
+      other.port1.postMessage('undo');
+      dispatchEvent(new KeyboardEvent('keydown',{code:'KeyZ',ctrlKey:true,metaKey:true}));
+    `);
+    await contents.executeJavaScript(
+      "new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))",
+    );
+    if ((await contents.executeJavaScript(count)) !== 0)
+      throw Error("a page script undid a drawing without a key press");
+    for (const selector of ["input", "textarea", "[contenteditable]"]) {
+      await frame.executeJavaScript(`
+        document.querySelector('${selector}').focus();
+        window.consumed=null;
+        window.addEventListener('keydown',event=>window.consumed=event.defaultPrevented,{once:true});
+      `);
+      await press(false);
+      if (
+        (await frame.executeJavaScript("window.consumed")) !== false ||
+        (await contents.executeJavaScript(count)) !== 0
+      )
+        throw Error(`${selector} keeps its own undo`);
+    }
+  } finally {
+    keys.detach();
+  }
+}
+
 (async () => {
   const { SqliteRepository } = require("../dist/packages/persistence"),
     { Workspace, WorkDocuments } = require("../dist/packages/application");
@@ -37,7 +109,8 @@ const timeout = setTimeout(() => {
   const html = path.join(dir, "시안.html");
   fs.writeFileSync(
     html,
-    "<h1>시안</h1>" +
+    '<!-- mock --><!doctype html><html lang="ko"><head data-label="A > B"></head><body>' +
+      "<h1>시안</h1><input><textarea></textarea><div contenteditable>글</div>" +
       Array.from({ length: 80 }, (_, i) => "<p>줄 " + (i + 1) + "</p>").join(
         "",
       ),
@@ -105,13 +178,21 @@ process.stdin.on('data',data=>process.stdout.write(data));
           const two=host().querySelector('[data-n="2"] .draw-hit');
           two.dispatchEvent(new PointerEvent('pointerdown',{...at(80,120),bubbles:true,button:0}));
           assert(badges()==='1,3','the eraser removes one drawing and keeps the other numbers');
-          key('z');assert(badges()==='1,2,3','undo brings it back');const typing=document.createElement('textarea');typing.className='xterm-helper-textarea';document.body.append(typing);key('z',true,typing);const redone=badges();key('z',false,typing);typing.remove();assert(redone!=='1,2,3'&&badges()==='1,2,3','undo and redo also work while the keyboard is still in the conversation: '+redone);
+          key('z');assert(badges()==='1,2,3','undo brings it back');
+          const typing=document.createElement('textarea');typing.className='xterm-helper-textarea';document.body.append(typing);
+          key('z',true,typing);const redone=badges();key('z',false,typing);
+          assert(redone!=='1,2,3'&&badges()==='1,2,3','undo and redo also work while the keyboard is still in the conversation: '+redone);
           key(mac?'z':'y',mac);assert(badges()==='1,3','redo removes it again');
-          document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+          typing.focus();
+          document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
           assert(!host().classList.contains('drawing'),'the drawing tool is off');
-          key('z');assert(badges()==='1,2,3','undo also works after the drawing tool is turned off');
-          {const typing=document.createElement('textarea');typing.className='xterm-helper-textarea';document.body.append(typing);key('z',true,typing);typing.remove();}
+          assert(document.activeElement===host().querySelector('.draw-start'),'closing the tools returns the keyboard to the document');
+          key('z',false,document.activeElement);assert(badges()==='1,2,3','undo also works after the drawing tool is turned off');
+          typing.focus();key('z',true,typing);typing.remove();
           assert(badges()==='1,2,3','with the tool off, the same keys typed in the conversation stay with the conversation');
+          {const modal=document.createElement('dialog');document.body.append(modal);modal.showModal();
+            key('z',true,modal);modal.close();modal.remove();
+            assert(badges()==='1,2,3','a modal leaves the drawing behind it alone');}
           key('z',true);assert(badges()==='1,3','redo also works with the tool off');
           {const due=(await rpc('memo_save',{content:'그림 옆 리마인더',remind_on:'2026-12-10'})).note,row=()=>$('reminders-list').querySelector('[data-memo="'+due.id+'"]');
             await until(()=>row(),'a reminder shows on the left');
@@ -250,6 +331,7 @@ process.stdin.on('data',data=>process.stdout.write(data));
             if(!$('document-content').querySelector('.document-jump button')?.checkVisibility())throw Error('the top and bottom buttons are back when the drawing tools close');
           }
         })()`);
+        await checkHtmlUndo(win.webContents);
         console.log(
           JSON.stringify({
             result: "pass",
@@ -264,6 +346,7 @@ process.stdin.on('data',data=>process.stdout.write(data));
               "drawings with their line and comment are saved per version and come back when the document opens again",
               "sending crops each drawing into the conversation's attachments as PNG and previews numbers, lines, images and comments",
               "drawing works over an HTML document and follows its scroll",
+              "after closing the tools, undo and redo work inside HTML and leave text editing alone",
               "a long document shows top and bottom buttons, and a Markdown or HTML document opens where it was last read",
               "the top and bottom buttons make room for the open drawing tools and come back when they close",
             ],

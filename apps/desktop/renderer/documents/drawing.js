@@ -14,6 +14,7 @@ import { openMacros } from "../macros/index.js";
 import {
   drawingPayload,
   drawingSendMax,
+  drawingShortcut,
   drawingsLimit,
   drawingsMax,
 } from "../packages/documents/shared.js";
@@ -240,6 +241,7 @@ function draw(shape, selectedN) {
 
 export function attachDrawing(work, doc) {
   current?.closeEdit?.();
+  current?.keys?.close();
   const content = $("document-content");
   content.classList.remove("drawing");
   const frame = content.querySelector(".document-html"),
@@ -249,6 +251,7 @@ export function attachDrawing(work, doc) {
   const state = (current = {
     host,
     iframe,
+    keys: null,
     key,
     shapes: [],
     past: [],
@@ -694,6 +697,7 @@ export function attachDrawing(work, doc) {
     bar.classList.toggle("open", on);
     host.classList.toggle("drawing", on);
     render();
+    if (!on) start.focus({ preventScroll: true });
   }
   state.close = () => open(false);
   for (const tool of Object.keys(toolNames))
@@ -852,7 +856,8 @@ addEventListener(
   "keydown",
   (event) => {
     const state = current;
-    if (!state?.host.offsetParent) return;
+    if (!state?.host.offsetParent || document.querySelector("dialog:modal"))
+      return;
     const drawing = state.host.classList.contains("drawing");
     if (
       event.target.closest?.(
@@ -862,28 +867,32 @@ addEventListener(
       )
     )
       return;
-    const command = commandKey(event, mac);
-    if (command && event.code === "KeyZ") {
+    const action = commandKey(event, mac) && drawingShortcut(event, mac);
+    if (action) {
       event.preventDefault();
       event.stopPropagation();
-      if (event.shiftKey) state.redo();
-      else state.undo();
-    } else if (command && !mac && event.code === "KeyY") {
-      event.preventDefault();
-      event.stopPropagation();
-      state.redo();
+      state[action]();
     } else if (drawing && event.key === "Escape") state.close();
   },
   true,
 );
 addEventListener("message", (event) => {
   const state = current;
-  if (
-    !state?.iframe ||
-    event.source !== state.iframe.contentWindow ||
-    !Array.isArray(event.data?.jipsaScroll)
-  )
-    return;
+  if (!state?.iframe || event.source !== state.iframe.contentWindow) return;
+  if (event.data?.jipsaDrawingKeys && !state.keys && event.ports[0]) {
+    state.keys = event.ports[0];
+    state.keys.onmessage = ({ data: action }) => {
+      if (
+        (action === "undo" || action === "redo") &&
+        current === state &&
+        document.activeElement === state.iframe &&
+        state.host.offsetParent &&
+        navigator.userActivation.isActive
+      )
+        state[action]();
+    };
+  }
+  if (!Array.isArray(event.data?.jipsaScroll)) return;
   state.scroll = event.data.jipsaScroll.map(Number);
   state.host.querySelector(".draw-layer").style.transform =
     `translate(${-state.scroll[0]}px,${-state.scroll[1]}px)`;

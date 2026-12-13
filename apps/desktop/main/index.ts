@@ -246,7 +246,7 @@ async function start() {
   protocol.handle("jipsa-doc", (request) => {
     const [, work, id, version] = new URL(request.url).pathname.split("/");
     return new Response(
-      documents.read(work, id, Number(version)).content + documentFrame(mac),
+      documentFrame(mac, documents.read(work, id, Number(version)).content),
       {
         headers: {
           "content-type": "text/html; charset=utf-8",
