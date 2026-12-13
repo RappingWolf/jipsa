@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdtempSync,
   readFileSync,
   renameSync,
@@ -18,9 +19,17 @@ export function installedBuild(root: string): string {
   );
 }
 
+function hasPendingBuild() {
+  try {
+    return lstatSync(pendingBuild()).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 export function resumeUpdate(root: string) {
+  if (!hasPendingBuild()) return false;
   const pending = pendingBuild();
-  if (!existsSync(pending)) return false;
   const claim = process.pid,
     claimed = pending + "." + claim;
   try {
@@ -74,16 +83,20 @@ export function update(root: string) {
       encoding: "utf8",
       env: installer.env(),
     });
-  const reason = prepared.stderr?.trim().split(/\r?\n/)[0];
-  if (prepared.status !== 0)
+  const result = prepared.stdout?.trim().split(/\r?\n/).at(-1),
+    ready = result?.match(/^ready (\S+)$/),
+    reason = prepared.stderr?.trim().split(/\r?\n/)[0];
+  if (
+    prepared.status !== 0 ||
+    (result !== "latest" && (!ready || !hasPendingBuild()))
+  )
     fail(
       reason
         ? "새 판을 받지 못했습니다: " + reason
         : "새 판을 받지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 해 보세요.",
       "UPDATE_FAILED",
     );
-  const [state, latest] = prepared.stdout.trim().split("\n").at(-1)!.split(" ");
-  if (state === "latest")
+  if (!ready)
     return {
       update: "latest",
       build: installed,
@@ -93,7 +106,7 @@ export function update(root: string) {
   return {
     update: "ready",
     installed,
-    build: latest,
+    build: ready[1],
     next: `Tell the person in their language: ${english(updateReady)} Do not quit Jipsa or end the Jipsa process yourself; that ends every running conversation.`,
   };
 }

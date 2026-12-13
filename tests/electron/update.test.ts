@@ -23,7 +23,8 @@ import {
 } from "node:child_process";
 import { english, updateReady } from "../../packages/contracts";
 import { SqliteRepository } from "../../packages/persistence";
-import { pendingBuild } from "../../packages/platform";
+import { pendingBuild, installer, windows } from "../../packages/platform";
+import { update, resumeUpdate } from "../../packages/application";
 import { within } from "./deadline";
 import { removeTemp } from "./temp";
 
@@ -356,6 +357,37 @@ test(
     }
   },
 );
+
+test("only an explicit ready result with a staged directory schedules an update", () => {
+  const root = mkdtempSync(join(tmpdir(), "jipsa-receipt-")),
+    savedApps = process.env.JIPSA_APPS;
+  process.env.JIPSA_APPS = root;
+  try {
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({ jipsaBuild: "old" }),
+    );
+    const rejected = (result: string) => {
+      writeFileSync(
+        join(root, installer.name),
+        windows ? `Write-Output '${result}'` : `echo '${result}'`,
+      );
+      assert.throws(() => update(root), { code: "UPDATE_FAILED" }, result);
+    };
+    rejected("ready new");
+    writeFileSync(pendingBuild(), "not a directory");
+    rejected("ready new");
+    assert.equal(resumeUpdate(root), false);
+    rmSync(pendingBuild());
+    mkdirSync(pendingBuild());
+    rejected("skipped");
+    rejected("");
+  } finally {
+    if (savedApps === undefined) delete process.env.JIPSA_APPS;
+    else process.env.JIPSA_APPS = savedApps;
+    removeTemp(root);
+  }
+});
 
 test("both installers publish the complete directory at the exact location checked on startup", () => {
   const root = join(__dirname, "../../.."),
