@@ -543,7 +543,7 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
           const form=d.querySelector('.paper-create');
           form.querySelector('[name="title"]').value='화면의 새 스토리';
           form.requestSubmit();await wait(()=>!d.open);
-          await refreshTaskBoard();assert(taskBoardTasks.some(task=>task.title==='화면의 새 스토리'&&task.kind==='story'&&task.important&&!task.criteria),'a title alone creates a Story that requires AI completion permission');
+          await refreshTaskBoard();assert(taskBoardTasks.some(task=>task.title==='화면의 새 스토리'&&task.kind==='story'&&task.important&&!task.criteria),'a title alone creates a starred Story');
         })()`);
         await shot("card-board.png");
         check(
@@ -678,6 +678,7 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
           assert(finish.querySelector('input').checked&&finish.textContent.includes('체크하지 않으면 AI가 완료하기 전에 허가를 요청합니다'),'a new Task allows AI completion and explains that disabling it requires permission');
           finish.querySelector('input').click();
           await wait(()=>taskBoardTasks.find(task=>task.number===made.number)?.important&&document.querySelector('.task-card[data-task="'+made.number+'"] .task-important'));
+          assert(document.querySelector('.task-card[data-task="'+made.number+'"] .task-important').title.includes('닫기 전에'),'a starred Task keeps its confirmation hint');
           finish.querySelector('input').click();await wait(()=>!taskBoardTasks.find(task=>task.number===made.number)?.important);
           assert(!d.querySelector('select[data-field="target"]'),'the scope to check shows only for QA');
           await wait(()=>d.querySelector('select[data-field="type"]'));

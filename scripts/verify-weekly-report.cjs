@@ -152,6 +152,7 @@ const helpers = `
           await wait(()=>dialog.open&&q('#task-dialog-title').textContent.startsWith('#3 '),'a line inside the Story card opens that card');
           dialog.querySelector('.paper-crumb-link').click();
           await wait(()=>!dialog.open&&page.hidden&&q('#task-board-title').textContent==='결제 알림'&&q('#task-columns [data-task="3"]'),'the Work name on a card goes to that card on the Work board');
+          assert(q('#task-columns .task-story-kicker .task-important')?.title==='중요','a Story star does not promise permission before closure');
           assert(q('#task-columns .task-card[data-task="3"] .pr-state')?.textContent==='Merge 됨'&&q('#task-columns .task-card[data-task="5"] .pr-state')?.textContent==='배포됨','cards on the Work board carry their PR state');
           q('#open-glance').click();
           await wait(()=>!page.hidden,'the report opens again');

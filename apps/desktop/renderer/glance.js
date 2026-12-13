@@ -21,6 +21,7 @@ import { taskColumnStatuses } from "./tasks/views.js";
 import { openWorkTask } from "./tasks/decisions.js";
 import {
   openWorkBoard,
+  taskStar,
   taskStatusName,
   taskStatusText,
 } from "./tasks/index.js";
@@ -195,7 +196,7 @@ function top(task) {
   const line = element("span", undefined, "task-card-top");
   line.append(element("span", "#" + task.number));
   if (task.kind === "story") line.append(storyTag());
-  if (task.important) line.append(element("span", "★", "task-important"));
+  line.append(...taskStar(task));
   line.append(
     ...prChip(task.work_id, task.number),
     element("span", day(new Date(task.updated * 1000)), "glance-day"),
@@ -277,7 +278,7 @@ function list() {
     title.append(element("small", "#" + task.number));
     if (task.kind === "story") title.append(storyTag());
     title.append(" " + task.title);
-    if (task.important) title.append(element("span", " ★", "task-important"));
+    title.append(...taskStar(task));
     title.append(...prChip(task.work_id, task.number, true));
     main.append(title);
     if (task.why) {

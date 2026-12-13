@@ -16,6 +16,7 @@ import {
 import { documentVersions } from "../documents/index.js";
 import { t, uiLanguage } from "../i18n.js";
 import {
+  needsConfirmation,
   taskBlockedOpen,
   taskClosed,
   taskCount,
@@ -397,13 +398,16 @@ function handoverChip(task, side) {
     openWorkTask(link.work_id, link.number).catch(error),
   );
 }
+export function taskStar(task) {
+  if (!task.important) return [];
+  const mark = element("span", "★", "task-important");
+  mark.title = needsConfirmation(task)
+    ? t("★ AI는 닫기 전에 나에게 묻습니다")
+    : t("중요");
+  return [mark];
+}
 export function taskMarks(task) {
-  const marks = [];
-  if (task.important) {
-    const mark = element("span", "★", "task-important");
-    mark.title = t("★ AI는 닫기 전에 나에게 묻습니다");
-    marks.push(mark);
-  }
+  const marks = taskStar(task);
   if (task.record.note) {
     const mark = element("span", "≡", "task-caution");
     mark.title = task.record.note;
