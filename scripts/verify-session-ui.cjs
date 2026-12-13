@@ -1,5 +1,10 @@
 require("./hidden-windows.cjs");
 const { app } = require("electron");
+const {
+  promptMaxLength,
+  macroNameMaxLength,
+  macroDescriptionMaxLength,
+} = require("../dist/packages/contracts/shared");
 const fs = require("node:fs"),
   os = require("node:os"),
   path = require("node:path");
@@ -402,7 +407,11 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           await openMacros();$('macro-add').click();
           await until(()=>$('macro-editor-dialog').open,'editor open');
           $('macro-editor-name').value='직접 추가';$('macro-editor-description').value='내 지시문';
-          $('macro-editor-instruction').value=raw;
+          const instruction=$('macro-editor-instruction');
+          assert(instruction.maxLength===${promptMaxLength}&&$('macro-editor-name').maxLength===${macroNameMaxLength}&&$('macro-editor-description').maxLength===${macroDescriptionMaxLength},'the editor uses the stored macro limits');
+          instruction.value=raw;
+          instruction.dispatchEvent(new Event('input'));
+          assert($('macro-editor-dialog').textContent.includes(raw.length+' / '+instruction.maxLength),'the counter shows the same limit the editor enforces');
           $('macro-editor-save').click();$('macro-editor-save').click();
           await until(()=>!$('macro-editor-dialog').open&&macroItems.some(m=>m.title==='직접 추가'),'save custom');
           const mine=macroItems.find(m=>m.title==='직접 추가');

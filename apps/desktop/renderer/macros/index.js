@@ -779,7 +779,7 @@ export async function openMacros(initialMacro, prepared) {
       inserting ||
       loading ||
       !input.value.trim() ||
-      input.value.length > promptMaxLength;
+      input.value.length > input.maxLength;
   }
   input.oninput = () => {
     if (selectedMacro) drafts.set(selectedMacro, input.value);
@@ -933,8 +933,8 @@ async function openMacroEditor(macro, saved) {
     (count.textContent =
       instruction.value.length +
       languageText(
-        ` / ${promptMaxLength}자 · 줄바꿈 그대로 저장`,
-        ` / ${promptMaxLength} characters · line breaks preserved`,
+        ` / ${instruction.maxLength}자 · 줄바꿈 그대로 저장`,
+        ` / ${instruction.maxLength} characters · line breaks preserved`,
       ));
   instruction.oninput = updateCount;
   updateCount();

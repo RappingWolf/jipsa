@@ -24,6 +24,13 @@ import {
 } from "../../packages/application";
 import { workCommandDirectory } from "../../apps/desktop/main/work-command";
 import { DatabaseSync } from "node:sqlite";
+import {
+  commands,
+  macroNameMaxLength,
+  macroDescriptionMaxLength,
+  promptMaxLength,
+} from "../../packages/contracts";
+import { workReferencesMax } from "../../packages/works/shared";
 import { Runtime } from "../../packages/application/ports";
 import { downgradeSql } from "./database";
 import { shell } from "./fake-cli";
@@ -336,14 +343,20 @@ test("personal macros survive reopen, preserve exact text and use optional curre
       assert.throws(() => saveUserMacro(repo, { ...input, id }));
       assert.throws(() => deleteUserMacro(repo, id));
     }
+    for (const command of [commands.macroAdd, commands.macroEdit])
+      assert.ok(
+        command.options["--instruction"].help.includes(
+          promptMaxLength.toLocaleString("en-US"),
+        ),
+      );
     const huge = saveUserMacro(repo, {
       ...input,
-      instruction: "가".repeat(16000),
+      instruction: "가".repeat(promptMaxLength),
       include_context: true,
     });
     assert.throws(
       () => macroPrompt(repo, { macro_id: huge.id, work_id: work.id }),
-      /16,000/,
+      new RegExp(promptMaxLength.toLocaleString("en-US")),
     );
     deleteUserMacro(repo, huge.id);
     deleteUserMacro(repo, macro.id);
@@ -498,12 +511,12 @@ test("personal macro writes reject invalid and terminal-control input without re
     const macro = saveUserMacro(repo, input);
     for (const patch of [
       { title: " " },
-      { title: "가".repeat(61) },
+      { title: "가".repeat(macroNameMaxLength + 1) },
       { title: "\n제목" },
       { description: "줄\n설명" },
-      { description: "x".repeat(161) },
+      { description: "x".repeat(macroDescriptionMaxLength + 1) },
       { instruction: " " },
-      { instruction: "x".repeat(16001) },
+      { instruction: "x".repeat(promptMaxLength + 1) },
       { instruction: "\x1b[201~\r실행" },
       { instruction: "a\rb" },
       { include_context: "false" },
@@ -658,13 +671,13 @@ test("reference instructions include existing source links and exact paths, neve
   for (const references of [
     [{ kind: "link", value: "javascript:alert(1)" }],
     [{ kind: "link", value: "https://user:pass@example.com" }],
-    Array(31).fill(refs[0]),
+    Array(workReferencesMax + 1).fill(refs[0]),
     [{ kind: "file", value: "/tmp/x\x1b[201~" }],
   ])
     assert.throws(() => composeMacroPrompt(body, references, "ko"));
   assert.throws(
-    () => composeMacroPrompt("가".repeat(15990), refs, "ko"),
-    /16,000/,
+    () => composeMacroPrompt("가".repeat(promptMaxLength - 10), refs, "ko"),
+    new RegExp(promptMaxLength.toLocaleString("en-US")),
   );
   assert.deepEqual(
     macroCatalog("ko").map((m) => [m.id, m.hidden]),

@@ -5,6 +5,7 @@ import {
   imageFormats,
   imageMaxBytes,
   noteColors,
+  promptMaxLength,
   reportBoardMaxColumns,
   reportCalendarWeekLines,
   reportListMaxColumns,
@@ -33,6 +34,10 @@ type Command = {
   oneOf?: string[];
 };
 const text = { value: "TEXT" };
+const macroInstruction = {
+  ...text,
+  help: `What the AI should do when the macro is pressed, written to the AI (up to ${promptMaxLength.toLocaleString("en-US")} characters)`,
+};
 const number = { value: "N" };
 const task = { value: "N|none" };
 const status = { value: "backlog|todo|doing", help: "Starting status" };
@@ -1073,11 +1078,7 @@ export const commands = {
       "Adds an AI macro for the person, only when they ask for one. It shows under 'AI macros' and on the macro row, and pressing it sends the instruction to the AI of the conversation.",
     args: ["NAME"],
     options: {
-      "--instruction": {
-        ...text,
-        required: true,
-        help: "What the AI should do when the macro is pressed, written to the AI",
-      },
+      "--instruction": { ...macroInstruction, required: true },
       "--description": {
         ...text,
         help: "One line the person sees under the name",
@@ -1103,7 +1104,7 @@ export const commands = {
     args: ["ID"],
     options: {
       "--name": { ...text, help: "Macro name" },
-      "--instruction": { ...text, help: "What the AI should do" },
+      "--instruction": macroInstruction,
       "--description": { ...text, help: "One line the person sees" },
       "--context": {
         value: "yes|no",
