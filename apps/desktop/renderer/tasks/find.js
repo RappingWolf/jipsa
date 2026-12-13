@@ -1,11 +1,17 @@
 import { $, element, error, mac, rpc } from "../common.js";
+import { taskFoundLabels } from "../packages/tasks/shared.js";
 import { commandKey } from "../packages/contracts/shared.js";
 import { glanceShown, showGlance } from "../glance.js";
 import { t } from "../i18n.js";
 import { changedTime, date } from "../time.js";
 import { closeTaskCard } from "./card.js";
 import { openWorkTask } from "./decisions.js";
-import { openWorkBoard, taskBoardWork, taskStatusText } from "./index.js";
+import {
+  openWorkBoard,
+  taskBoardWork,
+  taskShownStatus,
+  taskStatusText,
+} from "./index.js";
 
 const dialog = $("card-find"),
   input = element("input"),
@@ -14,11 +20,6 @@ const dialog = $("card-find"),
   bar = element("div", undefined, "card-find-bar"),
   foot = element("div", undefined, "card-find-foot"),
   limit = 30,
-  foundIn = {
-    why: '"왜"에서 찾음',
-    criteria: "완료 조건에서 찾음",
-    record: "기록에서 찾음",
-  },
   findCode = "KeyF",
   keys = [findCode.slice(3), "Enter"].map((key) => (mac ? "⌘" : "Ctrl+") + key);
 let shown = [],
@@ -90,7 +91,7 @@ function where(task, here) {
           " #" +
           task.story +
           (task.story_title ? " · " + task.story_title : ""),
-    ...(foundIn[task.found] ? [t(foundIn[task.found])] : []),
+    ...(taskFoundLabels[task.found] ? [t(taskFoundLabels[task.found])] : []),
   ].join(" · ");
 }
 function draw(tasks, query, at = 0) {
@@ -117,11 +118,15 @@ function draw(tasks, query, at = 0) {
         ),
       );
     const row = element("button", undefined, "card-find-row"),
-      status = element("span", taskStatusText(task.status), "card-find-status"),
+      status = element(
+        "span",
+        taskStatusText(taskShownStatus(task)),
+        "card-find-status",
+      ),
       when = element("span", changedTime(task.updated), "card-find-when");
     when.title = date(task.updated);
     row.type = "button";
-    status.dataset.status = task.status;
+    status.dataset.status = taskShownStatus(task);
     row.append(
       status,
       titled(task, words),

@@ -9,6 +9,7 @@ export const taskStatuses = [
 export type TaskStatus = (typeof taskStatuses)[number];
 export const taskStartStatuses: TaskStatus[] = ["backlog", "todo", "doing"];
 export const taskNewStatus: TaskStatus = "todo";
+export const taskWorkingStatus: TaskStatus = "doing";
 export const taskReplyKinds = [
   "answer",
   "question",
@@ -63,14 +64,14 @@ export const taskStatusSymbols: Record<TaskStatus, string> = {
 };
 export const taskStatusRules: Record<
   TaskStatus,
-  { closed: boolean; finished: boolean }
+  { closed: boolean; finished: boolean; unstarted: boolean }
 > = {
-  backlog: { closed: false, finished: false },
-  todo: { closed: false, finished: false },
-  doing: { closed: false, finished: false },
-  review: { closed: false, finished: true },
-  done: { closed: true, finished: true },
-  cancelled: { closed: true, finished: false },
+  backlog: { unstarted: true, closed: false, finished: false },
+  todo: { unstarted: true, closed: false, finished: false },
+  doing: { unstarted: false, closed: false, finished: false },
+  review: { unstarted: false, closed: false, finished: true },
+  done: { unstarted: false, closed: true, finished: true },
+  cancelled: { unstarted: false, closed: true, finished: false },
 };
 export const taskListRank: Record<TaskStatus, number> = {
   doing: 0,
@@ -183,6 +184,13 @@ export const taskFoundKinds = [
   "record",
 ] as const;
 export type TaskFound = (typeof taskFoundKinds)[number];
+export const taskFoundLabels: Record<TaskFound, string | null> = {
+  number: null,
+  title: null,
+  why: '"왜"에서 찾음',
+  criteria: "완료 조건에서 찾음",
+  record: "기록에서 찾음",
+};
 export const prLinkStateNames = {
   open: "Open",
   approved: "Approved",

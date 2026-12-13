@@ -1,7 +1,7 @@
 import { taskActivityGroups } from "./activity-model.mjs";
 import { button, element, error } from "../common.js";
 import { t } from "../i18n.js";
-import { taskStatusName } from "./index.js";
+import { taskStatusName, taskStatusText, taskShownStatus } from "./index.js";
 import { taskLongText } from "./reply.js";
 import { taskReplyMoves, taskReplyNames } from "../packages/tasks/shared.js";
 import { shortTime } from "../time.js";
@@ -21,7 +21,7 @@ function activityLabel(entry, sent) {
   if (entry.kind === "question") return t("질문");
   return (
     (entry.from ? taskStatusName(entry.from) + " → " : t("만듦") + " · ") +
-    (sent && entry.to === "cancelled" ? t("넘어감") : taskStatusName(entry.to))
+    taskStatusText(taskShownStatus({ record: { sent }, status: entry.to }))
   );
 }
 export function taskActivityRow(entry, sent = false) {

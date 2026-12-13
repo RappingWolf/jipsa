@@ -2,7 +2,7 @@ import { $, error, listing, rpc } from "../common.js";
 import { refreshHandoffPrompt, sessionHandoff } from "../handoff.js";
 import { t } from "../i18n.js";
 import { applySessionDefaults } from "../workspace.js";
-import { workStatusText } from "../works/index.js";
+import { workStatusRules } from "../packages/works/shared.js";
 export let promptRequest = 0;
 export let firstPromptEdited = false;
 let promptWork = "";
@@ -18,14 +18,10 @@ export function chooseSessionWork(id) {
   const select = $("session-work");
   select.replaceChildren(new Option(t("업무 없이 시작"), ""));
   for (const work of listing.works || [])
-    select.add(
-      new Option(
-        work.title +
-          (work.status === "done" ? " · " + workStatusText(work.status) : ""),
-        work.id,
-      ),
-    );
+    if (workStatusRules[work.status].pickable)
+      select.add(new Option(work.title, work.id));
   select.value = id;
+  if (select.selectedIndex < 0) select.value = "";
   updateWorkPrompt();
 }
 export function showWorkGuide(guide) {

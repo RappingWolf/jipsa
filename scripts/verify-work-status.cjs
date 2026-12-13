@@ -12,7 +12,8 @@ app.once("browser-window-created", (_, win) => {
       const result = await win.webContents.executeJavaScript(`(async()=>{
         const wait=async(p)=>{for(let i=0;i<960;i++){if(await p())return;await new Promise(r=>setTimeout(r,30));}throw Error('Timed out: '+$('alert').textContent)};
         await wait(()=>build);
-        const {workStatuses}=await import('./packages/works/shared.js');
+        const {chooseSessionWork}=await import('./conversations/first-message.js');
+        const {workStatuses,workStatusRules}=await import('./packages/works/shared.js');
         const {work}=await rpc('create_work',{title:'상태 검증 업무',brief:'완료와 보류는 세션·문서를 변경하지 않습니다.',references:[]});
         const {session}=await rpc('session',{agent:'claude',cwd:${JSON.stringify(dataDir)},work_id:work.id});
         await rpc('task_add',{work_id:work.id,title:'답을 기다리는 카드',criteria:'c'});
@@ -28,6 +29,8 @@ app.once("browser-window-created", (_, win) => {
           options[workStatuses.indexOf(status)].click();
           await wait(()=>listing.works.find(w=>w.id===work.id).status===status);
           const row=document.querySelector('.work-row[data-work="'+work.id+'"]');
+          chooseSessionWork('');
+          if ([...$("session-work").options].some(option=>option.value===work.id)!==workStatusRules[status].pickable) throw Error("the new conversation picker ignores Work status");
           if((status==='done')!==!!row.closest('#completed-works'))throw Error('wrong work group: '+status);
           if((status==='paused')!==!!row.closest('#paused-works'))throw Error('wrong work group: '+status);
           if((status==='active')!==(await asking()))throw Error('결재판 shows the cards of an active Work only: '+status);

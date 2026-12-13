@@ -12,6 +12,7 @@ import {
   TaskFound,
   taskFoundKinds,
   taskLink,
+  taskNewStatus,
   WorkTask,
 } from "../tasks";
 import { documentLink } from "../documents";
@@ -100,6 +101,7 @@ export class WorkTasks extends TaskNotes {
                 kind: row.kind,
                 title: row.title,
                 status: row.status,
+                ...(record.sent ? { record: { sent: record.sent } } : {}),
                 ...storyOf(row),
                 found,
                 link: taskLink(row.number, row.work_id),
@@ -213,7 +215,7 @@ export class WorkTasks extends TaskNotes {
           title: task.title,
           criteria: task.criteria,
           why: task.record.why,
-          status: task.status === "backlog" ? "backlog" : "todo",
+          status: task.status === "backlog" ? "backlog" : taskNewStatus,
           important: task.important,
           type: task.record.type,
           parent,

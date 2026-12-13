@@ -63,8 +63,7 @@ export const collapsedWorks = new Set(
   navigationStored("jipsa.works.collapsed"),
 );
 let worksFolded = localStorage.getItem("jipsa.works.collapsed") !== null;
-let completedWorksExpanded = false;
-let pausedWorksExpanded = false;
+const expandedGroups = new Set();
 $("work-search").placeholder = t("업무·이슈 검색");
 $("work-search").setAttribute("aria-label", $("work-search").placeholder);
 $("work-search").oninput = () => drawWorks();
@@ -120,51 +119,32 @@ export function drawWorks() {
   );
   const previousDocuments = $("work-document-list");
   $("work-list").replaceChildren();
-  const completed = works.filter((work) => work.status === "done");
-  const archive = element("details", undefined, "completed-works");
-  archive.id = "completed-works";
-  archive.open =
-    !!query ||
-    completedWorksExpanded ||
-    completed.some(
-      (work) =>
-        work.id === selectedWork ||
-        listing.sessions.some(
-          (s) => s.id === selected && s.work_id === work.id,
-        ),
-    );
-  archive.ontoggle = () => {
-    completedWorksExpanded = archive.open;
-  };
-  archive.append(
-    element("summary", t("완료된 업무") + " · " + completed.length),
-  );
-  const paused = works.filter((work) => work.status === "paused");
-  const shelf = element("details", undefined, "paused-works");
-  shelf.id = "paused-works";
-  shelf.open =
-    !!query ||
-    pausedWorksExpanded ||
-    paused.some(
-      (work) =>
-        work.id === selectedWork ||
-        listing.sessions.some(
-          (s) => s.id === selected && s.work_id === work.id,
-        ),
-    );
-  shelf.ontoggle = () => {
-    pausedWorksExpanded = shelf.open;
-  };
-  shelf.append(element("summary", t("보류 중") + " · " + paused.length));
   const activeWork =
     selectedWork || listing.sessions.find((s) => s.id === selected)?.work_id;
+  const groups = new Map();
+  const groupOf = (work) => workStatusRules[work.status].group;
+  for (const [key, label] of [
+    ["paused", t("보류 중")],
+    ["completed", t("완료된 업무")],
+  ]) {
+    const members = works.filter((work) => groupOf(work) === key);
+    if (!members.length) continue;
+    const id = key + "-works",
+      section = element("details", undefined, id);
+    section.id = id;
+    section.open =
+      !!query ||
+      expandedGroups.has(key) ||
+      members.some((work) => work.id === activeWork);
+    section.ontoggle = () => {
+      if (section.open) expandedGroups.add(key);
+      else expandedGroups.delete(key);
+    };
+    section.append(element("summary", label + " · " + members.length));
+    groups.set(key, section);
+  }
   for (const work of works) {
-    const host =
-      work.status === "done"
-        ? archive
-        : work.status === "paused"
-          ? shelf
-          : $("work-list");
+    const host = groups.get(groupOf(work)) ?? $("work-list");
     const sessions = orderedSessions(
       listedSessions().filter((s) => !s.hidden && s.work_id === work.id),
     );
@@ -356,8 +336,7 @@ export function drawWorks() {
       card.append(children);
     }
   }
-  if (paused.length) $("work-list").append(shelf);
-  if (completed.length) $("work-list").append(archive);
+  $("work-list").append(...groups.values());
   drawConversationCounts();
   showTaskBoard((listing.works || []).find((w) => w.id === selectedWork));
   refreshDocuments().catch(error);

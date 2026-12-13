@@ -55,6 +55,7 @@ import {
 } from "../../packages/deploys/shared";
 import {
   prStateNames,
+  taskFoundLabels,
   taskImageTitleMaxLength,
   taskPlanHeadingMaxLength,
   taskPlanHeadings,
@@ -210,6 +211,7 @@ test("every Korean label a definition hands to t() has an English translation", 
     ...Object.values(documentKinds),
     ...Object.values(taskReplyNames),
     ...Object.values(taskResultNames),
+    ...Object.values(taskFoundLabels).filter((label) => label !== null),
     ...Object.values(documentSendModes),
     ...Object.values(taskPlanHeadings).flat(),
   ])

@@ -90,7 +90,9 @@ export function taskStatusName(status) {
   return taskStatusNames[status][uiLanguage === "en" ? 1 : 0];
 }
 export function taskShownStatus(task) {
-  return task.record.sent ? "sent" : task.status;
+  return task.record?.sent && task.status === "cancelled"
+    ? "sent"
+    : task.status;
 }
 export function taskStatusText(status) {
   return status === "sent"
@@ -445,7 +447,7 @@ export function taskCard(task) {
   card.dataset.task = task.number;
   const stuck = memosFor(taskBoardWork, task.number);
   if (stuck.length) card.append(memoBadge(stuck));
-  card.dataset.status = task.status;
+  card.dataset.status = taskShownStatus(task);
   if (task.blocked) card.classList.add("blocked");
   const top = element("span", undefined, "task-card-top");
   top.append(element("span", "#" + task.number));

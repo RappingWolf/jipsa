@@ -10,9 +10,9 @@ export const workStatusNames: Record<WorkStatus, string> = {
 };
 export const workStatusRules: Record<
   WorkStatus,
-  { away: boolean; pickable: boolean }
+  { away: boolean; pickable: boolean; group: "paused" | "completed" | null }
 > = {
-  active: { away: false, pickable: true },
-  paused: { away: true, pickable: true },
-  done: { away: true, pickable: false },
+  active: { away: false, pickable: true, group: null },
+  paused: { away: true, pickable: true, group: "paused" },
+  done: { away: true, pickable: false, group: "completed" },
 };

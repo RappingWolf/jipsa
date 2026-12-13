@@ -502,6 +502,7 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
           await openWorkBoard(${JSON.stringify(w.id)});
           const d=$('task-dialog');openTaskCard((await board()).find(task=>task.number===${handed}));
           assert(d.querySelector('select[data-field="status"]').selectedOptions[0].textContent==='↗ 넘어감','sent card status is handover');
+          assert(d.querySelector('.paper-activity').textContent.includes('↗ 넘어감'),'the activity log shows a handover');
           const status=d.querySelector('select[data-field="status"]');status.value='todo';status.dispatchEvent(new Event('change'));
           await wait(()=>d.querySelector('.dialog-error')&&!d.querySelector('.task-paper').inert,'a sent card refuses another status');
           assert(d.querySelector('.dialog-error').textContent==='넘긴 Task는 다시 열지 않습니다. 받은 업무의 Task에서 이어 가세요'&&d.querySelector('select[data-field="status"]').selectedOptions[0].textContent==='↗ 넘어감'&&(await board()).find(task=>task.number===${handed}).status==='cancelled','a sent card set to another status says why not and still shows as sent: '+d.querySelector('.dialog-error').textContent);
@@ -1073,6 +1074,7 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
         await js(`(async()=>{${wait}
           await refreshTaskBoard();const view=name=>document.querySelector('#task-view button[data-view="'+name+'"]');view('list').click();
           await wait(()=>document.querySelector('.task-row[data-task="3"]'));const row=document.querySelector('.task-row[data-task="3"]');
+          assert(document.querySelector('.task-row[data-task="${handed}"] .task-row-status')?.textContent.startsWith('↗ 넘어감'),'the handover is not shown as a cancellation in list view');
           assert(!document.querySelector('.task-card')&&view('list').getAttribute('aria-pressed')==='true'&&localStorage.getItem('jipsa.task.view')==='list','the list replaces the cards and is remembered');
           assert(row.closest('.task-lane')&&row.textContent.includes('1/3')&&row.querySelector('.task-caution'),'a row sits in its lane with sub-task progress and its caution mark: '+row.textContent);
           row.click();await wait(()=>$('task-dialog').open);$('task-dialog').close();
@@ -1466,7 +1468,7 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
             await rpc('task_place',{work_id:${JSON.stringify(w.id)},number:${cancelled},after:null,before:${completed}});
             await refreshTaskBoard();
             const doneCards=[...col(${dragStory},'done').querySelectorAll('.task-card')];
-            assert(key(${cancelled})<key(${completed})&&doneCards[0].dataset.task==='${completed}'&&doneCards.slice(1).every(card=>card.dataset.status==='cancelled'),'cancelled and handed-over cards remain below done cards even with an earlier position');
+            assert(key(${cancelled})<key(${completed})&&doneCards[0].dataset.task==='${completed}'&&doneCards.slice(1).map(card=>card.dataset.status).sort().join()==='cancelled,sent','cancelled and handed-over cards remain below done cards even with an earlier position');
             for(const mode of ['board','list']){
               view(mode).click();
               const toggle=()=>lane(${dragStory}).querySelector('.task-cancelled-toggle'),

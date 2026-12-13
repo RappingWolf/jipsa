@@ -20,6 +20,7 @@ export {
   memoLink,
   memoLinkPattern,
   memoOpen,
+  memoDone,
   memoReminder,
   memoStatuses,
   openMemo,

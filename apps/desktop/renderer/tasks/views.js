@@ -13,6 +13,7 @@ import {
   taskMarks,
   taskDue,
   taskPr,
+  taskShownStatus,
   taskStatusName,
   taskStatusText,
   taskTypeName,
@@ -375,7 +376,7 @@ function taskRow(task) {
       (item) => item.parent === task.number,
     );
   row.dataset.task = task.number;
-  row.dataset.status = task.status;
+  row.dataset.status = taskShownStatus(task);
   row.setAttribute("role", "row");
   row.tabIndex = 0;
   if (task.status === "cancelled") row.classList.add("cancelled");
@@ -390,13 +391,13 @@ function taskRow(task) {
     title.append(element("span", "↳ #" + task.parent, "task-parent"));
   if (task.blocked) title.append(element("span", task.blocked, "task-blocked"));
   const status = button(
-    taskStatusText(task.status) + " ⌄",
+    taskStatusText(taskShownStatus(task)) + " ⌄",
     () => {
       const select = element("select", undefined, "task-row-status");
       select.setAttribute("aria-label", t("상태") + " · #" + task.number);
       if (task.status === "cancelled") {
         const current = new Option(
-          taskStatusName("cancelled"),
+          taskStatusText(taskShownStatus(task)),
           "cancelled",
           true,
           true,
@@ -576,7 +577,7 @@ function taskChip(task) {
     copy = element("span", undefined, "task-chip-copy"),
     marks = element("span", undefined, "task-chip-marks");
   chip.dataset.task = task.number;
-  chip.dataset.status = task.status;
+  chip.dataset.status = taskShownStatus(task);
   chip.classList.toggle("cancelled", task.status === "cancelled");
   copy.append(
     element("span", "#" + task.number + " ", "task-chip-number"),
@@ -602,7 +603,7 @@ function taskChip(task) {
       node.remove();
     const meta = element(
       "div",
-      taskStatusText(task.status) +
+      taskStatusText(taskShownStatus(task)) +
         " · " +
         (task.story ? t("스토리") + " #" + task.story : t("스토리 없음")),
       "task-preview-meta",

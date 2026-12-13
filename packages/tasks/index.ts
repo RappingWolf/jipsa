@@ -293,7 +293,10 @@ export function checkReport(
   next: TaskStatus,
 ) {
   const { did, results, see } = task.record;
-  if (next === "review" || (next === "done" && task.kind !== "story")) {
+  if (
+    taskStatusRules[next].finished &&
+    !(next === "done" && task.kind === "story")
+  ) {
     if (!did)
       fail(
         `한 일을 적으세요: ${commandExample("taskNote", task.number, "--did")}`,

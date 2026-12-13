@@ -32,6 +32,8 @@ import {
   workGuide,
   readWorkAgain,
   taskClosed,
+  taskWorkingStatus,
+  taskStatusRules,
   taskLink,
   taskLinkPattern,
   taskLinksOf,
@@ -40,6 +42,7 @@ import {
   documentLinkPattern,
   documentQuoteMaxLength,
   memoLink,
+  memoDone,
   memoInReach,
   memoLinkPattern,
   memoReminder,
@@ -109,7 +112,7 @@ function memoPlaced(memo: Data) {
         ? "on this conversation's screen"
         : "on a step board of this conversation"
       : memo.task !== null && memo.task !== undefined
-        ? `on card #${memo.task} (jipsa://task/${memo.task})`
+        ? `on card #${memo.task} (${taskLink(memo.task)})`
         : memo.work_id
           ? "in this Work's memo list, not on any screen"
           : "in the memo panel only, not on any screen";
@@ -609,16 +612,16 @@ try {
           !task.record.why &&
           `Why is empty: ${commandExample("taskNote", task.number, "--why")}`,
         story &&
-          task.status === "doing" &&
-          ["backlog", "todo"].includes(story.status) &&
-          `Move Story #${story.number} to doing too: ${commandExample("taskMove", `${story.number} doing`, "--evidence")}`,
+          task.status === taskWorkingStatus &&
+          taskStatusRules[story.status].unstarted &&
+          `Move Story #${story.number} to ${taskWorkingStatus} too: ${commandExample("taskMove", `${story.number} ${taskWorkingStatus}`, "--evidence")}`,
         story &&
           !openStatus(task) &&
           openStatus(story) &&
           !all.some((t) => t.story === story.number && openStatus(t)) &&
           `All Tasks of Story #${story.number} are closed. Check its acceptance criteria and close it: jipsa task ${story.number}`,
         task.record.type === "qa" &&
-          task.status === "doing" &&
+          task.status === taskWorkingStatus &&
           `What to check is in checks of jipsa task ${task.number}. Move them to a checklist and check them one by one`,
       ]);
     } else if (id === "taskOrder") {
@@ -1086,7 +1089,7 @@ try {
                 space.memoState({
                   id: memo.id,
                   version: memo.version,
-                  status: "done",
+                  status: memoDone,
                 }).note,
               )
             : memoPlaced(
