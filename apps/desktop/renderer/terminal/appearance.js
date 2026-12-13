@@ -42,6 +42,9 @@ export function attachCodexHistory(term, prompt) {
   const background = 68;
   const fill = grey(background),
     ink = grey(238);
+  // Codex truncates each channel after mixing in 2% black on a light surface.
+  const channels = ["r", "g", "b"].map((c) => `round(down, ${c} * 0.98, 1)`);
+  const historyFill = `rgb(from var(--surface) ${channels.join(" ")})`;
 
   // xterm replaces the spans again when a selection changes, without onRender.
   new MutationObserver(() => {
@@ -68,8 +71,7 @@ export function attachCodexHistory(term, prompt) {
       if (!submitted) continue;
       for (const { style } of grid.children[i].children) {
         if (style.backgroundColor !== fill) continue;
-        style.backgroundColor =
-          "color-mix(in srgb, var(--surface) 97.8%, black)";
+        style.backgroundColor = historyFill;
         if (style.color === ink) style.color = "var(--ink)";
       }
     }

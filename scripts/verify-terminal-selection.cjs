@@ -76,7 +76,8 @@ app.whenReady().then(async () => {
       const text = '\x1b[' + fg + ';' + bg + 'm';
       const content = row('') + row('\x1b[1;2m› \x1b[22m' + text + '질문') +
         row('  \x1b[38;5;12;' + bg + 'm[Image #1]' + text + ' 다음 줄') +
-        row('') + '\x1b[' + fg + ';' + bg + 'mexample\x1b[0m';
+        row('') + '\x1b[' + fg + ';' + bg + 'mexample\x1b[0m\r\n' +
+        '\x1b[48;2;249;249;249m\x1b[K\x1b[0m';
       const rows = term.element.querySelector('.xterm-rows').children;
       const style = i => getComputedStyle(rows[i].firstElementChild);
       const dark = 'rgb(68, 68, 68)';
@@ -109,12 +110,24 @@ app.whenReady().then(async () => {
       term.scrollToTop();
       await render('\x1b[5;1H');
       check();
-      return true;
+      return [0, 5].map(i=>{
+        const rect = rows[i].getBoundingClientRect();
+        return {x:Math.floor(rect.left + 10), y:Math.floor(rect.top + 5), width:2, height:2};
+      });
     })()`);
+    const [late, normal] = await Promise.all(
+      history.map(async (rect) =>
+        (await win.webContents.capturePage(rect)).toBitmap(),
+      ),
+    );
+    if (!late.equals(normal))
+      throw Error(
+        "A late colour reply changed the submitted message background",
+      );
     console.log(
       JSON.stringify({
         selectedTextVisible: true,
-        codexHistory: history,
+        codexHistory: true,
         focusedAndInactive: true,
         ansiBackground: true,
         selectionPreserved: true,
