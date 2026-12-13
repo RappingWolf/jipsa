@@ -9,6 +9,9 @@ import { SqliteRepository } from "../../packages/persistence";
 import {
   Workspace,
   guideDue,
+  guideDelivery,
+  withFirstGuide,
+  withoutGuide,
   workGuide,
   macroCatalog,
   seedMacroExamples,
@@ -340,12 +343,27 @@ test("the guide's rule on what needs a person's answer names every command that 
 });
 
 test("the guide group's help names exactly the conversation events after which Claude gets the guide again", () => {
-  for (const source of ["resume", "clear", "compact"])
-    assert.equal(
-      groups.guide.intro.includes(source),
-      guideDue(source, true, "first message"),
-      source,
-    );
+  for (const [source, when] of Object.entries(guideDelivery)) {
+    const delivered = guideDue(source, true, "first message");
+    assert.equal(delivered, when === "again", source);
+    assert.equal(groups.guide.intro.includes(source), delivered, source);
+    assert.equal(guideDue(source, false, null), when !== "skip", source);
+  }
+  assert.equal(guideDue("unknown", true, null), false);
+});
+
+test("the first question survives changes to the opening sentence of the attached guide", () => {
+  const prompt = "본문\n\n두 번째 문단";
+  const { initial_prompt } = withFirstGuide(
+    { work_id: "w", agent: "claude", initial_prompt: prompt },
+    false,
+  );
+  assert.ok(initial_prompt.endsWith(workGuide()));
+  assert.equal(
+    withoutGuide(initial_prompt.replace(/\n1\. .+/, "\n1. Edited opening")),
+    prompt,
+  );
+  assert.equal(withoutGuide(prompt), prompt);
 });
 
 test("the guide's rule and the --confirmed help name exactly the card types and document states that need a person's answer", () => {

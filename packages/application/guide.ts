@@ -3,19 +3,27 @@ export const readWorkAgain = `Read ${cliName} guide, ${cliName} work and ${cliNa
 export function workContext(title: string, guide = workGuide()) {
   return `This conversation belongs to the Work "${title}". Read ${cliName} work and ${cliName} board, then continue.\nReply in the language of the person's own latest message, not the language of the Work, cards, documents or this guide: if they wrote in English, reply in English.\n${guide}`;
 }
-const guideMarker = "1. Several conversations handle one Work";
+const guideMarker = "[Jipsa Work guide]";
+const legacyGuideMarker = "1. Several conversations handle one Work";
 export const withoutGuide = (text: string) =>
-  text.split("\n\n" + guideMarker)[0];
-const guideAgainAfter = ["clear", "compact"];
+  text
+    .split("\n\n" + guideMarker + "\n")[0]
+    .split("\n\n" + legacyGuideMarker)[0];
+
+export const guideDelivery = {
+  startup: "first",
+  resume: "skip",
+  clear: "again",
+  compact: "again",
+  fork: "skip",
+} as const;
 export function guideDue(
   source: string,
   resume: boolean,
   firstPrompt: unknown,
 ) {
-  return (
-    guideAgainAfter.includes(source) ||
-    (source === "startup" && !resume && !firstPrompt)
-  );
+  const when = guideDelivery[source as keyof typeof guideDelivery];
+  return when === "again" || (when === "first" && !resume && !firstPrompt);
 }
 export function withFirstGuide(session: Data, resume: boolean): Data {
   return !resume &&
@@ -29,7 +37,8 @@ export function withFirstGuide(session: Data, resume: boolean): Data {
     : session;
 }
 export function workGuide() {
-  return `${guideMarker}, in turn or together, and what earlier conversations did is on the board, cards and documents. Do not start over or suggest a new Work; read ${cliName} board first and continue. For a card you take on, read task N and its attachments first.
+  return `${guideMarker}
+1. Several conversations handle one Work, in turn or together, and what earlier conversations did is on the board, cards and documents. Do not start over or suggest a new Work; read ${cliName} board first and continue. For a card you take on, read task N and its attachments first.
 2. You manage the board, Tasks, documents, deploys and memos with ${cliName} commands, and you also do yourself what the person would otherwise do in the app. Before starting work that is not on the board, add it with task add.
 3. A Task is one result the person needs to know about on its own (answers, memos, notices, updates and board tidying are not Tasks). Steps on the way go in a checklist; several results go as Tasks under a Story.
 4. The conversation and the person in charge change. So the next conversation can continue from the card alone, write on the card why, what was decided, what to change and where to look, and attach every source you use (Jira, Slack, PR) as it comes up.

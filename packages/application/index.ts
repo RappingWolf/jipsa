@@ -17,6 +17,7 @@ export {
   readWorkAgain,
   withoutGuide,
   guideDue,
+  guideDelivery,
   withFirstGuide,
 } from "./guide";
 export { WorkingCopies } from "./working-copies";

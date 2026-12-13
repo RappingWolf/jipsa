@@ -254,19 +254,30 @@ export function prStateName(row: { state: PrState; review?: boolean }) {
     ? prLinkStateNames[row.state as PrLinkState]
     : prStateNames[row.state];
 }
-export function taskReviewsPr(record?: { type: string }) {
-  return record?.type === "review";
+const taskTypeRules: Record<
+  TaskType,
+  { changesCode: boolean; reviewsPr: boolean; closesOnPersonWord: boolean }
+> = {
+  general: { changesCode: false, reviewsPr: false, closesOnPersonWord: false },
+  dev: { changesCode: true, reviewsPr: false, closesOnPersonWord: false },
+  qa: { changesCode: false, reviewsPr: false, closesOnPersonWord: false },
+  review: { changesCode: false, reviewsPr: true, closesOnPersonWord: true },
+};
+export function taskReviewsPr(record?: { type: TaskType }) {
+  return taskTypeRules[record?.type ?? "general"].reviewsPr;
 }
-export function taskClosesOnPersonWord(record?: { type: string }) {
-  return taskReviewsPr(record);
+export function taskClosesOnPersonWord(record?: { type: TaskType }) {
+  return taskTypeRules[record?.type ?? "general"].closesOnPersonWord;
 }
 export function taskChangesCode(record: {
-  type: string;
+  type: TaskType;
   prs: string[];
   merged: unknown[];
 }) {
   return (
     !taskReviewsPr(record) &&
-    (record.type === "dev" || record.prs.length > 0 || record.merged.length > 0)
+    (taskTypeRules[record.type].changesCode ||
+      record.prs.length > 0 ||
+      record.merged.length > 0)
   );
 }

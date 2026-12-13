@@ -28,6 +28,7 @@ import {
   taskImageTitleMaxLength,
   taskPlanHeadingMaxLength,
   taskClosesOnPersonWord,
+  taskReviewsPr,
   taskResultMet,
   taskStatusRules,
   taskStatuses,
@@ -259,11 +260,17 @@ export function moveTask(
     taskStatusRules[next].closed &&
     taskClosesOnPersonWord(task.record) &&
     !asked
-  )
+  ) {
+    if (!taskReviewsPr(task.record))
+      fail(
+        `이 카드는 사람이 닫으라고 할 때만 닫습니다. 닫으라는 말을 들었으면 그 말을 넣어 다시 옮기세요: ${withAnswer}`,
+        "CONFIRM_TASK",
+      );
     fail(
       `리뷰 카드는 사람이 닫으라고 할 때만 닫습니다. approve를 줬으면 ${commandExample("taskNote", task.number, "--pr-state")} approved만 적어 두고, 닫으라는 말을 들었으면 그 말을 넣어 다시 옮기세요: ${withAnswer}`,
       "REVIEW_TASK",
     );
+  }
   if (
     next === "cancelled" &&
     (!text || (actor === "cli" && evidence === undefined))

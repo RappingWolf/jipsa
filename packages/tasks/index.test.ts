@@ -12,6 +12,9 @@ import {
   taskLinksOf,
   taskText,
   taskTitle,
+  taskTypes,
+  taskReviewsPr,
+  taskClosesOnPersonWord,
 } from ".";
 
 const open = {
@@ -39,6 +42,23 @@ test("titles are one trimmed line of at most 120 characters and texts reject con
   assert.equal(taskText("", "근거"), "");
   for (const text of ["x".repeat(4001), "a\rb", "a\u0000b", undefined])
     assert.throws(() => taskText(text, "근거"), /근거: 제어문자 없이/);
+});
+
+test("closure instructions mention PR approval only for PR review tasks", () => {
+  for (const type of taskTypes) {
+    const record = { type };
+    const close = () =>
+      moveTask({ ...open, record }, "done", "checked", "cli", 1);
+    if (taskClosesOnPersonWord(record))
+      assert.throws(
+        close,
+        (error: Error) =>
+          error.message.includes("--confirmed") &&
+          error.message.includes("--pr-state") === taskReviewsPr(record),
+        type,
+      );
+    else assert.equal(close().status, "done", type);
+  }
 });
 
 test("the CLI closes a review card only with the person's word; the person closes it freely", () => {

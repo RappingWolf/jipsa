@@ -1645,6 +1645,10 @@ const patterns: [RegExp, string | ((...match: string[]) => string)][] = [
     "Ask the person in the conversation whether a ★ card may be closed, then move it again with their answer: $1. While waiting for the answer, move it to review: $2",
   ],
   [
+    /^이 카드는 사람이 닫으라고 할 때만 닫습니다\. 닫으라는 말을 들었으면 그 말을 넣어 다시 옮기세요: (.+)$/,
+    "Close this card only when the person tells you to. Include their answer and move it again: $1",
+  ],
+  [
     /^리뷰 카드는 사람이 닫으라고 할 때만 닫습니다\. approve를 줬으면 (.+) approved만 적어 두고, 닫으라는 말을 들었으면 그 말을 넣어 다시 옮기세요: (.+)$/,
     "Close a review card only when the person tells you to. If you approved, only write $1 approved; once told to close it, move it again with those words: $2",
   ],
