@@ -1204,7 +1204,6 @@ export const translations: Record<string, string> = {
     "Several Works have this name. Use the Work ID",
   "이름이 같은 서브에이전트가 여럿입니다. ID로 적으세요":
     "Several subagents have this name. Use the ID",
-  "--as는 copy 또는 move입니다": "--as must be copy or move",
   "정확한 문서 ID를 지정하세요": "Specify the exact document ID",
   "문서 기준 버전을 지정하세요": "Specify the document base version",
   "근거는 제어문자 없이 {n}자까지 입력하세요":
@@ -1448,6 +1447,10 @@ function englishStates(
 }
 const cliPattern = cliName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const patterns: [RegExp, string | ((...match: string[]) => string)][] = [
+  [
+    /^--as는 (.+)입니다$/,
+    (_, modes) => "--as must be " + modes.split(" 또는 ").join(" or "),
+  ],
   [
     /^(.+): 비어 있지 않은 문자열이 필요합니다$/,
     (_, label) => english(label) + ": a non-empty string is required",

@@ -40,7 +40,7 @@ function progressState(saved, older) {
     label: saved
       ? progressLabel(saved.status)
       : t(older ? "재확인 필요" : "상태 미기록"),
-    by: saved?.actor === "cli" ? " · AI" : "",
+    by: documentStatusActors[saved?.actor]?.by ?? "",
     title: (time) =>
       saved
         ? progressActor(saved.actor) +
@@ -66,7 +66,7 @@ export function documentKindLabel(kind) {
   return t(documentKinds[kind] || kind);
 }
 function progressActor(actor) {
-  return t(documentStatusActors[actor] || documentStatusActors.unknown);
+  return t((documentStatusActors[actor] || documentStatusActors.unknown).label);
 }
 export async function loadDocumentStatus(doc) {
   const sequence = ++progressSequence;

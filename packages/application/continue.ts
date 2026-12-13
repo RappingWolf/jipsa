@@ -1,4 +1,5 @@
 import { Data, fail } from "../contracts";
+import type { DocumentSendMode } from "../documents";
 import { sendDocument } from "./document-send";
 import { validatePromptText } from "./prompt-text";
 import { DocumentRepository, Repository } from "./ports";
@@ -39,8 +40,13 @@ export function continueInWork(
     const links = [
         ...documents.map(
           (document) =>
-            sendDocument(repo, source.work_id, document, target.id, "copy")
-              .link,
+            sendDocument(
+              repo,
+              source.work_id,
+              document,
+              target.id,
+              "copy" satisfies DocumentSendMode,
+            ).link,
         ),
         ...selected.map((task) => taskLink(sent.get(task.number)!)),
       ],

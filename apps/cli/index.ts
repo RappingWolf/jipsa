@@ -39,6 +39,7 @@ import {
   taskLinksOf,
   taskReviewsPr,
   documentLink,
+  documentDefaultSendMode,
   documentLinkPattern,
   documentQuoteMaxLength,
   memoLink,
@@ -481,7 +482,7 @@ try {
         work,
         args[0],
         namedWork(repo, args[1]).id,
-        o.get("--as")?.[0] ?? "copy",
+        o.get("--as")?.[0] ?? documentDefaultSendMode,
       );
     else if (id === "save") {
       const documentId = o.get("--document")?.[0] ?? "",

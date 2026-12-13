@@ -1,5 +1,6 @@
 import { $, error } from "../common.js";
 import { t } from "../i18n.js";
+import { documentSendModes } from "../packages/documents/shared.js";
 import { originChip } from "../tags.js";
 import { chooseWork } from "../works/index.js";
 import { openDocument, refreshDocuments } from "./index.js";
@@ -8,7 +9,7 @@ export function documentOrigins(doc) {
   return [
     ...(doc?.from
       ? [
-          doc.from.kind === "copy"
+          documentSendModes[doc.from.kind].keepsSource
             ? originChip(
                 t("사본") + " ← " + doc.from.work + " · v" + doc.from.version,
                 open(doc.from.document_id),

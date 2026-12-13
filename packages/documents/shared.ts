@@ -79,15 +79,19 @@ export const documentStateRules: Record<
   },
 };
 export const documentSendModes = {
-  copy: "사본 · 최신 판만 보냅니다",
-  move: "옮기기 · 모든 판·상태·메모를 옮깁니다",
-};
+  copy: { label: "사본 · 최신 판만 보냅니다", keepsSource: true },
+  move: { label: "옮기기 · 모든 판·상태·메모를 옮깁니다", keepsSource: false },
+} as const satisfies Record<string, { label: string; keepsSource: boolean }>;
 export type DocumentSendMode = keyof typeof documentSendModes;
+export const documentDefaultSendMode: DocumentSendMode = "copy";
 export const documentStatusActors = {
-  user: "사용자",
-  cli: "AI·CLI",
-  unknown: "이전 기록",
-};
+  user: { label: "사용자", by: "", person: true },
+  cli: { label: "AI·CLI", by: " · AI", person: false },
+  unknown: { label: "이전 기록", by: "", person: false },
+} as const satisfies Record<
+  string,
+  { label: string; by: string; person: boolean }
+>;
 export function documentRetired(status: string) {
   return !!documentStateRules[status as keyof typeof documentStates]?.retired;
 }

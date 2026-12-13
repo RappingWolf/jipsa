@@ -1,3 +1,5 @@
+import { documentSendModes } from "../../packages/documents";
+import { english } from "../../packages/contracts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -72,7 +74,12 @@ test("a document sent to another Work arrives as a copy of its latest version or
     assert.equal(docs.list(here).length, 2);
 
     assert.throws(() => sendDocument(repo, here, plan, here, "copy"));
-    assert.throws(() => sendDocument(repo, here, plan, there, "keep"));
+    assert.throws(
+      () => sendDocument(repo, here, plan, there, "keep"),
+      (e: Error) =>
+        english(e.message) ===
+        "--as must be " + Object.keys(documentSendModes).join(" or "),
+    );
     assert.throws(
       () => sendDocument(repo, here, "missing", there, "copy"),
       (e: any) => e.code === "DOCUMENT_NOT_FOUND",
@@ -132,7 +139,7 @@ test("a document sent to another Work arrives as a copy of its latest version or
     );
     writeFileSync(file, "# goal");
     const goal = docs.register(here, "goal", file).document_id;
-    for (const mode of ["copy", "move"])
+    for (const mode of Object.keys(documentSendModes))
       assert.throws(
         () => sendDocument(repo, here, goal, there, mode),
         /목표 문서는 다른 업무로 보낼 수 없습니다/,

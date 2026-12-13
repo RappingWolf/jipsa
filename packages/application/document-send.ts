@@ -17,7 +17,9 @@ export function sendDocument(
   mode: unknown,
 ) {
   if (typeof mode !== "string" || !Object.hasOwn(documentSendModes, mode))
-    fail("--as는 copy 또는 move입니다");
+    fail(`--as는 ${Object.keys(documentSendModes).join(" 또는 ")}입니다`);
+  const kind = mode as DocumentSendMode;
+  const { keepsSource } = documentSendModes[kind];
   if (to === work) fail("이 업무가 아닌 다른 업무를 고르세요");
   const target =
     repo.rows("works", { id: to })[0] ??
@@ -32,7 +34,7 @@ export function sendDocument(
   return repo.transaction(() => {
     const listed = docs.list(work).find((d) => d.document_id === document)!;
     let id = document;
-    if (mode === "copy") {
+    if (keepsSource) {
       id = repo.saveDocument({
         document_id: "",
         work_id: to,
@@ -55,7 +57,7 @@ export function sendDocument(
       ]);
     }
     repo.saveDocumentTransfer({
-      kind: mode as DocumentSendMode,
+      kind,
       from_work_id: work,
       from_document_id: document,
       from_version: doc.version,
@@ -68,7 +70,7 @@ export function sendDocument(
       mode,
       work_id: to,
       document_id: id,
-      version: mode === "copy" ? 1 : doc.version,
+      version: keepsSource ? 1 : doc.version,
       link: documentLink(id),
     };
   });

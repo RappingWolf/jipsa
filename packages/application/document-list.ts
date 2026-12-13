@@ -3,6 +3,7 @@ import {
   DocumentRepository,
   DocumentStatusRepository,
 } from "./ports";
+import { documentSendModes } from "../documents";
 import { WorkDocuments } from "./documents";
 
 export class DocumentList {
@@ -25,7 +26,7 @@ export class DocumentList {
           .at(-1),
         sent = transfers.filter(
           (t) =>
-            t.kind === "copy" &&
+            documentSendModes[t.kind].keepsSource &&
             t.from_work_id === work &&
             t.from_document_id === doc.document_id,
         );
@@ -72,7 +73,7 @@ export class DocumentList {
           .listDocumentTransfers(work)
           .filter(
             (t) =>
-              t.kind === "move" &&
+              !documentSendModes[t.kind].keepsSource &&
               t.from_work_id === work &&
               !here.has(t.from_document_id),
           )

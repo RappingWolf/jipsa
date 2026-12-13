@@ -25,6 +25,7 @@ import {
   documentNoteMaxLength,
   documentQuoteMaxLength,
   documentSendModes,
+  documentStatusActors,
   documentStates,
   drawingSendMax,
   drawingsMax,
@@ -216,7 +217,8 @@ test("every Korean label a definition hands to t() has an English translation", 
     ...Object.values(taskReplyNames),
     ...Object.values(taskResultNames),
     ...Object.values(taskFoundLabels).filter((label) => label !== null),
-    ...Object.values(documentSendModes),
+    ...Object.values(documentSendModes).map((x) => x.label),
+    ...Object.values(documentStatusActors).map((x) => x.label),
     ...Object.values(taskPlanHeadings).flat(),
   ])
     assert.ok(translated(label), `${label} has no English translation`);

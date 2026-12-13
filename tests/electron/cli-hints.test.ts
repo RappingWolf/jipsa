@@ -45,6 +45,8 @@ import {
 } from "../../packages/tasks/shared";
 import {
   documentKinds,
+  documentDefaultSendMode,
+  documentSendModes,
   documentStateRules,
   documentStates,
 } from "../../packages/documents/shared";
@@ -402,6 +404,16 @@ test("help and errors that spell out a definition's members name every member", 
     );
   for (const add of [commands.storyAdd, commands.taskAdd])
     assert.equal(add.options["--status"].value, taskStartStatuses.join("|"));
+  const send = commands.send.options["--as"].help;
+  for (const mode of Object.keys(documentSendModes)) {
+    has(send, mode);
+    has(commands.send.about, mode);
+    assert.equal(
+      send.includes(mode + " (default"),
+      mode === documentDefaultSendMode,
+      mode,
+    );
+  }
   for (const kind of Object.keys(documentKinds))
     has(groups.documents.intro, `${kind}=`);
   const refused = await new Workspace({

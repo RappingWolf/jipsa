@@ -9,6 +9,7 @@ export {
   documentLink,
   documentLinkPattern,
   documentQuoteMaxLength,
+  documentDefaultSendMode,
   isHtmlDocument,
 } from "../documents";
 export {

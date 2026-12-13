@@ -74,7 +74,7 @@ export class DocumentStatus {
     if (!Object.hasOwn(documentStatusActors, actor))
       fail("잘못된 기록 경로입니다");
     if (
-      actor !== "user" &&
+      !documentStatusActors[actor].person &&
       !asked &&
       [
         status,

@@ -1,6 +1,9 @@
 import { $, element, error, listing, rpc } from "../common.js";
 import { t } from "../i18n.js";
-import { documentSendModes } from "../packages/documents/shared.js";
+import {
+  documentDefaultSendMode,
+  documentSendModes,
+} from "../packages/documents/shared.js";
 import { refreshDocuments, selectedDocument } from "./index.js";
 export function sendDocumentDialog(work, doc) {
   const dialog = $("send-dialog"),
@@ -16,13 +19,13 @@ export function sendDocumentDialog(work, doc) {
       }),
   );
   $("send-modes").replaceChildren(
-    ...Object.entries(documentSendModes).map(([mode, label], index) => {
+    ...Object.entries(documentSendModes).map(([mode, { label }]) => {
       const choice = element("label"),
         radio = element("input");
       radio.type = "radio";
       radio.name = "send-mode";
       radio.value = mode;
-      radio.checked = !index;
+      radio.checked = mode === documentDefaultSendMode;
       choice.append(radio, t(label));
       return choice;
     }),
@@ -39,7 +42,7 @@ export function sendDocumentDialog(work, doc) {
     })
       .then(() => {
         if (
-          mode === "move" &&
+          !documentSendModes[mode].keepsSource &&
           selectedDocument?.document_id === doc.document_id
         )
           $("document-back").click();
