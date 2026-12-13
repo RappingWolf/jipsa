@@ -139,6 +139,12 @@ export function error(e) {
   $("alert").classList.remove("notice");
   $("alert").hidden = false;
 }
+export function hideAlertSoon() {
+  const shown = $("alert").firstChild;
+  setTimeout(() => {
+    if ($("alert").firstChild === shown) $("alert").hidden = true;
+  }, 6000);
+}
 export function notice(message, action) {
   $("alert").textContent = message;
   if (action) $("alert").append(button(action.label, action.run));

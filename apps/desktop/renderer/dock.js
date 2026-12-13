@@ -4,6 +4,7 @@ import {
   element,
   error,
   exposeToScripts,
+  hideAlertSoon,
   listing,
   notice,
   rpc,
@@ -220,10 +221,7 @@ export function keepRunningNotice(s) {
     label: t("대화 종료"),
     run: () => endConversation(s),
   });
-  const shown = $("alert").firstChild;
-  setTimeout(() => {
-    if ($("alert").firstChild === shown) $("alert").hidden = true;
-  }, 6000);
+  hideAlertSoon();
 }
 export async function dockOpenSession(sid, start = false) {
   if (!dock.open.includes(sid)) dock.open.push(sid);

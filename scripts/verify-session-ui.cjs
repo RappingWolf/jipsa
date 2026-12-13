@@ -603,7 +603,9 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           if (!$('terminal-area').dispatchEvent(new ClipboardEvent('paste',{clipboardData:other,bubbles:true,cancelable:true})))throw Error('PDF paste should bypass image attachment');
           const mixed=new DataTransfer();mixed.items.add(new File([png],'ok.png',{type:'image/png'}));mixed.items.add(new File([new Uint8Array([71,73,70,56,57,97])],'anim.gif',{type:'image/gif'}));
           $('terminal-area').dispatchEvent(new ClipboardEvent('paste',{clipboardData:mixed,bubbles:true,cancelable:true}));
-          await until(()=>$('attachment-status').textContent===t('이미지 첨부 실패'),'pasting a PNG with a GIF is refused');
+          await until(()=>!$('alert').hidden&&!$('alert').classList.contains('notice')&&$('alert').textContent,'pasting a PNG with a GIF is refused');
+          if($('attachment-status').textContent)throw Error('the refusal shows in a second place: '+$('attachment-status').textContent);
+          await until(()=>$('alert').hidden,'the refusal stays on screen');
         })()`);
         const attached = path.join(dir, "attachments");
         if (

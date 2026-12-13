@@ -1027,7 +1027,6 @@ export const translations: Record<string, string> = {
     "Attach images in a running session.",
   "이미지를 준비하고 있습니다…": "Preparing image…",
   스크린샷: "Screenshot",
-  "이미지 첨부 실패": "Image attachment failed",
   "CLI가 응답을 마치고 일반 대화 입력을 기다리는 상태인가요? 현재 입력을 비우고 {exit}를 전송합니다. 작업 중이거나 승인 화면이라면 닫기를 누르세요.":
     "Is the CLI idle at its regular prompt? This clears the input and sends {exit}. Press Close if it is working or showing an approval prompt.",
   "{exit}를 보냈습니다. 대화가 끝나면 '종료됨'으로 바뀝니다. 응답하지 않을 때만 강제 종료를 쓰세요.":

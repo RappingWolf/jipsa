@@ -272,11 +272,20 @@ function addPictures(id, files) {
       });
   });
 }
+function pastedPictures(event) {
+  const files = [...(event.clipboardData?.files ?? [])].filter((file) =>
+    file.type.startsWith("image/"),
+  );
+  if (!files.length) return [];
+  event.preventDefault();
+  if (files.every(imageFile)) return files;
+  error(Error(t("PNG, JPEG, WebP 이미지를 사용하세요")));
+  return [];
+}
 export function takePictures(paper, note, before) {
   paper.addEventListener("paste", (event) => {
-    const files = [...(event.clipboardData?.files ?? [])].filter(imageFile);
+    const files = pastedPictures(event);
     if (!files.length) return;
-    event.preventDefault();
     addPictures(note.id, files)
       .then(() => {
         paper.querySelector(".memo-pictures")?.remove();
@@ -1043,10 +1052,9 @@ function memoDrag(note, event) {
   addEventListener("pointercancel", up);
 }
 $("memos-dialog").addEventListener("paste", (event) => {
-  const files = [...(event.clipboardData?.files ?? [])].filter(imageFile),
+  const files = pastedPictures(event),
     id = event.target.closest?.("[data-note]")?.dataset.note ?? selected;
   if (!files.length) return;
-  event.preventDefault();
   if (composing && !event.target.closest?.("[data-note]"))
     files.forEach(composing.paste);
   else if (id)

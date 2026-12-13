@@ -4,6 +4,7 @@ import {
   element,
   error,
   exposeToScripts,
+  hideAlertSoon,
   listing,
   rpc,
   selected,
@@ -631,16 +632,21 @@ export async function output(state, g, signal) {
   }
 }
 
+function refuseImages(e) {
+  $("attachment-status").textContent = "";
+  error(e);
+  hideAlertSoon();
+}
 function attachImages(files) {
   const state = terminalSessions.get(selected),
     g = generation;
   if (!state?.ready || state.exited) {
-    error(t("실행 중인 대화의 입력란에서 이미지를 첨부하세요."));
+    refuseImages(t("실행 중인 대화의 입력란에서 이미지를 첨부하세요."));
     return;
   }
   const images = Array.from(files);
   if (images.some((f) => f.size > imageMaxBytes)) {
-    error(t(imageSizeHint));
+    refuseImages(t(imageSizeHint));
     return;
   }
   state.inputQueue = state.inputQueue
@@ -673,10 +679,7 @@ function attachImages(files) {
       }
     })
     .catch((e) => {
-      if (g === generation) {
-        $("attachment-status").textContent = t("이미지 첨부 실패");
-        error(e);
-      }
+      if (g === generation) refuseImages(e);
     });
 }
 $("terminal-area").addEventListener(

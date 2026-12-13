@@ -375,6 +375,8 @@ app.once("browser-window-created", (_event, win) => {
         pasteAs('image/gif');
         await new Promise(r=>setTimeout(r,300));
         assert(frames()===0,'a GIF pasted into a new memo is not taken into the form');
+        assert(document.querySelector('#memos-dialog .dialog-error')?.textContent,'a GIF pasted into a new memo shows why it was refused');
+        document.querySelector('#memos-dialog .dialog-error').remove();
         pasteAs('image/png');
         await wait(()=>frames()===1,'a file that only claims to be PNG is taken into the form');
         [...document.querySelectorAll('.memo-compose button')].find(b=>['붙이기','Stick'].includes(b.textContent)).click();
