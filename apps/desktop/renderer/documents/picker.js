@@ -1,3 +1,4 @@
+import { cliName } from "../packages/contracts/shared.js";
 import { $, button, element, error, listing, marked, rpc } from "../common.js";
 import { t } from "../i18n.js";
 import {
@@ -106,7 +107,7 @@ export async function drawDocumentPicker() {
         "p",
         t(
           work
-            ? "이 업무에는 아직 문서가 없습니다. AI가 jipsa save로 저장하면 여기에 나타납니다."
+            ? `이 업무에는 아직 문서가 없습니다. AI가 ${cliName} save로 저장하면 여기에 나타납니다.`
             : "업무를 고르거나 업무에 연결된 대화를 열면, 그 업무의 문서를 여기서 열 수 있습니다.",
         ),
         "muted",

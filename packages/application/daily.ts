@@ -1,4 +1,5 @@
 import {
+  cliName,
   Data,
   calendarDate,
   dailyIdMaxLength,
@@ -55,7 +56,9 @@ export class DailyReport {
   private note(id: unknown) {
     return (
       this.repo.rows("daily_notes", { id, shown: 1 })[0] ??
-      fail("보고에 그 ID의 포스트잇이 없습니다. jipsa daily로 ID를 확인하세요")
+      fail(
+        `보고에 그 ID의 포스트잇이 없습니다. ${cliName} daily로 ID를 확인하세요`,
+      )
     );
   }
   private card(item: Data) {
@@ -144,7 +147,9 @@ export class DailyReport {
       .map((note) => note.id)
       .filter((other) => other !== id);
     if (place.after !== undefined && !ids.includes(place.after))
-      fail("보고에 그 ID의 포스트잇이 없습니다. jipsa daily로 ID를 확인하세요");
+      fail(
+        `보고에 그 ID의 포스트잇이 없습니다. ${cliName} daily로 ID를 확인하세요`,
+      );
     ids.splice(place.first ? 0 : ids.indexOf(place.after) + 1, 0, id);
     this.order(ids, false);
   }

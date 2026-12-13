@@ -362,6 +362,8 @@ test("every message the app shows through fail, Error, AppError or t() has an En
       const list = values[node.expression.expression.text];
       if (Array.isArray(list)) return [[list.join(node.arguments[0].text)]];
     }
+    if (ts.isIdentifier(node) && node.text === "cliName")
+      return [[contractsShared.cliName]];
     if (ts.isNumericLiteral(node)) return [[node.text]];
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
       return [[node.text]];

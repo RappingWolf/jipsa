@@ -16,7 +16,7 @@ import {
   deployItemsState,
   deployOrderRequest,
 } from "../../packages/deploys/shared";
-import { english } from "../../packages/contracts";
+import { cliName, english } from "../../packages/contracts";
 import { removeTemp } from "./temp";
 
 test("cards join the open deploy of the same name, a Story itself is refused, and a deploy closes once its items are marked or the person confirms", async () => {
@@ -1095,6 +1095,7 @@ test("step numbers order services only inside their own card, a refused loop nam
     assert.ok(
       ordered.next.includes(
         deployOrderRequest(
+          cliName,
           "12-10 배포",
           [
             { from: "bot", to: "chat" },
@@ -1111,12 +1112,14 @@ test("step numbers order services only inside their own card, a refused loop nam
     );
     assert.ok(
       deployOrderRequest(
+        cliName,
         "$& 배포",
         [{ from: "a", to: "b" }],
         "비용 $$ 표기",
         true,
       ).includes('"$& 배포"') &&
         deployOrderRequest(
+          cliName,
           "d",
           [{ from: "a", to: "b" }],
           "비용 $$ 표기",

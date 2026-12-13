@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
@@ -16,6 +22,7 @@ import {
   Data,
   english,
   commands,
+  cliName,
   dailyMarkers,
   dailyWidths,
   groups,
@@ -45,6 +52,26 @@ import { workStatuses } from "../../packages/works/shared";
 import { deployStates } from "../../packages/deploys/shared";
 import { sessionMarks } from "../../packages/conversations/shared";
 import { agents } from "../../packages/agents/shared";
+
+test("commands quoted in AI instructions and help use the launcher name", () => {
+  const examples = new Set([
+    ...Object.values(commands).map((command) => command.words[0]),
+    "<command>",
+  ]);
+  for (const dir of ["apps", "packages"]) {
+    const root = join(__dirname, "../../..", dir);
+    for (const file of readdirSync(root, { recursive: true }) as string[]) {
+      if (!/\.(?:ts|m?js|html)$/.test(file) || file.includes(".test."))
+        continue;
+      const source = readFileSync(join(root, file), "utf8");
+      for (const name of examples)
+        assert.ok(
+          !source.includes(cliName + " " + name),
+          file + " repeats the launcher name before " + name,
+        );
+    }
+  }
+});
 
 test("command results carry a next hint only when its condition holds, and finishing a Work with open Tasks is refused with the fix", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-hints-"));

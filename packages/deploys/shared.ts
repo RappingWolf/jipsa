@@ -95,14 +95,14 @@ export function deployEdges(items: OrderedItem[]) {
   );
 }
 export function deployOrderRequest(
+  cliName: string,
   name: string,
   edges: { from: string; to: string }[],
   why: string,
   fromPerson: boolean,
   translate = (text: string) => text,
 ) {
-  const rule =
-    '화살표마다 한 줄씩 "앞 → 뒤: 어기면 깨지는 것"을 jipsa deploy why "{name}" "사유"로 적어 주세요.';
+  const rule = `화살표마다 한 줄씩 "앞 → 뒤: 어기면 깨지는 것"을 ${cliName} deploy why "{name}" "사유"로 적어 주세요.`;
   return (
     fromPerson
       ? [

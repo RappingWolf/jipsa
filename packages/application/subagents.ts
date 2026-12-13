@@ -1,4 +1,4 @@
-import { Data, fail } from "../contracts";
+import { cliName, Data, fail } from "../contracts";
 import { ActivitySummary } from "./ports";
 import { Works } from "./works";
 
@@ -48,7 +48,7 @@ export class Subagents extends Works {
         found.length
           ? "이름이 같은 서브에이전트가 여럿입니다. ID로 적으세요: " +
               found.map((agent) => agent.id).join(", ")
-          : `실행 중으로 보이는 서브에이전트에 ${name}이(가) 없습니다. jipsa agent list로 확인하세요`,
+          : `실행 중으로 보이는 서브에이전트에 ${name}이(가) 없습니다. ${cliName} agent list로 확인하세요`,
       );
     this.repo.update(
       "session_agents",

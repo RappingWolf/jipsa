@@ -178,8 +178,7 @@ export function missingCommand(name: string, install: string): never {
   );
 }
 
-const moved =
-  "This terminal switched to a conversation of another Work. End this conversation normally and resume it in Jipsa to use jipsa commands again.";
+const moved = `This terminal switched to a conversation of another Work. End this conversation normally and resume it in Jipsa to use ${cliName} commands again.`;
 export function shellQuote(value: string) {
   return "'" + value.replaceAll("'", "'\"'\"'") + "'";
 }

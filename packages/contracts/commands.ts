@@ -1,4 +1,5 @@
 import {
+  cliName,
   dailyMarkers,
   dailyWidths,
   imageFormats,
@@ -152,7 +153,7 @@ export const commands = {
       },
       "--doc": {
         value: "DOC_ID",
-        help: "Jipsa document holding the full details (the ID from jipsa save). A line leading to that document appears under the post-it",
+        help: `Jipsa document holding the full details (the ID from ${cliName} save). A line leading to that document appears under the post-it`,
       },
       ...dailyLook,
     },
@@ -220,8 +221,7 @@ export const commands = {
   dailyRow: {
     words: ["daily", "row"],
     workless: true,
-    about:
-      "Fixes only the rows of a list post-it. Rows are counted from 1 in the order jipsa daily shows them.",
+    about: `Fixes only the rows of a list post-it. Rows are counted from 1 in the order ${cliName} daily shows them.`,
     args: ["ID"],
     options: {
       "--add": {
@@ -1227,7 +1227,7 @@ function syntax({ words, args, options }: Command) {
 }
 function help(command: Command) {
   return [
-    "Usage: jipsa " + syntax(command),
+    `Usage: ${cliName} ` + syntax(command),
     ...(command.about ? [command.about] : []),
     ...Object.entries(command.options).map(
       ([name, o]) => `${(name + " " + o.value).trimEnd()}: ${o.help}`,
@@ -1239,7 +1239,6 @@ export function usage() {
     .map(syntax)
     .join(" | ");
 }
-export const cliName = "jipsa";
 export function commandExample<C extends CommandId>(
   id: C,
   target: string | number,
@@ -1391,7 +1390,7 @@ export function parseCommand(argv: string[]):
     error: family.length
       ? unknown
       : (argv.length ? `Unknown command: ${argv[0]}` : "Missing command") +
-        ". Available commands (jipsa <command> --help):\n" +
+        `. Available commands (${cliName} <command> --help):\n` +
         [...new Set(all.map((command) => command.words[0]))].join(" · "),
   };
 }

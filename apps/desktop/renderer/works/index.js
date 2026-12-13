@@ -1,3 +1,4 @@
+import { cliName } from "../packages/contracts/shared.js";
 import {
   $,
   button,
@@ -547,7 +548,7 @@ export async function openContinueWork(session) {
         numbers = ticked("continue-work-tasks"),
         work = $("continue-work-select").selectedOptions[0].textContent,
         command = [
-          "jipsa continue",
+          `${cliName} continue`,
           $("continue-work-select").value,
           "--summary FILE",
           ...ticked("continue-work-documents").map((id) => "--doc " + id),

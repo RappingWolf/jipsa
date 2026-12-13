@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Data, expectVersion, fail, isPlainText } from "../contracts";
+import { cliName, Data, expectVersion, fail, isPlainText } from "../contracts";
 import {
   afterOutside,
   DeployItem,
@@ -380,7 +380,7 @@ export class WorkDeploys {
       deploy_id = existing?.id ?? randomUUID();
     if (!existing && this.repo.rows("deploys", { name }).length)
       fail(
-        `닫힌 배포입니다: ${name}. 여기에 넣으려면 jipsa deploy reopen "${name}"으로 다시 열고, 새 배포면 다른 이름을 쓰세요`,
+        `닫힌 배포입니다: ${name}. 여기에 넣으려면 ${cliName} deploy reopen "${name}"으로 다시 열고, 새 배포면 다른 이름을 쓰세요`,
         "DEPLOY_CLOSED",
       );
     if (!existing)
@@ -445,7 +445,7 @@ export class WorkDeploys {
     const next = deployState(state);
     if (next === "delayed")
       fail(
-        `이번에 안 나가는 항목(머지 안 됨 등)은 배포에 남기지 말고 jipsa deploy remove "배포 이름" N --why "이유"로 빼세요. 서비스 하나만 밀리면 서비스 이름에 delayed를 쓰세요`,
+        `이번에 안 나가는 항목(머지 안 됨 등)은 배포에 남기지 말고 ${cliName} deploy remove "배포 이름" N --why "이유"로 빼세요. 서비스 하나만 밀리면 서비스 이름에 delayed를 쓰세요`,
         "DEPLOY_USE_REMOVE",
       );
     return this.repo.transaction(() => {
@@ -539,7 +539,7 @@ export class WorkDeploys {
           : written;
       if (pending && input.confirmed !== true && !asked)
         fail(
-          `서비스가 다 나가지 않은 항목 ${pending}개가 있습니다. 나간 서비스는 jipsa deploy mark "${name}" 서비스 deployed로 표시하고, 이번에 안 나가는 항목이 있으면 사람에게 확인받은 답을 --confirmed에 적어 닫으세요`,
+          `서비스가 다 나가지 않은 항목 ${pending}개가 있습니다. 나간 서비스는 ${cliName} deploy mark "${name}" 서비스 deployed로 표시하고, 이번에 안 나가는 항목이 있으면 사람에게 확인받은 답을 --confirmed에 적어 닫으세요`,
           "DEPLOY_PENDING",
         );
       const closed_at = Date.now() / 1000;

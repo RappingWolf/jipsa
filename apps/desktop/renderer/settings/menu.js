@@ -47,7 +47,7 @@ const guide = {
     "매크로 관리: 자주 쓰는 지시를 매크로로 만들어 두고, 대화에서 버튼 하나로 입력칸에 넣어요.",
   ],
   limits: [
-    "Jipsa는 AI에게 업무 보드, 문서, jipsa 사용 안내를 줄 뿐, AI가 보드를 챙기도록 강제하지는 않아요. 보드를 실제 진행에 맞게 두는 건 AI와 User의 몫이에요.",
+    "Jipsa는 AI에게 업무 보드, 문서, CLI 사용 안내를 줄 뿐, AI가 보드를 챙기도록 강제하지는 않아요. 보드를 실제 진행에 맞게 두는 건 AI와 User의 몫이에요.",
     "AI가 보드 정리를 빠뜨리면 대화에서 보드를 맞추라고 말해요. 매크로 줄의 'Jipsa guide 재입력'을 넣고 Enter를 누르면 AI가 사용 안내와 업무 보드를 다시 읽고 어긋난 카드를 고쳐요.",
     "Jipsa의 데이터는 User의 컴퓨터(~/.jipsa, Windows는 %USERPROFILE%\\.jipsa)에만 저장돼요. 대화는 Claude Code와 Codex가 평소처럼 자기 서비스와 주고받아요.",
     "Windows 안의 Linux 환경인 WSL에 설치한 Claude Code나 Codex는 Jipsa에서 쓸 수 없어요. Claude Code나 Codex를 Windows에 직접 설치해 주세요.",

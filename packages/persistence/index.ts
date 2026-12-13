@@ -8,7 +8,7 @@ import {
   statSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { Data, fail } from "../contracts";
+import { cliName, Data, fail } from "../contracts";
 import {
   Repository,
   Table,
@@ -448,8 +448,8 @@ export class SqliteRepository
         if (!read || Number(read.version) < old.version)
           fail(
             read
-              ? `다른 대화가 이 문서를 v${old.version}로 저장했습니다. 이 대화가 읽은 판은 v${read.version}입니다. jipsa read ${id}로 최신 판을 읽고 바뀐 부분을 합친 뒤 다시 저장하세요`
-              : `이 대화는 이 문서의 최신 판(v${old.version})을 읽지 않았습니다. jipsa read ${id}로 읽고 바뀐 부분을 합친 뒤 저장하세요`,
+              ? `다른 대화가 이 문서를 v${old.version}로 저장했습니다. 이 대화가 읽은 판은 v${read.version}입니다. ${cliName} read ${id}로 최신 판을 읽고 바뀐 부분을 합친 뒤 다시 저장하세요`
+              : `이 대화는 이 문서의 최신 판(v${old.version})을 읽지 않았습니다. ${cliName} read ${id}로 읽고 바뀐 부분을 합친 뒤 저장하세요`,
             "CONFLICT",
           );
       }

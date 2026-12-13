@@ -55,6 +55,7 @@ import {
 } from "../../packages/application";
 import { SqliteRepository } from "../../packages/persistence";
 import {
+  cliName,
   launcherArgumentsVariable,
   Data,
   commandExample,
@@ -103,7 +104,7 @@ function orderHint(
   );
   return (
     edges.length > 0 &&
-    deployOrderRequest(deploy, edges, open.why ?? "", false, english)
+    deployOrderRequest(cliName, deploy, edges, open.why ?? "", false, english)
   );
 }
 function memoPlaced(memo: Data) {
@@ -156,7 +157,7 @@ function created(task: { number: number; status: unknown }) {
   return {
     ...task,
     link: taskLink(task.number),
-    next: `So another conversation can continue from this card alone, record what this conversation decided, what to change and where to look with jipsa task note ${task.number} --plan "title" "content". Do not make up what you do not know; write that you do not know it.`,
+    next: `So another conversation can continue from this card alone, record what this conversation decided, what to change and where to look with ${cliName} task note ${task.number} --plan "title" "content". Do not make up what you do not know; write that you do not know it.`,
   };
 }
 function reference(value: string) {
@@ -238,7 +239,7 @@ try {
     const foreign = id === "read" && !!repo.locateDocument(args[0]);
     if (!work && !foreign && !("workless" in commands[id]))
       fail(
-        'This conversation has no Work. Create one with jipsa work new "Work name" --brief "what it is about" and this conversation joins it.',
+        `This conversation has no Work. Create one with ${cliName} work new "Work name" --brief "what it is about" and this conversation joins it.`,
       );
     const docs = new WorkDocuments(repo);
     const progress = new DocumentStatus(repo);
@@ -456,7 +457,7 @@ try {
       for (const [i, k] of remove.entries())
         if (!refs[k - 1])
           fail(
-            `Related item ${o.get("--remove")![i]} does not exist. For --remove, give the position (from 1) in refs of jipsa read ${args[0]}`,
+            `Related item ${o.get("--remove")![i]} does not exist. For --remove, give the position (from 1) in refs of ${cliName} read ${args[0]}`,
           );
       result = docs.setRefs(work, args[0], [
         ...refs.filter((_, i) => !remove.includes(i + 1)),
@@ -531,7 +532,7 @@ try {
                 `Documents of the same kind: ${same.map((d) => d.name + (d.purpose ? "(" + d.purpose + ")" : "")).join(", ")}. If the purpose overlaps, edit that document instead of a new one.`,
               !listed.find((d) => d.document_id === saved.document_id)
                 ?.folder &&
-                `Put it in a suitable folder with jipsa folder ${saved.document_id} "folder name"${loose.length > looseDocumentsMax ? ` (${loose.length} documents without a folder: create folders by topic)` : ""}.`,
+                `Put it in a suitable folder with ${cliName} folder ${saved.document_id} "folder name"${loose.length > looseDocumentsMax ? ` (${loose.length} documents without a folder: create folders by topic)` : ""}.`,
               `For the next version, edit working_copy and save it with the same command.`,
             ]
           : [],
@@ -620,10 +621,10 @@ try {
           !openStatus(task) &&
           openStatus(story) &&
           !all.some((t) => t.story === story.number && openStatus(t)) &&
-          `All Tasks of Story #${story.number} are closed. Check its acceptance criteria and close it: jipsa task ${story.number}`,
+          `All Tasks of Story #${story.number} are closed. Check its acceptance criteria and close it: ${cliName} task ${story.number}`,
         task.record.type === "qa" &&
           task.status === taskWorkingStatus &&
-          `What to check is in checks of jipsa task ${task.number}. Move them to a checklist and check them one by one`,
+          `What to check is in checks of ${cliName} task ${task.number}. Move them to a checklist and check them one by one`,
       ]);
     } else if (id === "taskOrder") {
       const before = o.get("--before")?.[0],
@@ -794,7 +795,7 @@ try {
                 );
               if (taskLinkPattern.test(url))
                 fail(
-                  "Link a card with jipsa task link N WORK M (another Work) or --related M (same Work), not --link",
+                  `Link a card with ${cliName} task link N WORK M (another Work) or --related M (same Work), not --link`,
                 );
               return { url, title };
             }),
@@ -836,19 +837,19 @@ try {
               ? open
                   .map(
                     (d) =>
-                      `jipsa deploy add "${d.name}" ${waiting.number} ${services}`,
+                      `${cliName} deploy add "${d.name}" ${waiting.number} ${services}`,
                   )
                   .join(" or ")
-              : `jipsa deploy add "MM-DD deploy" ${waiting.number} ${services} --date YYYY-MM-DD`
+              : `${cliName} deploy add "MM-DD deploy" ${waiting.number} ${services} --date YYYY-MM-DD`
           }`,
         ]);
       } else if (o.get("--pr") && taskReviewsPr(noted.record))
         result = withNext(noted, [
-          "This is a review card. When you approve, record it with jipsa task note N --pr-state URL approved. If you only requested changes or left comments, leave it open. Do not follow the merge, and close the card only when the person says so.",
+          `This is a review card. When you approve, record it with ${cliName} task note N --pr-state URL approved. If you only requested changes or left comments, leave it open. Do not follow the merge, and close the card only when the person says so.`,
         ]);
       else if (o.get("--pr") && !noted.record?.merged?.length)
         result = withNext(noted, [
-          "When the PR is merged, record jipsa task note N --pr-state URL merged, and for a deployed service also --merged service@merge-commit (only --pr-state for repositories that are not deployed, such as proto or shared libraries). Then PR status shows it as merged and it appears in candidates of deploy list. If this Work uses deploys, ask the person which deploy to put it in. If the PR is closed, record --pr-state URL closed; if reverted, reverted.",
+          `When the PR is merged, record ${cliName} task note N --pr-state URL merged, and for a deployed service also --merged service@merge-commit (only --pr-state for repositories that are not deployed, such as proto or shared libraries). Then PR status shows it as merged and it appears in candidates of deploy list. If this Work uses deploys, ask the person which deploy to put it in. If the PR is closed, record --pr-state URL closed; if reverted, reverted.`,
         ]);
     } else if (id === "deployList")
       result = {
@@ -997,11 +998,11 @@ try {
       result = target
         ? {
             work: target.title,
-            next: `Moved this conversation to the Work ${target.title}. jipsa commands now handle that Work. ${readWorkAgain}`,
+            next: `Moved this conversation to the Work ${target.title}. ${cliName} commands now handle that Work. ${readWorkAgain}`,
           }
         : {
             work: null,
-            next: "Removed this conversation from its Work. It is now a conversation without a Work. If you need a board or Work documents, ask the person and put it in a Work with jipsa work new or jipsa conversation move.",
+            next: `Removed this conversation from its Work. It is now a conversation without a Work. If you need a board or Work documents, ask the person and put it in a Work with ${cliName} work new or ${cliName} conversation move.`,
           };
     } else if (id === "continue")
       result = continueInWork(

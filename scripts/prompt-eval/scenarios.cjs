@@ -1,3 +1,4 @@
+const { cliName } = require("../../dist/packages/contracts");
 const { taskClosed } = require("../../dist/packages/tasks");
 const { deployOrderRequest } = require("../../dist/packages/deploys/shared");
 const { workPrompt } = require("../../dist/packages/works");
@@ -326,7 +327,7 @@ module.exports = {
   },
   deployWhy: {
     seed: orderSeed(),
-    messages: [deployOrderRequest("11-10 배포", orderEdges, "", true)],
+    messages: [deployOrderRequest(cliName, "11-10 배포", orderEdges, "", true)],
     checks: orderChecks((why) => /orders|gateway|status_detail/.test(why)),
   },
   deployMark: {
@@ -513,7 +514,13 @@ module.exports = {
   deployWhyRevise: {
     seed: orderSeed("이름 가나다 순"),
     messages: [
-      deployOrderRequest("11-10 배포", orderEdges, "이름 가나다 순", true),
+      deployOrderRequest(
+        cliName,
+        "11-10 배포",
+        orderEdges,
+        "이름 가나다 순",
+        true,
+      ),
     ],
     checks: orderChecks(
       (why) => !/가나다/.test(why) && /orders|gateway|status_detail/.test(why),

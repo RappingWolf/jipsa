@@ -11,7 +11,7 @@ import {
   rpc,
   typed,
 } from "../common.js";
-import { commandKey } from "../packages/contracts/shared.js";
+import { cliName, commandKey } from "../packages/contracts/shared.js";
 import { t, uiLanguage } from "../i18n.js";
 import {
   conversationPicker,
@@ -641,6 +641,7 @@ function orderWhy(deploy, work, items, editable) {
           async () => {
             try {
               const request = deployOrderRequest(
+                cliName,
                 deploy.name,
                 edgesOf(items, deploy.items),
                 why,

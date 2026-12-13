@@ -1,4 +1,5 @@
 import {
+  cliName,
   calendarDate,
   commandOption,
   confirmedValue,
@@ -194,7 +195,7 @@ export class WorkTasks extends TaskNotes {
           .length
       )
         fail(
-          `--story에는 받는 업무(${target.title})의 스토리 번호를 적으세요. 그 업무에 #${story}이 없습니다. jipsa board --work "${target.title}"로 확인하세요`,
+          `--story에는 받는 업무(${target.title})의 스토리 번호를 적으세요. 그 업무에 #${story}이 없습니다. ${cliName} board --work "${target.title}"로 확인하세요`,
           "TASK_NOT_FOUND",
         );
       const children = this.list(work).filter(
@@ -202,7 +203,7 @@ export class WorkTasks extends TaskNotes {
       );
       if (sendNeedsConfirmation(t, children) && confirmed === undefined)
         fail(
-          `★ Task는 대화에서 사람에게 넘겨도 되는지 묻고, 받은 답을 넣어 다시 넘기세요: jipsa task send ${t.number} "${target.title}" ${commandOption("taskSend", "--confirmed")} ${confirmedValue}`,
+          `★ Task는 대화에서 사람에게 넘겨도 되는지 묻고, 받은 답을 넣어 다시 넘기세요: ${cliName} task send ${t.number} "${target.title}" ${commandOption("taskSend", "--confirmed")} ${confirmedValue}`,
           "IMPORTANT_TASK",
         );
       const source = this.repo.rows("works", { id: work })[0]?.title ?? work,
