@@ -259,6 +259,48 @@ const helpers = `
           await wait(()=>page.querySelector('h2')?.textContent==='PR 명단'&&page.querySelector('.pr-roll-row'),'the PR list page opens in the narrow window');
           for(const grouped of [1,0]){page.querySelectorAll('.glance-bar .glance-view button')[grouped].click();await wait(()=>!!page.querySelector('.pr-day')?.textContent.startsWith('📦')===!!grouped,'the PR list regroups in the narrow window');assert(page.scrollWidth<=page.clientWidth&&document.documentElement.scrollWidth<=innerWidth,'the PR list fits a 900 px wide window without scrolling sideways, '+(grouped?'by deploy':'by date')+': '+page.scrollWidth+'/'+page.clientWidth);}
         `);
+        win.setSize(1400, 900);
+        const later = new SqliteRepository(join(dataDir, "work.db")),
+          laterTasks = new WorkTasks(later);
+        laterTasks.add(pay, {
+          title: "남은 리뷰",
+          criteria: "c",
+          type: "review",
+        });
+        laterTasks.note(pay, 8, {
+          prs: ["https://github.com/acme/billing/pull/88"],
+        });
+        later.close();
+        await js(`
+          q('#open-glance').click();
+          await wait(()=>page.querySelector('h2')?.textContent==='주간 보고','the report opens');
+          q('#open-prs .prs-roll').click();
+          await wait(()=>page.querySelector('h2')?.textContent==='PR 명단','the PR list opens');
+          const state=all('#glance .glance-bar select')[1];
+          state.value='all';state.dispatchEvent(new Event('change'));
+          page.querySelectorAll('.glance-bar .glance-view button')[1].click();
+          const heads=()=>all('#glance .pr-day').map(d=>d.textContent);
+          await wait(()=>heads().some(h=>h.startsWith('배포에 안 든 PR')&&h.includes('Open 1')),'a review PR outside a deploy is counted under the name its line shows: '+JSON.stringify(heads()));
+          assert(!heads().some(h=>h.includes('Merge 전 2')),'the review PR is not counted with my unmerged PRs: '+JSON.stringify(heads()));
+        `);
+        const closing = new SqliteRepository(join(dataDir, "work.db"));
+        closing.update(
+          "work_tasks",
+          { work_id: pay, number: 8 },
+          { status: "done" },
+        );
+        closing.close();
+        await js(`
+          await wait(async()=>{await refreshOpenPrs();return !q('#open-prs-list').textContent.includes('남은 리뷰');},'the finished review card leaves PR status');
+          q('#open-glance').click();
+          await wait(()=>page.querySelector('h2')?.textContent==='주간 보고','the report opens again');
+          view('list');kind('pr');
+          await wait(()=>titles().includes('#8남은 리뷰'),'a finished review card with a PR is a card with a PR: '+JSON.stringify(titles()));
+          row('남은 리뷰').querySelector('.glance-title').click();
+          await wait(()=>dialog.open&&q('#task-dialog-title').textContent.startsWith('#8 '),'the finished review card opens');
+          assert(dialog.querySelector('.paper-pr .pr-state')?.textContent==='Open','a finished review card names its PR as the review chip does: '+dialog.querySelector('.paper-pr .pr-state')?.textContent);
+          dialog.close();
+        `);
         console.log(
           JSON.stringify({
             result: "pass",
@@ -271,6 +313,7 @@ const helpers = `
               "the PR list page shows one line per PR by day, each with its own state, with a state filter",
               "the report and the PR list fit a narrow window without scrolling sideways",
               "a card's top line goes to its Story and to its place on the Work board",
+              "a review PR keeps one name in the PR list count and the card window, and a finished review card stays a card with a PR",
             ],
           }),
         );

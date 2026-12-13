@@ -16,7 +16,11 @@ import { t, uiLanguage } from "./i18n.js";
 import { localDate } from "./time.js";
 import "./memos/reminders.js";
 import { noteColorOf } from "./packages/contracts/shared.js";
-import { taskChangesCode, taskReviewsPr } from "./packages/tasks/shared.js";
+import {
+  prStateName,
+  taskChangesCode,
+  taskReviewsPr,
+} from "./packages/tasks/shared.js";
 import { savedChoice, viewChoice, viewSettings } from "./settings/choices.js";
 import { taskColumnStatus, taskColumnStatuses } from "./tasks/views.js";
 import { openWorkTask } from "./tasks/decisions.js";
@@ -33,7 +37,6 @@ import {
   prLineChip,
   prLineState,
   prStateNames,
-  prStateOf,
   prStates,
   pullOf,
 } from "./tasks/pr-state.js";
@@ -61,7 +64,7 @@ const page = $("glance"),
     {
       key: "pr",
       label: "PR 있는 카드",
-      matches: (task) => !!prStateOf(task.work_id, task.number)?.prs.length,
+      matches: (task) => task.prs.length > 0,
     },
     { key: "code", label: "개발 카드", matches: taskChangesCode },
     { key: "review", label: "리뷰 카드", matches: taskReviewsPr },
@@ -396,6 +399,8 @@ function choice(label, choices, value, change) {
   box.append(pick);
   return box;
 }
+const rowStateName = (row) =>
+  t(prStateName({ state: row.state, review: row.card.review }));
 function prLabel(url) {
   const pull = pullOf(url);
   return pull
@@ -523,13 +528,13 @@ function roll() {
       ...(loose.length
         ? section(
             t("배포에 안 든 PR"),
-            [...new Set(loose.map((row) => row.state))]
-              .map((key) => ({
-                key,
-                count: loose.filter((row) => row.state === key).length,
-              }))
-              .filter(({ count }) => count)
-              .map(({ key, count }) => t(prStateNames[key]) + " " + count)
+            [...new Set(loose.map(rowStateName))]
+              .map(
+                (name) =>
+                  name +
+                  " " +
+                  loose.filter((row) => rowStateName(row) === name).length,
+              )
               .join(" · "),
             loose,
             true,

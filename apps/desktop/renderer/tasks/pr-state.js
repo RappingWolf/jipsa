@@ -1,6 +1,10 @@
 import { element } from "../common.js";
 import { t } from "../i18n.js";
-import { prLineState, prStateName } from "../packages/tasks/shared.js";
+import {
+  prLineState,
+  prStateName,
+  taskReviewsPr,
+} from "../packages/tasks/shared.js";
 export { prLineState, prStateNames, pullOf } from "../packages/tasks/shared.js";
 const states = new Map(),
   watchers = [];
@@ -38,6 +42,7 @@ export function prLineChip(card, state = card.state, withDeploy = true) {
 export function cardPrLine(work, task, url) {
   const card = {
     ...prStateOf(work, task.number),
+    review: taskReviewsPr(task.record),
     prs: task.record.prs,
     pr_states: task.record.pr_states,
   };
