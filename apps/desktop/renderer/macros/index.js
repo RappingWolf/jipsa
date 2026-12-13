@@ -70,7 +70,8 @@ export function saveMacroPreference(id, patch) {
   drawMacroKeyboard();
 }
 let macrosLoaded = false;
-let pendingMacroList;
+/** @type {Promise<unknown> | null} */
+let pendingMacroList = null;
 export async function loadMacroItems(reload = false) {
   if (!reload && macrosLoaded) return macroItems;
   const request = rpc("macro_list");
