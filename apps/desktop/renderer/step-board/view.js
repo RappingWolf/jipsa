@@ -227,19 +227,12 @@ export const stepBoardView = (() => {
         art: `<circle r="12" fill="#d14c47" stroke="#c63732"/>
         <path d="M-5 -5L5 5 M-5 5L5 -5" stroke="white" stroke-width="2.8"/>`,
       };
-    if (first.kind === "command")
-      return {
-        kind: "win",
-        color: "#b77917",
-        band: languageText("명령 성공", "Success"),
-        art: `<rect x="-11" y="-11" width="22" height="22" rx="6" fill="#36a467" stroke="#258452"/>
-        <path d="M-6 0l4 4l8 -9" stroke="white" stroke-width="2.8"/>`,
-      };
     return {
       kind: first.kind,
       color: type.color,
       band: languageText(...type.band),
       art: type.art,
+      ...type.success,
     };
   }
   function labels(tile, state, b) {

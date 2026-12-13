@@ -47,7 +47,14 @@ export const stepBoardKinds = {
     codexSource: "parsed_cmd: search / list_files",
   },
   command: {
-    band: ["명령 실행", "Command"],
+    band: ["명령 성공", "Success"],
+    success: {
+      icon: "✅",
+      kind: "win",
+      color: "#b77917",
+      art: `<rect x="-11" y="-11" width="22" height="22" rx="6" fill="#36a467" stroke="#258452"/>
+        <path d="M-6 0l4 4l8 -9" stroke="white" stroke-width="2.8"/>`,
+    },
     art: `<rect x="-13" y="-10" width="26" height="20" rx="4" fill="#525963" stroke="#353b44"/>
       <path d="M-8 -4l5 4-5 4M0 4h7" stroke="#fff" stroke-width="2"/>`,
     icon: "⚙️",
@@ -193,8 +200,8 @@ export function stepBoardSentence(step, running) {
 }
 export function stepBoardIcon(step, running) {
   if (!running && stepBoardFailed(step)) return "💥";
-  if (!running && step.kind === "command") return "✅";
-  return stepBoardKinds[step.kind].icon;
+  const kind = stepBoardKinds[step.kind];
+  return !running && kind.success ? kind.success.icon : kind.icon;
 }
 function stepBoardPlace(step, cwd) {
   if (stepBoardKinds[step.kind].place)
