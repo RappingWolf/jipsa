@@ -674,9 +674,22 @@ test("jipsa continue opens a conversation in another Work with the summary and l
         command =
           'continue "받을 업무" --summary summary.md --task ' +
           numbers.join(" --task ");
-      assert.equal(
-        JSON.parse(run(command).stdout).error.code,
-        "IMPORTANT_TASK",
+      const before = [
+        repo.listDocuments(to.id).length,
+        repo.rows("sessions", { work_id: to.id }).length,
+      ];
+      for (const attempt of [command, command + " --doc " + doc])
+        assert.equal(
+          JSON.parse(run(attempt).stdout).error.code,
+          "IMPORTANT_TASK",
+        );
+      assert.deepEqual(
+        [
+          repo.listDocuments(to.id).length,
+          repo.rows("sessions", { work_id: to.id }).length,
+        ],
+        before,
+        "a rejected handover creates neither a copy nor a conversation",
       );
       const sent = run(command + " --confirmed yes");
       assert.equal(sent.status, 0, sent.stdout);
@@ -692,6 +705,17 @@ test("jipsa continue opens a conversation in another Work with the summary and l
         ),
       );
     }
+    const docsOnly = run(
+      'continue "받을 업무" --summary summary.md --doc ' + doc,
+    );
+    assert.equal(docsOnly.status, 0, docsOnly.stdout);
+    const { session: continued, links } = JSON.parse(docsOnly.stdout);
+    assert.equal(links.length, 1);
+    assert.ok(space.session(continued).initial_prompt.endsWith(links[0]));
+    assert.equal(
+      repo.readDocument(to.id, links[0].slice("jipsa://doc/".length))?.content,
+      "# 리서치",
+    );
   } finally {
     repo.close();
     removeTemp(dir);
