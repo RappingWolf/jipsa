@@ -10,7 +10,11 @@ import {
 } from "../common.js";
 import { sessionTitle } from "../conversations/names.js";
 import { hasOpenDeploy, workDeployTags } from "../deploys/index.js";
-import { sendNeedsConfirmation, taskClosed } from "../packages/tasks/shared.js";
+import {
+  sendNeedsConfirmation,
+  sendTaskRoots,
+  taskClosed,
+} from "../packages/tasks/shared.js";
 import {
   workBriefMaxLength,
   workStatusNames,
@@ -519,7 +523,7 @@ export async function openContinueWork(session) {
       rpc("task_list", { work_id: session.work_id }),
     ]),
     open = tasks.filter((task) => task.kind !== "story" && !taskClosed(task)),
-    picks = open.filter((task) => !open.some((p) => p.number === task.parent)),
+    picks = sendTaskRoots(open),
     choices = (host, items) => {
       host.hidden = !items.length;
       host.replaceChildren(

@@ -4,7 +4,7 @@ import { validatePromptText } from "./prompt-text";
 import { DocumentRepository, Repository } from "./ports";
 import { WorkTasks } from "./work-tasks";
 import { namedWork } from "./works";
-import { taskLink } from "../tasks";
+import { sendTaskRoots, taskLink } from "../tasks";
 import { Workspace } from "./workspace";
 
 export function continueInWork(
@@ -20,22 +20,28 @@ export function continueInWork(
   const target = namedWork(repo, to);
   if (target.id === source.work_id) fail("이 업무가 아닌 다른 업무를 고르세요");
   return repo.transaction(() => {
+    const board = new WorkTasks(repo),
+      selected = [...new Set(tasks)].map((number) =>
+        board.read(source.work_id, number),
+      ),
+      sent = new Map<number, number>();
+    for (const task of sendTaskRoots(selected)) {
+      const moved = board.send(
+        source.work_id,
+        task.number,
+        target.id,
+        confirmed,
+      );
+      sent.set(task.number, moved.sent.number);
+      for (const child of moved.children) sent.set(child.number, child.sent);
+    }
     const links = [
         ...documents.map(
           (document) =>
             sendDocument(repo, source.work_id, document, target.id, "copy")
               .link,
         ),
-        ...tasks.map((number) =>
-          taskLink(
-            new WorkTasks(repo).send(
-              source.work_id,
-              number,
-              target.id,
-              confirmed,
-            ).sent.number,
-          ),
-        ),
+        ...selected.map((task) => taskLink(sent.get(task.number)!)),
       ],
       space = new Workspace(repo),
       now = Date.now() / 1000,

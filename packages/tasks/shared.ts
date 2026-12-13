@@ -86,6 +86,14 @@ export function taskClosed(task: { status: TaskStatus }) {
 export function needsConfirmation(task: { kind: string; important: boolean }) {
   return task.important && task.kind !== "story";
 }
+export function sendTaskRoots<
+  T extends { number: number; parent: number | null; status: TaskStatus },
+>(tasks: T[]) {
+  const numbers = new Set(tasks.map((t) => t.number));
+  return tasks.filter(
+    (t) => t.parent === null || !numbers.has(t.parent) || taskClosed(t),
+  );
+}
 export function sendNeedsConfirmation(
   task: { number: number; kind: string; important: boolean },
   tasks: {

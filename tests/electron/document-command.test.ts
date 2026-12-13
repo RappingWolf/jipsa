@@ -648,6 +648,33 @@ test("jipsa continue opens a conversation in another Work with the summary and l
       "FILE_NOT_FOUND",
     );
     assert.equal(repo.rows("sessions", { work_id: to.id }).length, 1);
+    for (const childFirst of [false, true]) {
+      const add = (flags: string) =>
+          JSON.parse(run("task add card " + flags).stdout).number,
+        parent = add(""),
+        child = add("--parent " + parent + " --important yes"),
+        numbers = childFirst ? [child, parent] : [parent, child],
+        command =
+          'continue "받을 업무" --summary summary.md --task ' +
+          numbers.join(" --task ");
+      assert.equal(
+        JSON.parse(run(command).stdout).error.code,
+        "IMPORTANT_TASK",
+      );
+      const sent = run(command + " --confirmed yes");
+      assert.equal(sent.status, 0, sent.stdout);
+      const moved = repo
+        .rows("work_tasks", { work_id: to.id })
+        .sort((a, b) => a.number - b.number)
+        .slice(-2);
+      assert.equal(moved[1].parent, moved[0].number);
+      assert.deepEqual(
+        JSON.parse(sent.stdout).links,
+        (childFirst ? moved.reverse() : moved).map(
+          (row) => "jipsa://task/" + row.number,
+        ),
+      );
+    }
   } finally {
     repo.close();
     removeTemp(dir);
