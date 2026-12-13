@@ -711,21 +711,28 @@ test("every text that lists the image formats names each format the image check 
       );
 });
 
-test("every memo colour, Work status, deploy state, document state, Task status and PR state has its own style", () => {
+test("every memo colour, title marker, Work status, deploy state, document state, Task status and PR state has its own style", () => {
   const css = readFileSync(
     join(__dirname, "../../apps/desktop/renderer/style.css"),
     "utf8",
   );
   const base = css.match(/\[data-color\] \{\s*--paper: var\(--memo-(\w+)\)/);
+  const colors = new Set([
+    ...noteColors,
+    ...dailyMarkers.filter((color) => color !== "auto"),
+  ]);
+  for (const color of colors)
+    assert.ok(
+      css.includes(`--memo-${color}:`) &&
+        (color === base?.[1] || css.includes(`[data-color="${color}"]`)),
+      `memo or title marker colour ${color} has no paper style`,
+    );
   for (const color of noteColors)
-    for (const selector of [
-      `[data-color="${color}"]`,
-      `.daily-calendar [data-tone="${color}"]`,
-    ])
-      assert.ok(
-        color === base?.[1] || css.includes(selector),
-        `memo colour ${color} has no ${selector} style`,
-      );
+    assert.ok(
+      color === base?.[1] ||
+        css.includes(`.daily-calendar [data-tone="${color}"]`),
+      `memo colour ${color} has no calendar style`,
+    );
   const styled = (block: string, member: string) =>
     new RegExp(
       `\\.${block}(?:\\.${member}\\b|:is\\([^)]*\\.${member}\\b)`,

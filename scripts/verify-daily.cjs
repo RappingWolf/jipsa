@@ -31,6 +31,7 @@ const helpers = `
 (async () => {
   const { SqliteRepository } = require("../dist/packages/persistence");
   const { Workspace, WorkTasks } = require("../dist/packages/application");
+  const { dailyMarkers } = require("../dist/packages/contracts");
   const repo = new SqliteRepository(join(dataDir, "work.db"));
   const space = new Workspace(repo);
   const make = async (title) =>
@@ -118,6 +119,42 @@ const helpers = `
           "3",
           "--width",
           "narrow",
+          "--color",
+          "sky",
+          "--marker",
+          "pink",
+        );
+        for (const marker of dailyMarkers) {
+          const paper = marker === "sky" ? "green" : "sky";
+          jipsa(
+            session,
+            "daily",
+            "move",
+            "reviews",
+            "--color",
+            paper,
+            "--marker",
+            marker,
+          );
+          await js(`
+            await refreshDaily(true);
+            const card=note('#glance','reviews'),title=card.querySelector('header > span');
+            const ink=getComputedStyle(title,'::before');
+            const expected=${JSON.stringify(marker === "auto" ? paper : marker)};
+            const swatch=document.createElement('span');
+            swatch.style.backgroundColor='var(--memo-'+expected+')';
+            card.append(swatch);
+            const colour=getComputedStyle(swatch).backgroundColor;
+            swatch.remove();
+            assert(card.dataset.color===${JSON.stringify(paper)}&&ink.content!=='none'&&ink.getPropertyValue('--memo-'+expected).trim()&&ink.backgroundColor===colour,
+              'title marker ${marker} on ${paper} should be '+expected+' ('+colour+'), got '+ink.backgroundColor);
+          `);
+        }
+        jipsa(
+          session,
+          "daily",
+          "move",
+          "reviews",
           "--color",
           "sky",
           "--marker",
@@ -610,6 +647,7 @@ const helpers = `
             scenarios: [
               "당일 보고 sits under 주간 보고 and opens the report page",
               "post-its written with jipsa daily from any conversation show up by kind, colour and width",
+              "every title marker draws its own colour on a different paper, and auto inherits the paper",
               "a list shows the AI's columns, pills, links and 더 보기; a board shows cards of any Work",
               "the person checks a list row off, it is struck through with 내가 완료 and the time, stays after a reload, shows in the side panel and 되돌리기 clears it",
               "dragging reorders the page; the side panel has its own order",
