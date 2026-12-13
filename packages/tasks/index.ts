@@ -30,6 +30,7 @@ import {
   taskClosesOnPersonWord,
   taskReviewsPr,
   taskResultMet,
+  taskStatusNames,
   taskStatusRules,
   taskStatuses,
   taskTextMaxLength,
@@ -202,6 +203,10 @@ export function taskText(value: unknown, label: string): string {
   return value.trim();
 }
 
+const finishedTaskStatuses = taskStatuses
+  .filter((status) => taskStatusRules[status].finished)
+  .map((status) => `${taskStatusNames[status][0]}(${status})`)
+  .join("·");
 export function moveTask(
   task: Pick<
     WorkTask,
@@ -249,7 +254,9 @@ export function moveTask(
     taskStatusRules[next].finished &&
     (evidence === undefined || !text)
   )
-    fail(`review와 done에는 실제로 확인한 근거가 필요합니다: ${again}`);
+    fail(
+      `${finishedTaskStatuses}에는 실제로 확인한 근거가 필요합니다: ${again}`,
+    );
   if (actor === "cli" && next === "done" && needsConfirmation(task) && !asked)
     fail(
       `★ 카드는 대화에서 사람에게 닫아도 되는지 묻고, 받은 답을 넣어 다시 옮기세요: ${withAnswer}. 답을 기다리는 동안은 review로 올리세요: ${commandExample("taskMove", `${task.number} review`, "--evidence")}`,
@@ -361,7 +368,7 @@ export function checkStatus(
     );
   if (taskStatusRules[task.status].finished && open.length)
     fail(
-      "체크리스트가 다 끝나지 않으면 검토(review)·완료(done)로 둘 수 없습니다: " +
+      `체크리스트가 다 끝나지 않으면 ${finishedTaskStatuses}로 둘 수 없습니다: ` +
         open.map((item) => item.title).join(", "),
       "OPEN_SUBTASKS",
     );
@@ -374,7 +381,7 @@ export function checkStatus(
     openChildren.length
   )
     fail(
-      "하위 Task가 남아 있으면 검토(review)·완료(done)로 둘 수 없습니다: " +
+      `하위 Task가 남아 있으면 ${finishedTaskStatuses}로 둘 수 없습니다: ` +
         openChildren.map((t) => "#" + t.number).join(", "),
       "OPEN_CHILDREN",
     );

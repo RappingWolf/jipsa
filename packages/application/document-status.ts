@@ -58,8 +58,14 @@ export class DocumentStatus {
       documentStateRules[status as DocumentStatusRecord["status"]]
         .needsReason &&
       !evidence.trim()
-    )
-      fail("완료·대체·폐기 상태의 근거를 적으세요");
+    ) {
+      const names = (
+        Object.keys(documentStates) as DocumentStatusRecord["status"][]
+      )
+        .filter((state) => documentStateRules[state].needsReason)
+        .map((state) => documentStates[state]);
+      fail(`${names.join("·")} 상태의 근거를 적으세요`);
+    }
     if (
       !Number.isSafeInteger(expectedRevision) ||
       (expectedRevision as number) < 0

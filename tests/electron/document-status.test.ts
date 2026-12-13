@@ -11,6 +11,8 @@ import {
   WorkDocuments,
   DocumentStatus,
 } from "../../packages/application";
+import { documentStates, documentStateRules } from "../../packages/documents";
+import { english } from "../../packages/contracts";
 import { downgradeSql } from "./database";
 import { removeTemp } from "./temp";
 
@@ -43,6 +45,28 @@ test("document status CLI preserves explicit version, history, ownership and opt
           encoding: "utf8",
         }),
       );
+    const reasons = (
+      Object.keys(documentStates) as (keyof typeof documentStates)[]
+    )
+      .filter((key) => documentStateRules[key].needsReason)
+      .map((key) => documentStates[key]);
+    for (const [key, rule] of Object.entries(documentStateRules)) {
+      if (!rule.needsReason) continue;
+      assert.throws(
+        () => state.record(work.id, plan.document_id, 1, key, "", 0, "cli"),
+        (e: Error) => {
+          assert.equal(
+            e.message,
+            reasons.join("·") + " 상태의 근거를 적으세요",
+          );
+          const message = english(e.message);
+          for (const name of reasons)
+            assert.ok(message.includes(english(name)), message);
+          assert.doesNotMatch(message, /[가-힣]/);
+          return true;
+        },
+      );
+    }
     assert.equal(run("status", plan.document_id).state.revision, 0);
     const first = run(
       "status",

@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { SqliteRepository } from "../../packages/persistence";
-import { checkStatus } from "../../packages/tasks";
+import { checkStatus, moveTask } from "../../packages/tasks";
 import {
   WorkDocuments,
   WorkTasks,
@@ -404,17 +404,6 @@ test("help and errors that spell out a definition's members name every member", 
     assert.equal(add.options["--status"].value, taskStartStatuses.join("|"));
   for (const kind of Object.keys(documentKinds))
     has(groups.documents.intro, `${kind}=`);
-  const reasonStates = Object.entries(documentStateRules)
-    .filter(([, rule]) => rule.needsReason)
-    .map(([state]) => documentStates[state as keyof typeof documentStates]);
-  const reasonNames = readFileSync(
-    join(__dirname, "../../../packages/application/document-status.ts"),
-    "utf8",
-  )
-    .match(/fail\("([^"]*) 상태의 근거를 적으세요"\)/)?.[1]
-    .split("·");
-  assert.equal(reasonNames?.length, reasonStates.length);
-  reasonNames?.forEach((short, i) => has(reasonStates[i], short));
   const refused = await new Workspace({
     transaction: (run: () => unknown) => run(),
   } as any)
@@ -521,7 +510,31 @@ test("the Task status gate messages name exactly the statuses that count as fini
       }
     };
   assert.ok(finished.length);
-  for (const status of finished)
+  for (const status of finished) {
+    assert.throws(
+      () =>
+        moveTask(
+          {
+            number: 1,
+            kind: "task",
+            status: "doing",
+            important: true,
+            evidence: "",
+            done_at: null,
+            done_by: null,
+          },
+          status,
+          undefined,
+          "cli",
+          1,
+        ),
+      (e: Error) =>
+        finished.every(
+          (key) =>
+            e.message.includes("(" + key + ")") &&
+            english(e.message).includes(key),
+        ),
+    );
     for (const message of [
       refused([{ title: "a", done: false }], [], status),
       refused([], [{ number: 2, status: "todo" }], status),
@@ -534,4 +547,5 @@ test("the Task status gate messages name exactly the statuses that count as fini
         );
       assert.doesNotMatch(english(message), /[가-힣]/, message);
     }
+  }
 });

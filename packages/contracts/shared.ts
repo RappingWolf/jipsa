@@ -1210,8 +1210,6 @@ export const translations: Record<string, string> = {
   "문서 기준 버전을 지정하세요": "Specify the document base version",
   "근거는 제어문자 없이 {n}자까지 입력하세요":
     "Enter evidence of up to {n} characters without control characters",
-  "완료·대체·폐기 상태의 근거를 적으세요":
-    "Give the evidence for done, replaced or dropped status",
   "조회한 상태 revision을 지정하세요. 기록이 없으면 0입니다":
     "Specify the status revision you read. It is 0 when there is no record",
   "잘못된 기록 경로입니다": "Invalid record path",
@@ -1314,8 +1312,6 @@ export const translations: Record<string, string> = {
     "Child Tasks cannot be added to a closed Task",
   "완료 조건을 적어야 완료할 수 있습니다":
     "Write acceptance criteria before completing",
-  "하위 Task가 남아 있으면 검토(review)·완료(done)로 둘 수 없습니다":
-    "Cannot move to review or done while child Tasks are open",
   "하위 Task는 부모 Task와 같은 스토리에 둡니다. 부모 Task를 옮기세요":
     "Child Tasks stay in their parent's Story. Move the parent Task",
   "스토리는 넘기지 않습니다. 밑의 Task를 하나씩 넘기세요":
@@ -1402,8 +1398,6 @@ export const translations: Record<string, string> = {
   "체크리스트는 목록으로 보내세요": "Send the checklist as a list",
   "스토리에는 체크리스트를 두지 않습니다. Task를 만들어 스토리 밑에 두세요":
     "Stories have no checklist. Create Tasks under the Story instead",
-  "체크리스트가 다 끝나지 않으면 검토(review)·완료(done)로 둘 수 없습니다":
-    "Cannot move to review or done until the checklist is finished",
   "잘못된 터미널 크기": "Invalid terminal size",
   "종료된 세션입니다. 기존 세션을 재개하세요":
     "This session has ended. Resume the existing session",
@@ -1444,6 +1438,15 @@ export const translations: Record<string, string> = {
   "머지 커밋은 서비스@커밋해시로 적고(예: payment-api@a91c0e2), 지우려면 none을 쓰세요":
     "Write merge commits as service@commit hash (e.g. payment-api@a91c0e2), or none to clear them",
 };
+function englishStates(
+  names: string,
+  type: "conjunction" | "disjunction" = "disjunction",
+) {
+  const words = names
+    .split("·")
+    .map((name) => name.match(/\((\w+)\)$/)?.[1] ?? english(name));
+  return new Intl.ListFormat("en", { type }).format(words);
+}
 const cliPattern = cliName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const patterns: [RegExp, string | ((...match: string[]) => string)][] = [
   [
@@ -1637,8 +1640,32 @@ const patterns: [RegExp, string | ((...match: string[]) => string)][] = [
     "Only ★ Tasks go to review. Close it without asking: $1. If you judge it needs the person's check, mark it with $2, then move it to review",
   ],
   [
-    /^review와 done에는 실제로 확인한 근거가 필요합니다: (.+)$/,
-    "review and done need evidence you actually checked: $1",
+    /^(.+) 상태의 근거를 적으세요$/,
+    (_, names) =>
+      "Give evidence for these document states: " + englishStates(names),
+  ],
+  [
+    /^체크리스트가 다 끝나지 않으면 (.+)로 둘 수 없습니다: ([\s\S]+)$/,
+    (_, names, items) =>
+      "Cannot move to " +
+      englishStates(names) +
+      " until the checklist is finished: " +
+      items,
+  ],
+  [
+    /^하위 Task가 남아 있으면 (.+)로 둘 수 없습니다: ([\s\S]+)$/,
+    (_, names, items) =>
+      "Cannot move to " +
+      englishStates(names) +
+      " while child Tasks are open: " +
+      items,
+  ],
+  [
+    /^(.+)에는 실제로 확인한 근거가 필요합니다: (.+)$/,
+    (_, names, example) =>
+      englishStates(names, "conjunction") +
+      " need evidence you actually checked: " +
+      example,
   ],
   [
     /^★ 카드는 대화에서 사람에게 닫아도 되는지 묻고, 받은 답을 넣어 다시 옮기세요: (.+)\. 답을 기다리는 동안은 review로 올리세요: (.+)$/,

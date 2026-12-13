@@ -519,7 +519,7 @@ test("every templated error message has an English pattern", () => {
     "다른 AI가 답하지 못했습니다 (종료 1): boom",
     '닫힌 Task는 사람만 다시 엽니다. 남은 일이 있으면 이 Task에 이어 새로 올리세요: task add "요약" --from 3',
     'review는 ★ Task만 받습니다. 묻지 말고 닫으세요: task move 3 done --evidence "…". 사람의 확인이 필요하다고 판단하면 task note 3 --important yes로 표시한 뒤 올리세요',
-    'review와 done에는 실제로 확인한 근거가 필요합니다: task move 3 done --evidence "…"',
+    '검토(review)·완료(done)에는 실제로 확인한 근거가 필요합니다: task move 3 done --evidence "…"',
     '★ 카드는 대화에서 사람에게 닫아도 되는지 묻고, 받은 답을 넣어 다시 옮기세요: task move 3 done --evidence "…" --confirmed "who answered, when and what". 답을 기다리는 동안은 review로 올리세요: task move 3 review --evidence "…"',
     '리뷰 카드는 사람이 닫으라고 할 때만 닫습니다. approve를 줬으면 task note 3 --pr-state "…" approved만 적어 두고, 닫으라는 말을 들었으면 그 말을 넣어 다시 옮기세요: task move 3 done --evidence "…" --confirmed "who answered, when and what"',
     '취소에는 하지 않기로 한 이유가 필요합니다: task move 3 cancelled --evidence "…"',
