@@ -10,6 +10,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TranscriptActivity } from "..";
+import { BoardLog } from "../step-boards";
+import { codexLine } from "./index";
 import { findInTranscript, saidInTranscript } from "../find";
 
 const id = "01a138fe-b59e-72e0-886a-d07285ba36db";
@@ -28,6 +30,41 @@ const item = (s: number, e: number, body: object) =>
     completed_at_ms: (t0 + e) * 1000,
     item: body,
   });
+
+test("Codex counts both representations of one question once, without losing repeated questions or different turns", () => {
+  const event = { type: "user_message", message: "again" },
+    completed = {
+      type: "item_completed",
+      turn_id: "a",
+      item: { type: "UserMessage", content: [{ type: "text", text: "again" }] },
+    },
+    questions = (...entries: object[]) => {
+      const log = new BoardLog();
+      for (const payload of entries)
+        codexLine(log, JSON.parse(line(payload)), { offset: 0, length: 0 });
+      return log.boards.map((board) => board.question);
+    };
+  for (const [a, b] of [
+    [event, completed],
+    [completed, event],
+  ]) {
+    assert.deepEqual(questions(a, b), ["again"]);
+    assert.deepEqual(questions(a, b, a, b), ["again", "again"]);
+    assert.deepEqual(questions(a, a), ["again", "again"]);
+    assert.deepEqual(questions(a, { type: "task_started", turn_id: "b" }, b), [
+      "again",
+      "again",
+    ]);
+  }
+  assert.deepEqual(questions({ ...event, turn_id: "b" }, completed), [
+    "again",
+    "again",
+  ]);
+  assert.deepEqual(questions({ ...event, message: "first" }, completed), [
+    "first",
+    "again",
+  ]);
+});
 
 test("a Codex question becomes a board of completed steps; turns without a question continue it", () => {
   const root = mkdtempSync(join(tmpdir(), "activity-codex-"));

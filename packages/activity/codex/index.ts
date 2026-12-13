@@ -15,7 +15,7 @@ type Planned = Omit<ActivityStep, "started" | "ended" | "ok" | "note"> & {
 const codexInjectedTurn =
   /^<(environment_context|user_instructions|turn_aborted|user_shell_command|subagent_notification|send_user_message|guardian_tool_descriptions|codex_internal_context|node_repl_review_evidence)[\s>]/;
 
-function personText(said: Data) {
+function personText(said: Data): string {
   const text =
     said.type === "user_message"
       ? String(said.message ?? "")
@@ -112,6 +112,7 @@ function planned(item: Data): Planned[] {
   return [];
 }
 
+const lastQuestion = new WeakMap<BoardLog, { format: string; turn?: string }>();
 export function codexLine(log: BoardLog, entry: Data, at: Located) {
   const effort = entry.payload?.effort;
   if (
@@ -129,12 +130,32 @@ export function codexLine(log: BoardLog, entry: Data, at: Located) {
   if (entry.type !== "event_msg") return;
   const payload = entry.payload ?? {},
     said = codexPersonText(entry);
-  if (said)
+  if (payload.type === "task_started" || payload.type === "task_complete")
+    lastQuestion.delete(log);
+  if (said) {
+    const previous = lastQuestion.get(log),
+      board = log.boards.at(-1);
+    if (
+      previous &&
+      previous.format !== payload.type &&
+      (!previous.turn ||
+        !payload.turn_id ||
+        previous.turn === payload.turn_id) &&
+      board?.question === said &&
+      board.answered === null &&
+      !board.steps.length &&
+      !board.said?.length
+    ) {
+      lastQuestion.delete(log);
+      return;
+    }
+    lastQuestion.set(log, { format: payload.type, turn: payload.turn_id });
     return personAsked(
       log,
       said,
       payload.started_at_ms / 1000 || Date.parse(entry.timestamp) / 1000,
     );
+  }
   if (payload.type === "task_started") {
     if (log.subagent && log.boards.at(-1)?.answered !== null)
       log.ask(log.subagent, payload.started_at);
