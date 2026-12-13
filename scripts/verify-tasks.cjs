@@ -7,6 +7,7 @@ const fs = require("node:fs"),
 const { execFileSync } = require("node:child_process");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jipsa-tasks-ui-"));
 process.env.JIPSA_DATA_DIR = dir;
+fs.writeFileSync(path.join(dir, "language.json"), '"en"');
 const timer = setTimeout(() => {
   console.error("Task board UI timeout", dir);
   app.exit(1);
@@ -188,6 +189,17 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
     win.webContents.once("did-finish-load", async () => {
       try {
         await ready();
+        await js(`(async()=>{${wait}
+          chooseWork(${JSON.stringify(w.id)}); await refreshTaskBoard();
+          for (const id of ['story-new','task-new']) {
+            $(id).click();
+            const dialog=$('task-dialog'), form=dialog.querySelector('.paper-create');
+            assert(document.documentElement.lang==='en'&&form&&!/[가-힣]/.test(form.textContent),id+' has English labels');
+            for (const input of form.querySelectorAll('textarea'))
+              assert(input.placeholder&&!/[가-힣]/.test(input.placeholder),id+' needs an English hint for '+input.name+': '+input.placeholder);
+            dialog.close();
+          }
+        })()`);
         await js("window.jipsa.setLanguage('ko')");
         await new Promise((resolve) => {
           win.webContents.once("did-finish-load", resolve);
@@ -1782,6 +1794,7 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
               "any card or Story asks the AI from its own composer, sent to the conversation that last handled it, keeping its status; an open composer is focused instead of adding one",
               "text edits save only the changed field and version; conflicts redraw the latest card",
               "new Tasks, Stories and child Tasks use the paper form and save their work plan",
+              "both new card forms show English labels and hints in English",
               "real child cards, Story Tasks and draggable checklists remain separate",
               "activity groups AI questions with answers and review requests with follow-up threads",
               "activity links are available only with a session",

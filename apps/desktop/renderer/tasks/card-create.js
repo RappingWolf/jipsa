@@ -15,18 +15,18 @@ export function taskCreateForm(card, plan, entries, draft) {
     const row = element("label"),
       area = taskTextArea("");
     area.name = name;
-    area.placeholder = t(hint);
+    area.placeholder = hint;
     draft[name] = area;
-    row.append(element("span", t(label)), area);
+    row.append(element("span", label), area);
     return row;
   };
   const hints = {
-    "할 것": story ? "사용자가 할 수 있게 될 일" : "이번에 할 작업",
-    "범위 밖": "이번에 다루지 않을 내용",
+    "할 것": t(story ? "사용자가 할 수 있게 될 일" : "이번에 할 작업"),
+    "범위 밖": t("이번에 다루지 않을 내용"),
   };
   for (const [index, entry] of entries.entries()) {
     const hint = hints[entry.heading];
-    if (hint) draft["plan" + index].placeholder = t(hint);
+    if (hint) draft["plan" + index].placeholder = hint;
   }
   const footer = element("footer", undefined, "paper-footer");
   const create = element("button", t("만들기"), "primary");
@@ -34,9 +34,17 @@ export function taskCreateForm(card, plan, entries, draft) {
   footer.append(element("small", t("제목만 먼저 적어도 됩니다.")), create);
   form.append(
     title,
-    field("why", "배경", story ? "해결하려는 문제" : "이 작업이 필요한 이유"),
+    field(
+      "why",
+      t("배경"),
+      t(story ? "해결하려는 문제" : "이 작업이 필요한 이유"),
+    ),
     plan,
-    field("criteria", "완료 조건", "확인할 결과를 한 줄에 하나씩 적어 주세요"),
+    field(
+      "criteria",
+      t("완료 조건"),
+      t("확인할 결과를 한 줄에 하나씩 적어 주세요"),
+    ),
     footer,
   );
   let createdNumber = null;
