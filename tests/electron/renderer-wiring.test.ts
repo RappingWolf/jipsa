@@ -11,6 +11,7 @@ import {
   commitHashMinLength,
   dailyMarkers,
   dailyWidths,
+  reportStates,
   requests,
   serviceNameMaxLength,
   checkedImage,
@@ -810,11 +811,19 @@ test("supported files, signatures and image hints agree in the app and CLI", () 
   });
 });
 
-test("every memo colour, title marker, Work status, deploy state, document state, Task status and PR state has its own style", () => {
+test("every memo colour, title marker, report state, Work status, deploy state, document state, Task status and PR state has its own style", () => {
   const css = readFileSync(
     join(__dirname, "../../apps/desktop/renderer/style.css"),
     "utf8",
   );
+  for (const state of reportStates) {
+    const selector = `.daily-state[data-state="${state}"]`;
+    const rule = css.split(selector)[1]?.split("}")[0];
+    assert.ok(
+      rule && /\bcolor:\s*var\(/.test(rule),
+      `daily report state ${state} has no colour`,
+    );
+  }
   const base = css.match(/\[data-color\] \{\s*--paper: var\(--memo-(\w+)\)/);
   const colors = new Set([
     ...noteColors,

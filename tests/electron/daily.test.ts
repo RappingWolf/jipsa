@@ -238,6 +238,7 @@ test("the daily report holds post-its of three kinds in the order written, the A
       {
         title: "오늘 일정",
         body: daily.times([
+          "23:58-23:59|마지막 일정",
           "16:00-17:00|파트너 회의",
           "09:30-09:45| 스탠드업 ",
         ]),
@@ -249,6 +250,7 @@ test("the daily report holds post-its of three kinds in the order written, the A
       [
         { from: "09:30", to: "09:45", text: "스탠드업" },
         { from: "16:00", to: "17:00", text: "파트너 회의" },
+        { from: "23:58", to: "23:59", text: "마지막 일정" },
       ],
       "a timetable keeps its slots in time order, whatever order they were written in",
     );
@@ -330,6 +332,8 @@ test("the daily report holds post-its of three kinds in the order written, the A
       [() => daily.row("count", { add: ["a"] }), /리스트 포스트잇에만/],
       [() => daily.times([]), /하나 이상/],
       [() => daily.times(["9:00-10:00|회의"]), /HH:MM/],
+      [() => daily.times(["23:00-24:00|회의"]), /HH:MM/],
+      [() => daily.times(["12:60-13:30|회의"]), /HH:MM/],
       [() => daily.times(["10:00-11:00|"]), /HH:MM/],
       [() => daily.times(["10:00-09:00|회의"]), /끝은 시작보다/],
       [() => daily.times(["10:00-11:00|가", "10:30-11:30|나"]), /겹치는/],

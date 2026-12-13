@@ -24,6 +24,9 @@ type ListBody = {
   done?: Record<string, number>;
 };
 
+const reportTime = String.raw`(?:[01]\d|2[0-3]):[0-5]\d`;
+const reportSlot = new RegExp(`^(${reportTime})-(${reportTime})\\|(.+)$`);
+
 const checks = (body: ListBody) =>
   body.checked ??
   body.rows.map((cells) => body.done?.[cells.join("|")] ?? null);
@@ -239,10 +242,7 @@ export class DailyReport {
   times(slots: string[]) {
     const parsed = slots
       .map((slot) => {
-        const [, from, to, text] =
-          /^((?:[01]\d|2[0-3]):[0-5]\d)-((?:[01]\d|2[0-3]):[0-5]\d)\|(.+)$/.exec(
-            slot,
-          ) ?? [];
+        const [, from, to, text] = reportSlot.exec(slot) ?? [];
         if (!text?.trim() || from >= to)
           fail(
             "일정은 '16:00-17:00|파트너 회의'처럼 시작-끝 시각(24시간 HH:MM)과 내용을 |로 나눠 쓰고, 끝은 시작보다 뒤여야 합니다",
