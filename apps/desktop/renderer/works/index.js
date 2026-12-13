@@ -12,7 +12,7 @@ import { sessionTitle } from "../conversations/names.js";
 import { hasOpenDeploy, workDeployTags } from "../deploys/index.js";
 import {
   sendNeedsConfirmation,
-  sendTaskRoots,
+  sentWithParent,
   taskClosed,
 } from "../packages/tasks/shared.js";
 import {
@@ -523,7 +523,7 @@ export async function openContinueWork(session) {
       rpc("task_list", { work_id: session.work_id }),
     ]),
     open = tasks.filter((task) => task.kind !== "story" && !taskClosed(task)),
-    picks = sendTaskRoots(open),
+    picks = open.filter((task) => !sentWithParent(task, open)),
     choices = (host, items) => {
       host.hidden = !items.length;
       host.replaceChildren(

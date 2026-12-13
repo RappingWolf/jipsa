@@ -4,7 +4,7 @@ import { validatePromptText } from "./prompt-text";
 import { DocumentRepository, Repository } from "./ports";
 import { WorkTasks } from "./work-tasks";
 import { namedWork } from "./works";
-import { sendTaskRoots, taskLink } from "../tasks";
+import { sentWithParent, taskLink } from "../tasks";
 import { Workspace } from "./workspace";
 
 export function continueInWork(
@@ -25,7 +25,8 @@ export function continueInWork(
         board.read(source.work_id, number),
       ),
       sent = new Map<number, number>();
-    for (const task of sendTaskRoots(selected)) {
+    for (const task of selected) {
+      if (sentWithParent(task, selected)) continue;
       const moved = board.send(
         source.work_id,
         task.number,
