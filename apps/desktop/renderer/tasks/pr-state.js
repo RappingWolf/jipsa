@@ -1,13 +1,7 @@
 import { element } from "../common.js";
 import { t } from "../i18n.js";
-import {
-  prStateName,
-  prStateNames,
-  prStateOrder,
-} from "../packages/deploys/shared.js";
-import { prLinkStateNames, pullOf } from "../packages/tasks/shared.js";
-
-export { prStateName, prStateNames, pullOf };
+import { prLineState, prStateName } from "../packages/tasks/shared.js";
+export { prLineState, prStateNames, pullOf } from "../packages/tasks/shared.js";
 const states = new Map(),
   watchers = [];
 let drawn = "";
@@ -31,35 +25,21 @@ export function prStateOf(work, number) {
 export function prChip(work, number, withDeploy = false) {
   const row = prStateOf(work, number);
   if (!row) return [];
-  const chip = element(
-    "span",
-    t(prStateName(row)) + (withDeploy && row.deploy ? " · " + row.deploy : ""),
-    "pr-state",
-  );
-  chip.dataset.state = row.state;
-  chip.title = [
-    t(prStateName(row)) + (row.deploy ? " · " + row.deploy : ""),
-    ...row.prs,
-  ].join("\n");
-  return [chip];
+  return [prLineChip(row, row.state, withDeploy)];
 }
-export function prLineState(card, url) {
-  const own = card.pr_states[url] ?? "open";
-  return own in prStateNames
-    ? prStateOrder[
-        Math.max(prStateOrder.indexOf(own), prStateOrder.indexOf(card.state))
-      ]
-    : own;
-}
-export function prLineChip(card, state) {
-  const chip = element(
-    "span",
-    state in prStateNames
-      ? t(prStateName({ state, review: card.review })) +
-          (state === card.state && card.deploy ? " · " + card.deploy : "")
-      : prLinkStateNames[state],
-    "pr-state",
-  );
+export function prLineChip(card, state = card.state, withDeploy = true) {
+  const name = t(prStateName({ state, review: card.review })),
+    deploy = state === card.state && card.deploy ? " · " + card.deploy : "",
+    chip = element("span", name + (withDeploy ? deploy : ""), "pr-state");
   chip.dataset.state = state;
+  chip.title = [name + deploy, ...card.prs].join("\n");
   return chip;
+}
+export function cardPrLine(work, task, url) {
+  const card = {
+    ...prStateOf(work, task.number),
+    prs: task.record.prs,
+    pr_states: task.record.pr_states,
+  };
+  return prLineChip(card, prLineState(card, url));
 }

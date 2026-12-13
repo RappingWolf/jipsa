@@ -1694,7 +1694,7 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
           assert(!$('open-prs').hidden&&$('open-prs-count').textContent===String(lines().length)&&line?.title.includes('pull/7')&&line.querySelector('.pr-state').textContent==='Merge 전','the PR section lists the card as not merged, with its PR link: '+lines().map(item=>item.textContent).join(' | '));
           line.click();
           const d=$('task-dialog');await wait(()=>d.open&&d.textContent.includes('닷새 뒤 마감'));
-          assert(d.querySelector('.paper-pr .pr-state')?.textContent==='Open','a PR on the card starts as Open');
+          assert(d.querySelector('.paper-pr .pr-state')?.textContent==='Merge 전','an open PR on the card uses the same state as the summary');
           d.close();
         })()`);
         await shot("open-prs.png");

@@ -10,7 +10,7 @@ import {
 import { t, uiLanguage } from "../i18n.js";
 import { openWorkTask } from "./decisions.js";
 import { taskLabel } from "./index.js";
-import { prStateName, setPrStates } from "./pr-state.js";
+import { prLineChip, setPrStates } from "./pr-state.js";
 import { cardsFold, prLine, storyTag } from "../glance-widgets.js";
 const opened = new Set(),
   showKey = "jipsa.prs.show",
@@ -26,14 +26,6 @@ function shown() {
   const show = JSON.parse(localStorage.getItem(showKey) || "null");
   return show?.mine || show?.review ? show : both;
 }
-function chip(task) {
-  const state = element("span", t(prStateName(task)), "pr-state");
-  state.dataset.state = task.state;
-  return state;
-}
-function hint(task) {
-  return [t(prStateName(task)), ...task.prs].join("\n");
-}
 function row(task, work) {
   const item = button(
       "",
@@ -45,8 +37,9 @@ function row(task, work) {
     title.append(storyTag(), " #" + task.number + " " + task.title);
   else title.append(taskLabel(task));
   title.append(" · " + work.title);
-  item.append(chip(task), title);
-  item.title = hint(task);
+  const state = prLineChip(task);
+  item.append(state, title);
+  item.title = state.title;
   if (!task.cards?.length) return [item];
   const key = task.work_id + ":" + task.number,
     open = opened.has(key),

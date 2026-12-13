@@ -224,7 +224,7 @@ const helpers = `
           grouping()[1].click();
           const heads=()=>all('#glance .pr-day').map(d=>d.textContent);
           await wait(()=>heads()[0]?.startsWith('📦'),'the by-deploy view groups PRs under deploys');
-          assert(JSON.stringify(heads())==='["📦 11-10 배포배포됨 · PR 1","배포에 안 든 PRMerge 됨 1 · Merge 전 1"]','each deploy and the PRs not in a deploy get their own group: '+JSON.stringify(heads()));
+          assert(JSON.stringify(heads())==='["📦 11-10 배포배포됨 · PR 1","배포에 안 든 PRMerge 됨 1 · Approved 1 · Merge 전 1"]','each deploy and every state outside a deploy are counted: '+JSON.stringify(heads()));
           assert(JSON.stringify(prs().map(p=>p.split(' | ')[1]))==='["payment-api #412","notifier #91","payment-api #418","web #1042"]','PRs not in a deploy come last, merged ones first: '+JSON.stringify(prs()));
           assert(all('#glance .pr-roll')[1].classList.contains('loose')&&q('#glance .pr-roll-work').textContent.endsWith(' · 결제 알림'),'the group of PRs not in a deploy is set apart and every line keeps its date');
           assert(grouping()[1].getAttribute('aria-pressed')==='true','the chosen grouping is shown');
@@ -240,6 +240,7 @@ const helpers = `
           page.querySelector('.pr-roll-card').click();
           await wait(()=>dialog.open&&q('#task-dialog-title').textContent.startsWith('#5 '),'the card on a PR line opens it');
           assert(dialog.querySelector('.paper-side-fold .pr-state')?.textContent==='배포됨 · 11-10 배포','the card window shows the PR state beside its PRs');
+          assert(dialog.querySelector('.paper-pr .pr-state')?.textContent===page.querySelector('.pr-roll-row .pr-state').textContent,'the individual PR shows the same deployment on the card and the report');
           dialog.close();
           q('#open-glance').click();
           await wait(()=>page.querySelector('h2')?.textContent==='주간 보고'&&q('#open-glance').getAttribute('aria-pressed')==='true','the report entry goes back to the report');

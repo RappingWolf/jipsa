@@ -139,21 +139,3 @@ export const deployNameMaxLength = 60;
 export const deployOrderReasonMaxLength = 1000;
 export const deployLinkMaxLength = 500;
 export const deployNoteMaxLength = 200;
-export const prStateNames = {
-  open: "Merge 전",
-  approved: "Approved",
-  merged: "Merge 됨",
-  waiting: "배포 대기",
-  out: "배포됨",
-};
-export const prStateOrder = Object.keys(prStateNames);
-const reviewStateNames: Record<string, string> = {
-  open: "Open",
-  merged: "Merged",
-};
-export function prStateName(row: { state: string; review?: boolean }) {
-  return (
-    (row.review && reviewStateNames[row.state]) ||
-    prStateNames[row.state as keyof typeof prStateNames]
-  );
-}

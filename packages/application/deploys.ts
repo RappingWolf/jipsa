@@ -17,11 +17,20 @@ import {
   deployWaiting,
   itemState,
   looseDeployKey,
-  prStateOrder,
   serviceSpec,
   servicesOf,
 } from "../deploys";
-import { pullOf, storiesOf, taskReviewsPr, taskText } from "../tasks";
+import {
+  PrState,
+  TaskRecord,
+  prLinkStage,
+  prLinkState,
+  prStateOrder,
+  pullOf,
+  storiesOf,
+  taskReviewsPr,
+  taskText,
+} from "../tasks";
 import { awayWorks } from "./task-board";
 import { WorkTasks } from "./work-tasks";
 import { DocumentRepository, Repository } from "./ports";
@@ -615,37 +624,25 @@ export class WorkDeploys {
       number: number;
       story: number | null;
       status: string;
-      record: {
-        type: string;
-        merged: { service: string; commit: string }[];
-        prs: string[];
-        pr_states: Record<string, string>;
-      };
+      record: TaskRecord;
     },
     deploys: Data[],
     items: DeployItem[],
     loose: Set<string>,
     shipped: Set<string>,
   ): {
-    state: string;
+    state: PrState;
     deploy?: string;
     deploy_id?: string;
     settled?: boolean;
     review?: boolean;
   } | null {
-    const links = t.record.prs.map((url) => t.record.pr_states[url] ?? "open"),
-      asked = links.includes("open")
-        ? "open"
-        : links.includes("approved")
-          ? "approved"
-          : null;
+    const links = t.record.prs
+      .map((url) => prLinkState(t.record, url))
+      .sort((a, b) => prStateOrder.indexOf(a) - prStateOrder.indexOf(b));
     if (taskReviewsPr(t.record))
-      return t.status === "done"
-        ? null
-        : {
-            state: asked ?? (links.includes("merged") ? "merged" : "open"),
-            review: true,
-          };
+      return t.status === "done" ? null : { state: links[0], review: true };
+    const asked = links.find((state) => prLinkStage[state] === "pending");
     const own = t.record.merged,
       carried = own.length > 0 || t.status === "done",
       inside = items.filter(
@@ -655,7 +652,7 @@ export class WorkDeploys {
       ),
       of = (item: DeployItem) => deploys.find((d) => d.id === item.deploy_id),
       merged = {
-        state: "merged",
+        state: "merged" as const,
         settled: ![
           ...own.map((m) => m.service),
           ...t.record.prs.map((url) => pullOf(url)?.repo),
@@ -678,7 +675,8 @@ export class WorkDeploys {
         deploy: of(last)?.name,
         deploy_id: last.deploy_id,
       };
-    if (own.length || links.includes("merged")) return merged;
+    if (own.length || links.some((state) => prLinkStage[state] === "merged"))
+      return merged;
     return t.status === "done" || !asked ? null : { state: asked };
   }
   prStates() {

@@ -1,6 +1,6 @@
 import { element } from "./common.js";
 import { t } from "./i18n.js";
-import { prStateName } from "./tasks/pr-state.js";
+import { prLineChip } from "./tasks/pr-state.js";
 
 export function pressable(node, run) {
   node.setAttribute("role", "button");
@@ -31,13 +31,12 @@ export function prLine(card, run) {
       element("span", undefined, "glance-tray-line pr"),
       run,
     ),
-    state = element("span", t(prStateName(card)), "pr-state");
-  state.dataset.state = card.state;
+    state = prLineChip(card);
   line.append(
     state,
     element("small", "#" + card.number),
     element("span", card.title),
   );
-  line.title = [t(prStateName(card)), ...card.prs].join("\n");
+  line.title = state.title;
   return line;
 }

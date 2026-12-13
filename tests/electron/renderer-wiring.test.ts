@@ -51,11 +51,10 @@ import {
   deployNoteMaxLength,
   deployOrderReasonMaxLength,
   deployStateNames,
-  prStateNames,
   deployStates,
 } from "../../packages/deploys/shared";
 import {
-  prLinkStateNames,
+  prStateNames,
   taskImageTitleMaxLength,
   taskPlanHeadingMaxLength,
   taskPlanHeadings,
@@ -784,10 +783,7 @@ test("every memo colour, title marker, Work status, deploy state, document state
       status === "backlog" || css.includes(`[data-status="${status}"]`),
       `Task ${status} has no style`,
     );
-  for (const state of [
-    ...Object.keys(prStateNames),
-    ...Object.keys(prLinkStateNames),
-  ])
+  for (const state of Object.keys(prStateNames))
     assert.ok(
       ["open", "out"].includes(state) ||
         new RegExp(

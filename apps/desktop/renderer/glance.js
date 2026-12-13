@@ -508,7 +508,7 @@ function roll() {
       ...(loose.length
         ? section(
             t("배포에 안 든 PR"),
-            ["merged", "open"]
+            [...new Set(loose.map((row) => row.state))]
               .map((key) => ({
                 key,
                 count: loose.filter((row) => row.state === key).length,

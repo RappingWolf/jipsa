@@ -1,8 +1,7 @@
-import { prChip, pullOf } from "./pr-state.js";
+import { cardPrLine, prChip, pullOf } from "./pr-state.js";
 import { button, dateBox, element, error, listing, rpc } from "../common.js";
 import { t, uiLanguage } from "../i18n.js";
 import {
-  prLinkStateNames,
   taskClosed,
   taskStatusNames,
   taskTypeNames,
@@ -525,9 +524,7 @@ export function taskSidebar(card) {
   prs.querySelector("summary small").before(...prChip(work, task.number, true));
   for (const url of task.record.prs) {
     const pull = pullOf(url),
-      state = task.record.pr_states[url] ?? "open",
-      mark = element("span", prLinkStateNames[state], "pr-state");
-    mark.dataset.state = state;
+      mark = cardPrLine(work, task, url);
     if (!pull) {
       const line = linkedText("p", url);
       line.append(" ", mark);

@@ -181,6 +181,50 @@ export const prLinkStateNames = {
   reverted: "Reverted",
 };
 export type PrLinkState = keyof typeof prLinkStateNames;
+export const prLinkStage: Record<PrLinkState, "pending" | "merged" | "ended"> =
+  {
+    open: "pending",
+    approved: "pending",
+    merged: "merged",
+    closed: "ended",
+    reverted: "ended",
+  };
+export type PrState = PrLinkState | "waiting" | "out";
+export const prStateNames: Record<PrState, string> = {
+  open: "Merge 전",
+  approved: prLinkStateNames.approved,
+  merged: "Merge 됨",
+  waiting: "배포 대기",
+  out: "배포됨",
+  closed: prLinkStateNames.closed,
+  reverted: prLinkStateNames.reverted,
+};
+export const prStateOrder = Object.keys(prStateNames);
+export function prLinkState(
+  record: { pr_states: Record<string, PrLinkState> },
+  url: string,
+) {
+  return record.pr_states[url] ?? "open";
+}
+export function prLineState(
+  card: {
+    state?: PrState;
+    review?: boolean;
+    pr_states: Record<string, PrLinkState>;
+  },
+  url: string,
+) {
+  const own = prLinkState(card, url);
+  if (!card.state || card.review || prLinkStage[own] === "ended") return own;
+  return prStateOrder.indexOf(own) < prStateOrder.indexOf(card.state)
+    ? card.state
+    : own;
+}
+export function prStateName(row: { state: PrState; review?: boolean }) {
+  return row.review && row.state in prLinkStateNames
+    ? prLinkStateNames[row.state as PrLinkState]
+    : prStateNames[row.state];
+}
 export function taskReviewsPr(record?: { type: string }) {
   return record?.type === "review";
 }

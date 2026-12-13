@@ -1725,6 +1725,19 @@ test("a review card shows apart as a review, as Open until every PR on it is app
       [],
       "someone else's merge is not mine to deploy",
     );
+    for (const state of ["closed", "reverted"]) {
+      tasks.note(work, 2, {
+        pr_states: [
+          [pr(2), state],
+          [pr(3), state],
+        ],
+      });
+      assert.equal(
+        deploys.prStates().find((row) => row.number === 2)?.state,
+        state,
+      );
+      assert.ok(list().includes("2 " + state + " review"));
+    }
     tasks.move(work, 2, "done", "approve를 주고 끝냄", "user");
     assert.deepEqual(list(), ["1 waiting mine"]);
     assert.deepEqual(
