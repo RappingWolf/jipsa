@@ -113,6 +113,20 @@ const examples = [
       `Write today's daily report: one post-it board for all of Jipsa, written with ${cliName} daily. Read ${cliName} daily --help first. Do not put this job on the board as a card, and do not create or change cards or documents.\n1. Start: open a new board with ${cliName} daily new (reusing an ID from previous in its result keeps the place the person set) and add post-its as you gather. Do not wait until everything is gathered.\n2. Gather: Jipsa first: ${cliName} work list, then for each Work ${cliName} board --work \"Work\" for cards in progress, in review or due soon. Then each tool this conversation can use (Jira, mail, Slack, calendar, GitHub…): what the person must do today (due or overdue, waiting for their answer or review), what is in progress, and what is coming (today's and this week's schedule, deploys, deadlines).\n3. Shape: a one-line summary first (wide note; rewrite it at the end), a few numbers (narrow note, --big), lists for today, in progress and upcoming (a source link or issue key as a column), today's fixed-time items as a timetable (daily times), and Jipsa cards as a board (--card). No empty post-its.\n4. Skip a source you cannot reach and never make anything up. Say on one post-it what you read and what you could not, and write zero as 0.\n5. Write nothing outside Jipsa: no comments, messages or status changes.\nWhen done, answer with two or three lines of summary and the sources you could not read.`,
     ],
   },
+  {
+    id: "git-status",
+    kind: null,
+    ko: [
+      "git status",
+      "이 대화 폴더의 git 상태를 봅니다. !로 시작하는 한 줄은 명령어 키가 됩니다.",
+      "!git status",
+    ],
+    en: [
+      "git status",
+      "Shows the git status of this conversation's folder. A line starting with ! becomes a command key.",
+      "!git status",
+    ],
+  },
 ];
 const seededBefore = ["plan", "spec", "slice", "report", "pr-review", "guide"];
 const handoff = {
@@ -187,7 +201,7 @@ export function seedMacroExamples(
             title,
             description,
             instruction: instruction + steps,
-            include_context: true,
+            include_context: !instruction.startsWith("!"),
             created: now + index / 1000,
             updated: now,
           },

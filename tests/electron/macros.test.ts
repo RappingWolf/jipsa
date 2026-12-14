@@ -125,9 +125,9 @@ test("macros carry the selected Work, short instructions and a working document 
       for (const saved of repo.listMacros()) repo.deleteMacro(saved.id);
       seedMacroExamples(repo, language);
       const catalog = macroCatalog(language, repo);
-      assert.equal(catalog.length, 8);
-      assert.equal(new Set(catalog.map((x) => x.id)).size, 8);
-      for (const macro of catalog) {
+      assert.equal(catalog.length, 9);
+      assert.equal(new Set(catalog.map((x) => x.id)).size, 9);
+      for (const macro of catalog.filter((m) => !m.command)) {
         const result = macroPrompt(repo, {
           work_id: work.id,
           macro_id: macro.id,
@@ -195,7 +195,7 @@ test("macros in a conversation without a Work drop the Work lines, say to ask be
       for (const macro of (() => {
         for (const saved of repo.listMacros()) repo.deleteMacro(saved.id);
         seedMacroExamples(repo, language);
-        return macroCatalog(language, repo);
+        return macroCatalog(language, repo).filter((m) => !m.command);
       })()) {
         const { prompt } = macroPrompt(repo, { macro_id: macro.id, language });
         assert.ok(prompt.includes('jipsa work new "'), macro.id);
@@ -402,8 +402,13 @@ test("the example macros go into the database once in the screen language, then 
         ["pr-review", false],
         ["guide", false],
         ["daily", false],
+        ["git-status", false],
         ["handoff", true],
       ],
+    );
+    assert.ok(
+      macroCatalog("en", repo).find((m) => m.id === "git-status")?.command,
+      "the built-in git status macro is a command key that shows how ! lines work",
     );
     const spec = readUserMacro(repo, "spec");
     assert.match(spec.instruction, /Read the plan and actual code/);
@@ -422,7 +427,7 @@ test("the example macros go into the database once in the screen language, then 
     assert.ok(!prepared.prompt.includes("save spec FILE"));
     deleteUserMacro(repo, "plan");
     assert.throws(() => readUserMacro(repo, "plan"), /찾을 수 없습니다/);
-    assert.equal(macroCatalog("en", repo).length, 7);
+    assert.equal(macroCatalog("en", repo).length, 8);
     repo.close();
     repo = new SqliteRepository(join(dir, "edited.db"));
     repo.saveMacro({
