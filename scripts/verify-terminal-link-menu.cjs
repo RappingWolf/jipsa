@@ -322,6 +322,33 @@ async function finish(error) {
         }
         result.wrapped_link_copy = true;
 
+        const quoted = path.join(dir, "docs", "report0194", "plan.md");
+        fs.mkdirSync(path.dirname(quoted));
+        fs.writeFileSync(quoted, "# plan\n");
+        const rows = ['  open "docs/report019', '    4/plan.md"'];
+        await js(
+          `await new Promise(done => terminal.write(${JSON.stringify("\r\n" + rows.join("\r\n"))}, done))`,
+        );
+        for (const row of rows) {
+          const at = await js(`return spot(${JSON.stringify(row)}, 10)`);
+          const before = opened.length;
+          await press(at, "left", ["meta"]);
+          check(
+            opened[before] === quoted,
+            "both rows open the quoted file",
+            opened,
+          );
+          const count = await js("return copied.length");
+          await press(at);
+          await choose("경로 복사");
+          check(
+            (await js(`return copied[${count}]`)) === quoted,
+            "both rows copy the complete path without quotes",
+            row,
+          );
+        }
+        result.quoted_path = true;
+
         await js('await rpc("stop")');
         await cdp.sendCommand("Emulation.setUserAgentOverride", {
           userAgent: await js("return navigator.userAgent"),
