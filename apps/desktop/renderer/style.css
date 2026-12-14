@@ -3541,6 +3541,35 @@ dialog p {
   margin-right: 5px;
   color: var(--attention-mark);
 }
+.macro-key.macro-command {
+  background: var(--ink);
+  box-shadow: 0 1px 1px var(--shadow);
+  color: var(--surface);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.macro-key.macro-command:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink), var(--surface) 15%);
+}
+.macro-bang {
+  margin-right: 5px;
+  color: color-mix(in srgb, var(--run), var(--surface) 40%);
+}
+.macro-key-gap {
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 4px;
+  background: var(--soft-line);
+}
+.macro-choice-group {
+  margin: 8px 4px 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+:is(.macro-command-choice, .macro-command-input) {
+  font-family: var(--mono);
+}
 :is(.macro-key, .macro-manage, .macro-choice):hover:not(:disabled) {
   background: var(--soft);
 }

@@ -459,7 +459,12 @@ export function drawMacroKeyboard() {
   fold.ariaLabel = fold.title;
   const keys = element("div", undefined, "macro-keys");
   const ids = items.map((macro) => macro.id);
-  for (const macro of items) {
+  const shown = (macro) =>
+    !!macroPreference(macro.id).favorite || macroPadExpanded;
+  for (const macro of [
+    ...items.filter((macro) => !macro.command),
+    ...items.filter((macro) => macro.command),
+  ]) {
     const favorite = !!macroPreference(macro.id).favorite;
     if (!favorite && !macroPadExpanded) continue;
     const key = button(
@@ -468,9 +473,18 @@ export function drawMacroKeyboard() {
         if (key.dataset.dragged) delete key.dataset.dragged;
         else return insertMacroShortcut(macro.id);
       },
-      "macro-key" + (favorite ? " favorite" : ""),
+      "macro-key" +
+        (favorite ? " favorite" : "") +
+        (macro.command ? " macro-command" : ""),
     );
+    if (macro.command) key.prepend(element("b", "!", "macro-bang"));
     if (favorite) key.prepend(element("span", "★", "macro-star"));
+    if (
+      macro.command &&
+      !keys.querySelector(".macro-command") &&
+      items.some((other) => !other.command && shown(other))
+    )
+      keys.append(element("span", undefined, "macro-key-gap"));
     key.dataset.macroKey = macro.id;
     macroKeyDrag(key, macro.id, ids);
     key.disabled = !(activeDocumentWork() || selected) || macroShortcutPending;
@@ -630,7 +644,11 @@ export async function openMacros(initialMacro, prepared) {
     const { macro } = await rpc("macro_read", {
       id: selectedMacro,
     });
-    await openMacroEditor(macro, reloadChoices);
+    await openMacroEditor(
+      macro,
+      reloadChoices,
+      !!macroItems.find((item) => item.id === selectedMacro)?.command,
+    );
   });
   editOriginal.id = "macro-edit-original";
   const removeOriginal = button(languageText("삭제", "Delete"), async () => {
@@ -825,6 +843,7 @@ export async function openMacros(initialMacro, prepared) {
         String(item.dataset.macro === macro.id),
       );
     purpose.textContent = macro.description;
+    referenceSection.hidden = !!macro.command;
     input.value = "";
     loading = true;
     input.disabled = true;
@@ -848,13 +867,36 @@ export async function openMacros(initialMacro, prepared) {
   }
   function drawChoices() {
     choiceList.replaceChildren();
-    for (const macro of macroItems) {
-      if (macro.hidden && macro.id !== initialMacro) continue;
-      const item = button(macro.title, () => choose(macro), "macro-choice");
-      item.dataset.macro = macro.id;
-      item.setAttribute("aria-pressed", "false");
-      choiceList.append(item);
+    for (const command of [false, true]) {
+      choiceList.append(
+        element(
+          "small",
+          command
+            ? languageText("명령어", "Commands")
+            : languageText("AI 매크로", "AI macros"),
+          "macro-choice-group",
+        ),
+      );
+      for (const macro of macroItems) {
+        if (macro.hidden && macro.id !== initialMacro) continue;
+        if (!!macro.command !== command) continue;
+        const item = button(
+          macro.title,
+          () => choose(macro),
+          "macro-choice" + (command ? " macro-command-choice" : ""),
+        );
+        item.dataset.macro = macro.id;
+        item.setAttribute("aria-pressed", "false");
+        choiceList.append(item);
+      }
     }
+    const addCommand = button(
+      languageText("+ 명령어 추가", "+ Add a command"),
+      () => openMacroEditor(null, reloadChoices, true),
+      "macro-add",
+    );
+    addCommand.id = "macro-add-command";
+    choiceList.append(addCommand);
   }
   async function reloadChoices(macro) {
     await loadMacroItems(true);
@@ -883,15 +925,19 @@ export async function openMacros(initialMacro, prepared) {
 }
 $("open-macros").onclick = () => openMacros().catch(error);
 
-async function openMacroEditor(macro, saved) {
+async function openMacroEditor(macro, saved, command = false) {
   const dialog = $("macro-editor-dialog");
   if (dialog.open) return;
   const heading = element("div", undefined, "macro-heading");
   const title = element(
     "h2",
-    macro
-      ? languageText("매크로 수정", "Edit macro")
-      : languageText("매크로 추가", "Add a macro"),
+    command
+      ? macro
+        ? languageText("명령어 수정", "Edit command")
+        : languageText("명령어 추가", "Add a command")
+      : macro
+        ? languageText("매크로 수정", "Edit macro")
+        : languageText("매크로 추가", "Add a macro"),
   );
   title.id = "macro-editor-title";
   const form = element("form", undefined, "macro-editor-form");
@@ -904,13 +950,16 @@ async function openMacroEditor(macro, saved) {
   description.id = "macro-editor-description";
   description.maxLength = macroDescriptionMaxLength;
   description.value = macro ? macroDescription(macro) : "";
-  const instruction = element("textarea");
+  const instruction = element(command ? "input" : "textarea");
   instruction.id = "macro-editor-instruction";
   instruction.maxLength = promptMaxLength;
-  instruction.rows = 10;
+  if (command) instruction.type = "text";
+  else instruction.rows = 10;
   instruction.required = true;
   instruction.spellcheck = false;
-  instruction.value = macro?.instruction || "";
+  instruction.value = command
+    ? (macro?.instruction || "").replace(/^!/, "")
+    : macro?.instruction || "";
   for (const [control, label] of [
     [name, languageText("이름", "Name")],
     [
@@ -919,7 +968,12 @@ async function openMacroEditor(macro, saved) {
     ],
     [
       instruction,
-      languageText("반복해서 사용할 지시문", "Reusable instruction"),
+      command
+        ? languageText(
+            "명령 (한 줄, 앞의 !는 자동으로 붙음)",
+            "Command (one line; the leading ! is added for you)",
+          )
+        : languageText("반복해서 사용할 지시문", "Reusable instruction"),
     ],
   ]) {
     const field = element("label", label);
@@ -952,9 +1006,9 @@ async function openMacroEditor(macro, saved) {
       ));
   instruction.oninput = updateCount;
   updateCount();
+  if (command) instruction.classList.add("macro-command-input");
   form.append(
-    count,
-    contextLabel,
+    ...(command ? [] : [count, contextLabel]),
     element(
       "p",
       languageText(
@@ -967,8 +1021,8 @@ async function openMacroEditor(macro, saved) {
   const values = () => ({
     title: name.value,
     description: description.value,
-    instruction: instruction.value,
-    include_context: context.checked,
+    instruction: command ? "!" + instruction.value.trim() : instruction.value,
+    include_context: !command && context.checked,
   });
   const original = JSON.stringify(values());
   let saving = false;

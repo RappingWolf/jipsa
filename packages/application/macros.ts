@@ -129,19 +129,27 @@ const handoff = {
     `Summarize the current work state rather than retelling the conversation.\nSeparate the goal and decisions with reasons, unverified items and deferred work. Refer to completed, ongoing and next work by Task numbers from ${cliName} board instead of copying them; record finished work missing from the board as Tasks with evidence.\nFor each open Task, read ${cliName} task N and add any decision, place to change or place to look known only in this conversation with ${cliName} task note N --plan "Heading" "Text".\nRecord the exact locations of needed documents and code.\nDo not present plans as completed work; make the handoff usable without repeating investigation or questions.`,
   ],
 };
+export function commandMacro(macro: {
+  instruction: string;
+  include_context: boolean;
+}) {
+  return !macro.include_context && macro.instruction.startsWith("!");
+}
 export function macroCatalog(language: unknown = "ko", repo?: MacroRepository) {
   return [
-    ...(repo?.listMacros() ?? []).map(({ id, title, description }) => ({
-      id,
-      title,
-      description,
+    ...(repo?.listMacros() ?? []).map((macro) => ({
+      id: macro.id,
+      title: macro.title,
+      description: macro.description,
       hidden: false,
+      command: commandMacro(macro),
     })),
     {
       id: handoff.id,
       title: (language === "en" ? handoff.en : handoff.ko)[0],
       description: (language === "en" ? handoff.en : handoff.ko)[1],
       hidden: true,
+      command: false,
     },
   ];
 }

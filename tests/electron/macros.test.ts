@@ -735,3 +735,37 @@ test("a built-in macro deleted after a release swapped one example for another s
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a personal macro that is one ! line without Work context is listed as a command and inserts that line as is", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-command-macros-"));
+  const repo = new SqliteRepository(join(dir, "work.db"));
+  try {
+    const { work } = await new Workspace(repo).dispatch("create_work", {
+      title: "업무",
+      brief: "요청",
+      references: [],
+    });
+    const save = (instruction: string, include_context: boolean) =>
+      saveUserMacro(repo, {
+        title: instruction,
+        description: "",
+        instruction,
+        include_context,
+      }).id;
+    const command = save("!git status", false),
+      withContext = save("!git status", true),
+      plain = save("git status 해 줘", false);
+    const listed = (id: string) =>
+      macroCatalog("ko", repo).find((m) => m.id === id)?.command;
+    assert.equal(listed(command), true);
+    assert.equal(listed(withContext), false);
+    assert.equal(listed(plain), false);
+    assert.equal(
+      macroPrompt(repo, { macro_id: command, work_id: work.id }).prompt,
+      "!git status",
+    );
+  } finally {
+    repo.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
