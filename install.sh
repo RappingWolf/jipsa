@@ -43,7 +43,7 @@ if [ "$mode" = finish ]; then
   fi
   [ -d "$claimed" ] || exit 1
   if ! replace "$claimed"; then
-    [ -e "$pending" ] || mv "$claimed" "$pending"
+    [ -e "$pending" ] || [ ! -d "$claimed" ] || mv "$claimed" "$pending"
     : > "$failed"
     launch
     exit 1

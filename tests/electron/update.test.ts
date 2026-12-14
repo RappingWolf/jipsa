@@ -484,6 +484,53 @@ test(
 );
 
 test(
+  "on Windows an update that fails after the new build is in place still leaves the failure mark instead of stopping on the missing waiting build",
+  { skip: process.platform !== "win32" },
+  async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "jipsa-update-"))),
+      apps = join(dir, "apps"),
+      pending = basename(pendingBuild({ JIPSA_APPS: apps })),
+      build = (name: string, value: string) => {
+        mkdirSync(join(apps, name), { recursive: true });
+        writeFileSync(join(apps, name, "build"), value);
+      },
+      read = (name: string) =>
+        existsSync(join(apps, name, "build"))
+          ? readFileSync(join(apps, name, "build"), "utf8")
+          : null;
+    build("Jipsa", "old");
+    build(".Jipsa.previous", "older");
+    build(pending, "new");
+    const holder = spawn(
+      process.execPath,
+      ["-e", "setTimeout(() => {}, 60000)"],
+      { cwd: join(apps, ".Jipsa.previous"), stdio: "ignore" },
+    );
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const finish = spawnSync(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          join(__dirname, "../../../install.ps1"),
+          "finish",
+        ],
+        { env: { ...process.env, JIPSA_APPS: apps }, encoding: "utf8" },
+      );
+      assert.notEqual(finish.status, 0);
+      assert.equal(read("Jipsa"), "new");
+      assert.ok(existsSync(join(apps, ".Jipsa.update-failed")), finish.stderr);
+    } finally {
+      holder.kill();
+      removeTemp(dir);
+    }
+  },
+);
+
+test(
   "a normal Mac relaunch uses the person's data and opens as an app even when the installer came from an isolated CLI",
   { skip: process.platform !== "darwin" },
   () => {
