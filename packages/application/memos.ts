@@ -67,7 +67,9 @@ export class Memos extends Conversations {
         author === "ai" &&
         note &&
         note.author !== "ai" &&
-        (input.content !== note.content || Object.hasOwn(fields, "name"))
+        (input.content !== note.content ||
+          Object.hasOwn(fields, "name") ||
+          data.list)
       )
         fail(
           "Memos written by the person cannot be edited or deleted. Once handled, mark them with memo done",

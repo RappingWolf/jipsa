@@ -690,6 +690,7 @@ export const translations: Record<string, string> = {
   "포스트잇 ID는 영문 소문자·숫자·-로 {n}~{n}자입니다":
     "A post-it ID is {n} to {n} lowercase letters, digits or -",
   [`포스트잇 너비는 ${dailyWidths.join("·")} 중 하나입니다`]: `A post-it width is ${dailyWidths.join(", ")}`,
+  "입력 칸은 리스트에 하나만 둡니다": "A list has at most one input column",
   "입력 칸이 있는 그 번호의 줄이 없습니다":
     "There is no row with that number in a list with an input column",
   "입력은 {n}자 안의 한 줄로 쓰세요": "Type one line of at most {n} characters",

@@ -56,6 +56,8 @@ export function parseList(
       );
     return { name: name.trim(), type };
   });
+  if (parsed.filter(({ type }) => type === "input").length > 1)
+    fail("입력 칸은 리스트에 하나만 둡니다");
   if (!parsed.length || parsed.length > reportListMaxColumns)
     fail(`리스트의 칸은 1~${reportListMaxColumns}개로 정하세요`);
   if (show !== undefined && !(Number(show) >= 1))

@@ -951,6 +951,29 @@ test("the AI puts a table on a conversation memo for the person to check and typ
       /conversation/,
       "a table goes only where the person can type into it",
     );
+    const { note: mine } = await app.dispatch("memo_save", {
+      content: "Mine",
+      session_id: here,
+    });
+    assert.match(
+      run("edit", mine.id, "Mine", ...columns, "--row", "PROJ-1|h").error
+        .message,
+      /written by the person/,
+      "the AI cannot put a table on a memo the person wrote",
+    );
+    assert.match(
+      run(
+        "add",
+        "Two inputs",
+        ...columns,
+        "--column",
+        "Note:input",
+        "--row",
+        "PROJ-1|h|n",
+      ).error.message,
+      /one input column/,
+      "a list has one input column, since each row keeps one typed value",
+    );
   } finally {
     repo.close();
     rmSync(dir, { recursive: true, force: true });
