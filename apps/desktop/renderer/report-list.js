@@ -36,6 +36,8 @@ function cell(value, type, session) {
   } else memoText(node, value, session);
   return node;
 }
+export const typingInList = () =>
+  !!document.activeElement?.classList.contains("daily-input");
 function inputCell(note, number, hint, place) {
   const node = element("span", undefined, "daily-cell"),
     box = element("input", undefined, "daily-input"),
@@ -50,6 +52,7 @@ function inputCell(note, number, hint, place) {
     if (event.key === "Escape") box.value = saved;
     if (event.key !== "Enter") return;
     event.preventDefault();
+    box.blur();
     place.enter(number, box.value).catch(error);
   };
   node.append(box);

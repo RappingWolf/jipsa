@@ -18,7 +18,7 @@ import {
   memoDone,
 } from "../packages/memos/shared.js";
 import { cliName, noteColors } from "../packages/contracts/shared.js";
-import { reportListBody } from "../report-list.js";
+import { reportListBody, typingInList } from "../report-list.js";
 import { memoPosition, placeMemo } from "./position.js";
 import { memoColorDots } from "./save.js";
 import { viewChoice } from "../settings/choices.js";
@@ -387,7 +387,7 @@ function put(note) {
   }
 }
 function draw() {
-  if (busy) return;
+  if (busy || typingInList()) return;
   drawn = shown();
   const notes = on() ? conversationMemos(selected) : [];
   $("conversation-memo").hidden = !on();

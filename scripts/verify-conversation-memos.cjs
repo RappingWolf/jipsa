@@ -276,8 +276,13 @@ const helpers = `
           const table=()=>paper('시간을 적어'),box=()=>table().querySelectorAll('.daily-input')[1];
           assert(table().getBoundingClientRect().width>300,'a memo with a table is wider than a plain one');
           assert(table().querySelector('.daily-pass').disabled,'nothing to pass on before the person types');
-          box().value='1.5';
+          box().focus();box().value='1.5';
+          const other=(await rpc('memo_save',{content:'입력 중에 AI가 붙인 메모',session_id:selected})).note;
+          await refreshMemos();await new Promise(r=>setTimeout(r,300));
+          assert(box().value==='1.5'&&document.activeElement===box(),'another memo arriving while the person types keeps the box and what is in it');
           box().dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+          await wait(()=>paper('입력 중에 AI가 붙인 메모'),'the memo that arrived shows once the person pressed Enter');
+          await rpc('memo_delete',{id:other.id});
           await wait(()=>box()?.hasAttribute('data-saved')&&!table().querySelector('.daily-pass').disabled,'Enter saves what the person typed and pass on becomes available');
           assert((await saved('시간을 적어')).list.entered[2].value==='1.5','the typed value is kept on the memo');
           table().querySelector('.daily-check').click();

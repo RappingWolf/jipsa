@@ -357,7 +357,9 @@ const helpers = `
           await wait(()=>note('#glance','hours')?.querySelectorAll('.daily-input').length===2,'an input column draws a box in each row');
           const box=()=>note('#glance','hours').querySelectorAll('.daily-input')[1],pass=()=>note('#glance','hours').querySelector('.daily-pass');
           assert(box().placeholder==='h'&&pass().disabled,'the empty box shows the AI hint and nothing can be passed on yet');
-          box().value='1.5';
+          box().focus();box().value='1.5';
+          await refreshDaily(true);
+          assert(box().value==='1.5'&&document.activeElement===box(),'a redraw while the person is typing keeps the box and what is in it');
           box().dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true}));
           await new Promise(r=>setTimeout(r,300));
           assert(!q('#glance .daily-note[data-id="hours"] .daily-input[data-saved]'),'Enter that finishes a Korean syllable does not save');

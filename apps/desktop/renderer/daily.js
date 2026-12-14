@@ -22,7 +22,7 @@ import { statusChip } from "./tasks/card-parts.js";
 import { taskClosed } from "./packages/tasks/shared.js";
 import { selectSession } from "./terminal/index.js";
 import { openLink } from "./links.js";
-import { reportListBody } from "./report-list.js";
+import { reportListBody, typingInList } from "./report-list.js";
 import { ago, dueChip, localDate } from "./time.js";
 
 const hosts = () =>
@@ -473,7 +473,7 @@ function draw(force = false) {
     report.written && [when(report.written), ago(report.written), writer()],
     hosts().map(([host]) => host.id),
   ]);
-  if (dragged || (!force && now === drawn)) return;
+  if (dragged || typingInList() || (!force && now === drawn)) return;
   drawn = now;
   for (const [host, side] of hosts()) {
     const page = board(side);
