@@ -604,15 +604,13 @@ export class WorkDeploys {
         if (t.status === "cancelled" || taskReviewsPr(t.record)) continue;
         const waiting = (t.record.merged ?? []).filter(
           ({ service, commit }) =>
-            !items.some(
-              (item) =>
-                item.work_id === work.id &&
-                item.services.some(
-                  (s) =>
-                    s.service === service &&
-                    (item.number === t.story ||
-                      (item.number === t.number && s.merge_commit === commit)),
-                ),
+            !items.some((item) =>
+              item.services.some(
+                (s) =>
+                  s.service === service &&
+                  (s.merge_commit === commit ||
+                    (item.work_id === work.id && item.number === t.story)),
+              ),
             ),
         );
         if (waiting.length)

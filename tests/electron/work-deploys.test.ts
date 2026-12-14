@@ -1268,6 +1268,34 @@ test("a merge written on a card shows as a deploy candidate across Works until a
     ]);
     run("task", "note", String(child), "--merged", "none");
     assert.deepEqual(deploys.candidates(), []);
+    const { work: other } = await new Workspace(repo).dispatch("create_work", {
+        title: "Other",
+        brief: "b",
+        references: [],
+      }),
+      original = tasks.add(other.id, { title: "원래 카드", criteria: "c" });
+    spawnSync(
+      process.execPath,
+      [
+        cli,
+        db,
+        other.id,
+        "task",
+        "note",
+        String(original.number),
+        "--merged",
+        "api@d4e5f6a",
+      ],
+      { encoding: "utf8" },
+    );
+    const copy = tasks.add(work.id, { title: "복사본", criteria: "c" }).number;
+    run("task", "note", String(copy), "--merged", "api@d4e5f6a");
+    run("deploy", "add", "11-24 배포", String(copy), "--service", "api");
+    assert.deepEqual(
+      deploys.candidates(),
+      [],
+      "a merge deployed through a copy in another Work no longer waits on the original card",
+    );
   } finally {
     repo.close();
     removeTemp(dir);
