@@ -688,7 +688,8 @@ $("terminal-area").addEventListener(
   (event) => {
     const files = Array.from(event.clipboardData?.files || []);
     if (
-      !files.some(pictureFile) ||
+      !files.length ||
+      !files.every(pictureFile) ||
       event.target.closest?.(".conversation-memo")
     )
       return;
@@ -706,7 +707,7 @@ $("terminal-area").addEventListener("drop", (event) => {
   event.preventDefault();
   event.stopPropagation();
   const files = Array.from(event.dataTransfer.files);
-  if (files.some(pictureFile)) attachImages(files);
+  if (files.length && files.every(pictureFile)) attachImages(files);
   else {
     const state = terminalSessions.get(selected);
     if (!state?.ready || state.exited) return;

@@ -628,6 +628,10 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           await until(()=>!$('alert').hidden&&!$('alert').classList.contains('notice')&&$('alert').textContent,'dropping a PNG with a GIF is refused, not pasted as file paths');
           if($('attachment-status').textContent)throw Error('the dropped refusal shows in a second place: '+$('attachment-status').textContent);
           await until(()=>$('alert').hidden,'the drop refusal stays on screen');
+          const withText=new DataTransfer();withText.items.add(new File([png],'ok.png',{type:'image/png'}));withText.items.add(new File(['spec'],'spec.txt',{type:'text/plain'}));
+          $('terminal-area').dispatchEvent(new DragEvent('drop',{dataTransfer:withText,bubbles:true,cancelable:true}));
+          await wait(500);
+          if(!$('alert').hidden)throw Error('a picture dropped with a text file is refused instead of passed on as file paths: '+$('alert').textContent);
         })()`);
         const attached = path.join(dir, "attachments");
         if (
