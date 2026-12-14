@@ -7,48 +7,31 @@ import {
   dailyMarkers,
   dailyWidths,
   fail,
-  isOneLine,
   noteColors,
   reportBoardMaxColumns,
-  reportCells,
   reportKinds,
   ReportList,
-  reportInputMaxLength,
-  reportListMaxColumns,
 } from "../contracts";
 import { Repository } from "./ports";
+import {
+  carryList,
+  checkRow,
+  checks,
+  entries,
+  enterRow,
+  listCells,
+  ListBody,
+  listView,
+  parseList,
+  withChecks,
+} from "./report-list";
 import { namedWork } from "./works";
 
 type Kind = (typeof reportKinds)[number];
 type Place = { after?: string; first?: boolean };
-type Entry = { value: string; at: number } | null;
-type ListBody = {
-  rows: string[][];
-  checked?: (number | null)[];
-  done?: Record<string, number>;
-  entered?: Entry[];
-};
 
 const reportTime = String.raw`(?:[01]\d|2[0-3]):[0-5]\d`;
 const reportSlot = new RegExp(`^(${reportTime})-(${reportTime})\\|(.+)$`);
-
-const checks = (body: ListBody) =>
-  body.checked ??
-  body.rows.map((cells) => body.done?.[cells.join("|")] ?? null);
-
-const entries = (body: ListBody): Entry[] =>
-  body.entered ?? body.rows.map(() => null);
-
-const withChecks = (
-  body: ListBody,
-  checked: (number | null)[],
-  entered: Entry[] = entries(body),
-) => ({
-  ...body,
-  done: undefined,
-  checked,
-  entered,
-});
 
 function checkLook({ color, marker, width }: Data) {
   if (color !== undefined && !noteColors.includes(color))
@@ -109,21 +92,7 @@ export class DailyReport {
           updated: row.updated,
           side_position: row.side_position,
           ...body,
-          ...(row.kind === "list"
-            ? {
-                checked: undefined,
-                done: Object.fromEntries(
-                  checks(body).flatMap((at, index) =>
-                    at ? [[index + 1, at]] : [],
-                  ),
-                ),
-                entered: Object.fromEntries(
-                  entries(body).flatMap((entry, index) =>
-                    entry ? [[index + 1, entry]] : [],
-                  ),
-                ),
-              }
-            : {}),
+          ...(row.kind === "list" ? listView(body) : {}),
           ...(row.kind === "board"
             ? {
                 items: body.items.flatMap((item: Data) =>
@@ -203,7 +172,7 @@ export class DailyReport {
           width: input.width ?? old?.width ?? "normal",
           body_json: markedBody(
             kind === "list" && old?.shown && old.kind === "list"
-              ? this.carry(previous, input.body)
+              ? carryList(previous, input.body)
               : input.body,
             input.marker ?? previous?.marker,
           ),
@@ -222,49 +191,13 @@ export class DailyReport {
       return { id, kind };
     });
   }
-  private carry(old: ListBody, next: ListBody) {
-    const kept = checks(old),
-      typed = entries(old),
-      left = old.rows.map((cells, i) => ({
-        text: cells.join("|"),
-        at: kept[i],
-        entry: typed[i],
-      }));
-    const found = next.rows.map((cells) => {
-      const i = left.findIndex(({ text }) => text === cells.join("|"));
-      return i < 0 ? null : left.splice(i, 1)[0];
-    });
-    return withChecks(
-      next,
-      found.map((row) => row?.at ?? null),
-      found.map((row) => row?.entry ?? null),
-    );
-  }
   list(
     columns: string[],
     rows: string[],
     show: unknown,
     doc: unknown,
   ): ReportList {
-    const parsed = columns.map((column) => {
-      const [, name, kind] = /^(.+):([^:]+)$/.exec(column) ?? [];
-      const type = reportCells.find((cell) => cell === kind);
-      if (!name?.trim() || !type)
-        fail(
-          `리스트의 칸은 '이름:종류'로 쓰고 종류는 ${reportCells.join("·")} 중 하나입니다`,
-        );
-      return { name: name.trim(), type };
-    });
-    if (!parsed.length || parsed.length > reportListMaxColumns)
-      fail(`리스트의 칸은 1~${reportListMaxColumns}개로 정하세요`);
-    if (show !== undefined && !(Number(show) >= 1))
-      fail("--show에는 처음에 보일 줄 수를 1 이상으로 쓰세요");
-    return {
-      columns: parsed,
-      rows: rows.map((row) => this.cells(row, parsed.length)),
-      show: show === undefined ? null : Number(show),
-      doc: typeof doc === "string" ? doc : null,
-    };
+    return parseList(columns, rows, show, doc);
   }
   times(slots: string[]) {
     const parsed = slots
@@ -324,12 +257,6 @@ export class DailyReport {
       ),
     };
   }
-  private cells(row: string, count: number) {
-    const cells = row.split("|").map((cell) => cell.trim());
-    if (cells.length !== count)
-      fail("줄의 칸 수가 리스트의 칸 수와 다릅니다. 칸은 |로 나눕니다");
-    return cells;
-  }
   board(
     work: string,
     columns: string[],
@@ -382,7 +309,7 @@ export class DailyReport {
         return index;
       };
       for (let i = 0; i < (change.set ?? []).length; i += 2)
-        body.rows[at(change.set![i])] = this.cells(
+        body.rows[at(change.set![i])] = listCells(
           change.set![i + 1],
           body.columns.length,
         );
@@ -392,7 +319,7 @@ export class DailyReport {
         entered.splice(index, 1);
       }
       for (const row of change.add ?? []) {
-        body.rows.push(this.cells(row, body.columns.length));
+        body.rows.push(listCells(row, body.columns.length));
         checked.push(null);
         entered.push(null);
       }
@@ -408,42 +335,20 @@ export class DailyReport {
     });
   }
   check(id: string, number: unknown, done: boolean) {
-    return this.repo.transaction(() => {
-      const note = this.note(id),
-        body = JSON.parse(note.body_json),
-        index = Number(number) - 1;
-      if (note.kind !== "list" || !body.rows[index])
-        fail("그 번호의 줄이 없습니다. 줄 번호는 1부터 셉니다");
-      const checked = checks(body);
-      checked[index] = done ? Date.now() / 1000 : null;
-      this.repo.update(
-        "daily_notes",
-        { id },
-        { body_json: JSON.stringify(withChecks(body, checked)) },
-      );
-      return this.read();
-    });
+    return this.writeList(id, (body) => checkRow(body, number, done));
   }
   enter(id: string, number: unknown, value: unknown) {
+    return this.writeList(id, (body) => enterRow(body, number, value));
+  }
+  private writeList(id: string, change: (body: ListBody) => ListBody) {
     return this.repo.transaction(() => {
-      const note = this.note(id),
-        body = JSON.parse(note.body_json),
-        index = Number(number) - 1,
-        text = typeof value === "string" ? value.trim() : "";
-      if (
-        note.kind !== "list" ||
-        !body.rows[index] ||
-        !body.columns.some((column: Data) => column.type === "input")
-      )
-        fail("입력 칸이 있는 그 번호의 줄이 없습니다");
-      if (!isOneLine(text) || text.length > reportInputMaxLength)
-        fail(`입력은 ${reportInputMaxLength}자 안의 한 줄로 쓰세요`);
-      const entered = entries(body);
-      entered[index] = text ? { value: text, at: Date.now() / 1000 } : null;
+      const note = this.note(id);
+      if (note.kind !== "list")
+        fail("그 번호의 줄이 없습니다. 줄 번호는 1부터 셉니다");
       this.repo.update(
         "daily_notes",
         { id },
-        { body_json: JSON.stringify(withChecks(body, checks(body), entered)) },
+        { body_json: JSON.stringify(change(JSON.parse(note.body_json))) },
       );
       return this.read();
     });

@@ -38,6 +38,10 @@ export class Workspace extends Notices {
     memo_save: (data: Data) => this.saveMemo(data),
     memo_order: (data: Data) => this.orderMemos(data),
     memo_state: (data: Data) => this.memoState(data),
+    memo_check: (data: Data) =>
+      this.checkMemoRow(required(data, "id"), data.row, data.done === true),
+    memo_enter: (data: Data) =>
+      this.enterMemoRow(required(data, "id"), data.row, data.value),
     work_status: (data: Data) => {
       const id = required(data, "work_id");
       this.setWorkStatus(id, data.status, data.version);

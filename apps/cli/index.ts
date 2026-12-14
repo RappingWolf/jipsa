@@ -40,6 +40,7 @@ import {
   taskReviewsPr,
   checkReport,
   needsConfirmation,
+  parseList,
   taskClosesOnPersonWord,
   documentLink,
   documentDefaultSendMode,
@@ -210,6 +211,18 @@ function memoTarget(
     );
   return { work_id: work, task: Number(target) };
 }
+function memoTable(o: Map<string, string[]>) {
+  return o.has("--column")
+    ? {
+        list: parseList(
+          o.get("--column")!,
+          o.get("--row") ?? [],
+          undefined,
+          null,
+        ),
+      }
+    : {};
+}
 function memoView({
   id,
   name,
@@ -220,6 +233,7 @@ function memoView({
   author,
   session_id,
   remind_on,
+  list,
 }: Data) {
   return {
     id,
@@ -231,6 +245,7 @@ function memoView({
     author,
     conversation: !!session_id,
     remind_on,
+    ...(list ? { list } : {}),
   };
 }
 try {
@@ -1073,6 +1088,7 @@ try {
             content: args[0],
             ...(o.has("--name") ? { name: o.get("--name")![0] } : {}),
             ...(o.has("--remind") ? { remind_on: o.get("--remind")![0] } : {}),
+            ...memoTable(o),
             ...memoTarget(
               o.get("--to")?.[0] ?? (row ? "conversation" : undefined),
               work,
@@ -1139,9 +1155,12 @@ try {
                     version: memo.version,
                     content: editing ? args[1] : memo.content,
                     ...(editing
-                      ? o.has("--name")
-                        ? { name: o.get("--name")![0] }
-                        : {}
+                      ? {
+                          ...(o.has("--name")
+                            ? { name: o.get("--name")![0] }
+                            : {}),
+                          ...memoTable(o),
+                        }
                       : id === "memoRemind"
                         ? { remind_on: args[1] === "none" ? null : args[1] }
                         : memoTarget(args[1], work)),

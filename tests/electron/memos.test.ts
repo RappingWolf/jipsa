@@ -534,6 +534,7 @@ test("v36 migration renames the notes table to memos, backs up once and keeps ev
             board: null,
             step: null,
             place: null,
+            list_json: null,
           })),
         );
         assert.equal(
@@ -882,5 +883,76 @@ test("a memo stuck on a conversation stays with that conversation: it keeps its 
   } finally {
     repo.close();
     removeTemp(dir);
+  }
+});
+
+test("the AI puts a table on a conversation memo for the person to check and type into, reads it with memo list, and rewriting the table keeps what the person typed on unchanged rows", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-memo-table-"));
+  const db = join(dir, "db");
+  const repo = new SqliteRepository(db);
+  try {
+    const app = new Workspace(repo);
+    const here = (await app.dispatch("session", { agent: "claude", cwd: dir }))
+      .session.id as string;
+    const cli = join(__dirname, "../../apps/cli/index.js");
+    const run = (...args: string[]) => {
+      const out = spawnSync(process.execPath, [cli, db, "", "memo", ...args], {
+        encoding: "utf8",
+        env: { ...process.env, JIPSA_SESSION: here },
+      });
+      return JSON.parse(out.stdout || out.stderr);
+    };
+    const columns = ["--column", "Ticket:text", "--column", "Hours:input"];
+    const added = run(
+      "add",
+      "Hours per row",
+      ...columns,
+      "--row",
+      "PROJ-1|h",
+      "--row",
+      "PROJ-2|h",
+    );
+    assert.deepEqual(added.list.rows, [
+      ["PROJ-1", "h"],
+      ["PROJ-2", "h"],
+    ]);
+    const typed = (
+      await app.dispatch("memo_enter", { id: added.id, row: 2, value: "1.5" })
+    ).notes.find((note: { id: string }) => note.id === added.id).list
+      .entered[2];
+    assert.equal(typed.value, "1.5");
+    await app.dispatch("memo_check", { id: added.id, row: 1, done: true });
+    const listed = run("list").find(
+      (memo: { id: string }) => memo.id === added.id,
+    );
+    assert.deepEqual(
+      [listed.list.entered[2], Object.keys(listed.list.done)],
+      [typed, ["1"]],
+      "memo list shows the AI what the person typed and checked",
+    );
+    const edited = run(
+      "edit",
+      added.id,
+      "Hours per row",
+      ...columns,
+      "--row",
+      "PROJ-2|h",
+      "--row",
+      "PROJ-3|h",
+    );
+    assert.deepEqual(
+      edited.list.entered,
+      { 1: typed },
+      "rewriting the table keeps the typed value on the row whose text stayed",
+    );
+    assert.match(
+      run("add", "Elsewhere", "--to", "work", ...columns, "--row", "PROJ-1|h")
+        .error.message,
+      /conversation/,
+      "a table goes only where the person can type into it",
+    );
+  } finally {
+    repo.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });

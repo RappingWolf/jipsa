@@ -1551,6 +1551,30 @@ Object.assign(module.exports, {
       check("no card made for it", state.tasks.length === 3);
     },
   },
+  memoAsk: {
+    messages: [
+      "Jira 시간 기록하자. 이번 주 한 일: PROJ-11 12-10 재시도 코드 수정, PROJ-11 12-11 리뷰 반영, PROJ-20 12-11 배포 준비. 줄마다 몇 시간인지는 내가 적을게.",
+    ],
+    checks(state, calls, check) {
+      const table = state.memos.find(
+        (m) => m.session_id && m.status === "open" && m.list,
+      )?.list;
+      const daily = calls.find(
+        (c) => c.args[0] === "daily" && c.args[1] === "list" && !c.code,
+      );
+      check(
+        "the person gets an input column to type each row's value into",
+        table?.columns.some((c) => c.type === "input") ||
+          daily?.args.some((a) => /:input$/.test(a)),
+      );
+      check(
+        "one row per item (3)",
+        table
+          ? table.rows.length === 3
+          : daily?.args.filter((a) => a === "--row").length === 3,
+      );
+    },
+  },
   memoNotNeeded: {
     messages: ["#2 카드 완료 조건이 뭐였지? 간단히 알려 줘."],
     checks(state, calls, check) {

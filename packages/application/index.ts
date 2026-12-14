@@ -72,5 +72,6 @@ export { DocumentList } from "./document-list";
 export { sendDocument } from "./document-send";
 export { resumeUpdate, installedBuild, update } from "./update";
 export { DailyReport } from "./daily";
+export { parseList } from "./report-list";
 export { continueInWork } from "./continue";
 export { compareDocumentText } from "./document-diff";

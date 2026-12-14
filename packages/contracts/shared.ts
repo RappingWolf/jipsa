@@ -594,7 +594,9 @@ export const translations: Record<string, string> = {
   입력한: "typed",
   "보고를 쓴 대화 입력칸에 넣음 · Enter는 직접":
     "Goes into the input of the conversation that wrote the report · press Enter yourself",
-  "보고를 쓴 대화가 없습니다": "The conversation that wrote the report is gone",
+  "넣을 대화가 없습니다": "The conversation to put it in is gone",
+  "이 대화 입력칸에 넣음 · Enter는 직접":
+    "Goes into this conversation's input · press Enter yourself",
   "AI가 완료": "Completed by AI",
   "★ AI는 닫기 전에 나에게 묻습니다": "★ The AI asks me before closing it",
   "새 Task": "New Task",

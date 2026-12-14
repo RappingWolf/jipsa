@@ -1097,8 +1097,8 @@ test("every daily report kind has a body on the daily report screen", () => {
   const { reportBodies } = loadRendererModule("daily.js", {
     "./common.js": { exposeToScripts: () => {} },
     "./i18n.js": {},
-    "./macros/index.js": {},
     "./memos/index.js": {},
+    "./report-list.js": {},
     "./packages/contracts/shared.js": contractsShared,
     "./packages/documents/shared.js": {},
     "./tasks/decisions.js": {},

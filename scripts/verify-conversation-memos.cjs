@@ -244,6 +244,47 @@ const helpers = `
         await js(
           `await wait(()=>[...document.querySelectorAll('[data-macro-key]')].some(k=>k.textContent.includes('AI가 넣은 매크로')),'a macro the AI adds with jipsa macro shows on the macro row without a restart');`,
         );
+        execFileSync(
+          process.execPath,
+          [
+            join(__dirname, "../dist/apps/cli/index.js"),
+            join(dataDir, "work.db"),
+            "",
+            "memo",
+            "add",
+            "시간을 적어 주세요",
+            "--column",
+            "티켓:text",
+            "--column",
+            "시간:input",
+            "--row",
+            "PROJ-1|h",
+            "--row",
+            "PROJ-2|h",
+          ],
+          {
+            env: {
+              ...process.env,
+              ELECTRON_RUN_AS_NODE: "1",
+              JIPSA_SESSION: here,
+            },
+          },
+        );
+        await js(`
+          await refreshMemos();
+          await wait(()=>paper('시간을 적어')?.querySelectorAll('.daily-input').length===2,'a memo the AI writes with a table shows the table with an input box per row');
+          const table=()=>paper('시간을 적어'),box=()=>table().querySelectorAll('.daily-input')[1];
+          assert(table().getBoundingClientRect().width>300,'a memo with a table is wider than a plain one');
+          assert(table().querySelector('.daily-pass').disabled,'nothing to pass on before the person types');
+          box().value='1.5';
+          box().dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+          await wait(()=>box()?.hasAttribute('data-saved')&&!table().querySelector('.daily-pass').disabled,'Enter saves what the person typed and pass on becomes available');
+          assert((await saved('시간을 적어')).list.entered[2].value==='1.5','the typed value is kept on the memo');
+          table().querySelector('.daily-check').click();
+          await wait(async()=>(await saved('시간을 적어')).list.done[1],'checking a row is kept on the memo');
+          table().querySelector('.conversation-memo-foot button:last-child').click();
+          await wait(()=>!paper('시간을 적어'),'the table memo can be removed');
+        `);
         await js(`
           await refreshMemos();
           await wait(()=>paper('AI가 붙인 목록'),'a note the AI adds with jipsa memo shows on the conversation');
@@ -338,6 +379,7 @@ const helpers = `
               "clicking the text edits text, colour and this note's opacity",
               "dragging the top of a note moves it and the spot is kept",
               "a note the AI adds with jipsa memo --to conversation shows up",
+              "a note the AI writes with a table shows it wider, and the person types into it and checks rows",
               "the fold button folds and counts, and a right-click hides or shows it",
               "front, back and a press reorder overlapping notes, and fold puts one note into the fold button",
               "done takes a note off the conversation, delete removes it",

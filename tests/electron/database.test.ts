@@ -70,7 +70,7 @@ test("a new database has exactly these tables and columns at the current version
       "document_refs: work_id document_id refs_json",
       "document_tags: work_id document_id tag",
       "document_transfers: kind from_work_id from_document_id from_version to_work_id to_document_id name sent_at",
-      "memos: id content version created updated_at status archived name color work_id task width height rotation position author card_x card_y session_id opacity remind_on board step place",
+      "memos: id content version created updated_at status archived name color work_id task width height rotation position author card_x card_y session_id opacity remind_on board step place list_json",
       "notices: id session_id work_id text took source created read",
       "session_agents: session_id agents ended updated_at",
       "session_guides: session_id work_id",

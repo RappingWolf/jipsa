@@ -2762,6 +2762,9 @@ dialog p {
     opacity 0.16s ease,
     transform 0.16s ease;
 }
+.conversation-memo.conversation-memo-listed:not(.sized) {
+  width: 380px;
+}
 .conversation-memo:hover,
 .conversation-memo:focus-within,
 .conversation-memo.dragging {

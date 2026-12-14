@@ -5,10 +5,11 @@ import {
   element,
   error,
   mac,
+  rpc,
   selected,
 } from "../common.js";
 import { fillMarkdown } from "../documents/markdown.js";
-import { t } from "../i18n.js";
+import { languageText, t } from "../i18n.js";
 import { menuAt } from "../menu-at.js";
 import { navigationAction } from "../navigation.js";
 import {
@@ -16,7 +17,8 @@ import {
   memoOpacityMin,
   memoDone,
 } from "../packages/memos/shared.js";
-import { noteColors } from "../packages/contracts/shared.js";
+import { cliName, noteColors } from "../packages/contracts/shared.js";
+import { reportListBody } from "../report-list.js";
 import { memoPosition, placeMemo } from "./position.js";
 import { memoColorDots } from "./save.js";
 import { viewChoice } from "../settings/choices.js";
@@ -30,9 +32,32 @@ import {
   onMemosLoaded,
   picturesOf,
   saveMemo,
+  setMemoNotes,
   takePictures,
 } from "./index.js";
 
+function memoPlace(note) {
+  const title =
+      note.name ||
+      note.content
+        .split("\n")[0]
+        .replace(/[*_`#]/g, "")
+        .trim(),
+    write = (call, data) =>
+      rpc(call, { id: note.id, ...data }).then((result) =>
+        setMemoNotes(result.notes),
+      );
+  return {
+    session: note.session_id,
+    check: (row, done) => write("memo_check", { row, done }),
+    enter: (row, value) => write("memo_enter", { row, value }),
+    hint: t("이 대화 입력칸에 넣음 · Enter는 직접"),
+    pass: languageText(
+      `메모 '${title}'에 입력한 값을 ${cliName} memo list로 읽고 처리해 주세요.`,
+      `Read what I typed in the memo '${title}' with ${cliName} memo list and handle it.`,
+    ),
+  };
+}
 const foldKey = "jipsa.view.conversationMemoFold",
   orderKey = "jipsa.conversationMemos.order",
   shutKey = "jipsa.conversationMemos.shut",
@@ -338,7 +363,9 @@ function paperFor(stuck) {
       if (reopened) keepTyping(reopened, note.content, field.value);
     });
   };
-  paper.append(band, text, foot);
+  const table = note.list && reportListBody(note.list, false, memoPlace(note));
+  if (table) paper.classList.add("conversation-memo-listed");
+  paper.append(band, text, ...(table ? [table] : []), foot);
   takePictures(paper, note, foot);
   for (const side of ["n", "s", "e", "w", "nw", "ne", "sw", "se"]) {
     const grip = element("span", undefined, "conversation-memo-grip");

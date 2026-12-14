@@ -53,6 +53,7 @@ export interface Memo {
   board: number | null;
   step: string | null;
   place: string | null;
+  list_json: string | null;
 }
 function noteFields(data: Data) {
   const fields: Data = {};

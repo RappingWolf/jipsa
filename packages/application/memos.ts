@@ -10,15 +10,31 @@ import {
 } from "../memos";
 import { memoImages } from "./memo-images";
 import { Conversations } from "./conversations";
+import {
+  carryList,
+  checkRow,
+  enterRow,
+  ListBody,
+  listView,
+} from "./report-list";
+
+const memoList = (memo: { list_json: string | null }) =>
+  memo.list_json === null ? null : (JSON.parse(memo.list_json) as ListBody);
+const withList = <T extends { list_json: string | null }>(memo: T) => {
+  const list = memoList(memo);
+  return { ...memo, list: list && { ...list, ...listView(list) } };
+};
 
 export class Memos extends Conversations {
-  notes(): Memo[] {
-    return (this.repo.rows("memos") as Memo[]).sort(
-      (a, b) =>
-        (a.position ?? Infinity) - (b.position ?? Infinity) ||
-        b.updated_at - a.updated_at ||
-        a.id.localeCompare(b.id),
-    );
+  notes() {
+    return (this.repo.rows("memos") as Memo[])
+      .map(withList)
+      .sort(
+        (a, b) =>
+          (a.position ?? Infinity) - (b.position ?? Infinity) ||
+          b.updated_at - a.updated_at ||
+          a.id.localeCompare(b.id),
+      );
   }
   saveMemo(data: Data, author: MemoAuthor = "user") {
     const input = memoInput(data);
@@ -36,7 +52,17 @@ export class Memos extends Conversations {
       )
         fail("메모 내용을 적으세요");
       if (note) expectVersion(note.version, input.version, "메모");
-      const fields = { ...input.fields };
+      const fields: Data = { ...input.fields };
+      if (data.list && !(note?.session_id ?? fields.session_id))
+        fail(
+          "A table goes only on a memo on this conversation's screen, where the person can type into it",
+        );
+      if (data.list)
+        fields.list_json = JSON.stringify(
+          note?.list_json
+            ? carryList(JSON.parse(note.list_json), data.list)
+            : data.list,
+        );
       if (
         author === "ai" &&
         note &&
@@ -99,12 +125,13 @@ export class Memos extends Conversations {
           board: null,
           step: null,
           place: null,
+          list_json: null,
           position:
             Math.min(0, ...this.notes().map((item) => item.position ?? 0)) - 1,
           ...fields,
         };
         this.repo.insert("memos", created);
-        return { note: created };
+        return { note: withList(created) };
       }
       const moved = (["work_id", "task"] as const).some(
         (key) => Object.hasOwn(fields, key) && fields[key] !== note[key],
@@ -117,7 +144,33 @@ export class Memos extends Conversations {
         updated_at: now,
       };
       this.repo.update("memos", { id: note.id }, patch);
-      return { note: { ...note, ...patch } };
+      return { note: withList({ ...note, ...patch } as Memo) };
+    });
+  }
+  checkMemoRow(id: string, number: unknown, done: boolean) {
+    return this.writeMemoList(id, (list) => checkRow(list, number, done));
+  }
+  enterMemoRow(id: string, number: unknown, value: unknown) {
+    return this.writeMemoList(id, (list) => enterRow(list, number, value));
+  }
+  private writeMemoList(id: string, change: (list: ListBody) => ListBody) {
+    return this.repo.transaction(() => {
+      const note =
+          (this.repo.rows("memos", { id })[0] as Memo | undefined) ??
+          fail("메모를 찾을 수 없습니다", "NOT_FOUND"),
+        list =
+          memoList(note) ??
+          fail("그 번호의 줄이 없습니다. 줄 번호는 1부터 셉니다");
+      this.repo.update(
+        "memos",
+        { id },
+        {
+          list_json: JSON.stringify(change(list)),
+          version: note.version + 1,
+          updated_at: Date.now() / 1000,
+        },
+      );
+      return { notes: this.notes() };
     });
   }
   deleteMemo(id: string, dataDir: string, author: MemoAuthor = "user") {
@@ -150,7 +203,7 @@ export class Memos extends Conversations {
         updated_at: Date.now() / 1000,
       };
       this.repo.update("memos", { id }, patch);
-      return { note: { ...note, ...patch } };
+      return { note: withList({ ...note, ...patch } as Memo) };
     });
   }
   protected orderMemos(data: Data): Data {

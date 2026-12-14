@@ -1,4 +1,5 @@
 const undo: [number, string][] = [
+  [52, "ALTER TABLE memos DROP COLUMN list_json;"],
   [
     51,
     "ALTER TABLE works ADD COLUMN kind TEXT NOT NULL DEFAULT 'dev' CHECK(kind IN ('dev','review'));",

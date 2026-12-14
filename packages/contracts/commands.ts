@@ -78,6 +78,18 @@ const criteria = {
   help: "One acceptance criteria line; repeat to collect one line each",
 } as const;
 const why = { ...text, help: "What it is and why it is done" };
+const reportListOptions = {
+  "--column": {
+    value: "NAME:KIND",
+    repeat: true,
+    help: `One column, 1 to ${reportListMaxColumns} in the order written. The first column takes all the remaining width, so put the longest text (to-do, title) in the first column and numbers, keys and times in later columns. Kinds: ${reportCells.map((kind) => kind + "=" + reportCellRules[kind].help).join(", ")}`,
+  },
+  "--row": {
+    ...text,
+    repeat: true,
+    help: 'One row: values in column order separated by |. Leave empty cells empty (e.g. "payment-api #418|warn:awaiting review|today")',
+  },
+} as const;
 const dailyLook = {
   "--title": { ...text, help: "Short title shown at the top of the post-it" },
   "--color": {
@@ -152,16 +164,7 @@ export const commands = {
       "List post-it: set the columns and fill the rows (PRs, to-dos, collected results, etc. Today's events with a set time go in daily times, events by date in daily calendar). Writing the same ID again replaces the columns and rows entirely; to fix only rows use daily row, to change only position, paper color, title marker or width use daily move, and to take it down use daily remove. For lists whose order means something, like today's to-dos, write the most important rows first. When you need a value from the person for each row (hours, an answer, a note), add an input column instead of asking in the conversation, then read what they typed with daily.",
     args: ["ID"],
     options: {
-      "--column": {
-        value: "NAME:KIND",
-        repeat: true,
-        help: `One column, 1 to ${reportListMaxColumns} in the order written. The first column takes all the remaining width, so put the longest text (to-do, title) in the first column and numbers, keys and times in later columns. Kinds: ${reportCells.map((kind) => kind + "=" + reportCellRules[kind].help).join(", ")}`,
-      },
-      "--row": {
-        ...text,
-        repeat: true,
-        help: 'One row: values in column order separated by |. Leave empty cells empty (e.g. "payment-api #418|warn:awaiting review|today")',
-      },
+      ...reportListOptions,
       "--show": {
         ...number,
         help: "Number of rows shown at first when there are many. The rest expand with 'More'",
@@ -1002,10 +1005,11 @@ export const commands = {
     words: ["memo", "add"],
     workless: true,
     about:
-      "Keeps something the person and you will keep looking at, where its purpose fits: this conversation's screen (the default) for what you work through here, such as the to-do list, open questions or what has been decided so far, so nobody scrolls back for it; a card (--to N) for something to keep beside that card while it is worked on; the Work (--to work) for reference the whole Work comes back to. Keep one memo per purpose and update it with memo edit, checking items off (- [x]), instead of adding another. A one-off answer, summary or report is not a memo: say it in the conversation. A result or decision to keep goes on the card (task note) or in a document (save). When the person names a time to look again, add a date with --remind. The text is rendered as Markdown, so write several items as a table (| col | col |) or a list, and addresses as [text](address). Choose the columns to fit the content.",
+      "Keeps something the person and you will keep looking at, where its purpose fits: this conversation's screen (the default) for what you work through here, such as the to-do list, open questions or what has been decided so far, so nobody scrolls back for it; a card (--to N) for something to keep beside that card while it is worked on; the Work (--to work) for reference the whole Work comes back to. Keep one memo per purpose and update it with memo edit, checking items off (- [x]), instead of adding another. A one-off answer, summary or report is not a memo: say it in the conversation. A result or decision to keep goes on the card (task note) or in a document (save). When the person names a time to look again, add a date with --remind. The text is rendered as Markdown, so write several items as a table (| col | col |) or a list, and addresses as [text](address). Choose the columns to fit the content. To get a value from the person for each item (hours, an answer, a note), add a table with --column, one of them an input column, and --row instead of asking in the conversation: they type into it, and you read what they typed with memo list.",
     args: ["TEXT"],
     options: {
       "--name": { ...text, help: "Memo name" },
+      ...reportListOptions,
       "--remind": {
         value: "YYYY-MM-DD",
         help: "Date to look: when the person names a time like 'within this week' or 'again on Friday', write that date. It shows in 'Note reminders' on the left with the days left until then, and stays until the person checks it off or you run memo done",
@@ -1062,9 +1066,10 @@ export const commands = {
   memoEdit: {
     words: ["memo", "edit"],
     workless: true,
-    about: "Edits a memo the AI wrote (author: ai).",
+    about:
+      "Edits a memo the AI wrote (author: ai). With --column and --row it replaces the memo's table; what the person checked or typed stays on rows whose text is unchanged.",
     args: ["MEMO", "TEXT"],
-    options: { "--name": { ...text, help: "Memo name" } },
+    options: { "--name": { ...text, help: "Memo name" }, ...reportListOptions },
   },
   memoDelete: {
     words: ["memo", "delete"],

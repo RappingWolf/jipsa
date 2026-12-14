@@ -229,6 +229,7 @@ test("DB15 migration preserves every old field, backs up once and reopens with i
             board: null,
             step: null,
             place: null,
+            list_json: null,
           })),
         );
       } finally {
