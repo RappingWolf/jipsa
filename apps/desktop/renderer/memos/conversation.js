@@ -33,6 +33,8 @@ import {
   picturesOf,
   saveMemo,
   setMemoNotes,
+  pastedPictures,
+  addPictures,
   takePictures,
 } from "./index.js";
 
@@ -448,7 +450,11 @@ $("conversation-memo").onclick = () => {
   if (busy) return;
   const draft = element("div", undefined, "memo-paper conversation-memo"),
     field = element("textarea", undefined, "memo-field"),
-    session = selected;
+    session = selected,
+    pasted = [];
+  field.addEventListener("paste", (event) =>
+    pasted.push(...pastedPictures(event)),
+  );
   draft.dataset.color = noteColors[0];
   field.placeholder = t("바깥을 누르면 붙습니다");
   draft.append(field);
@@ -469,11 +475,13 @@ $("conversation-memo").onclick = () => {
   };
   field.onblur = async () => {
     try {
-      if (!memoBlank(field.value))
-        await saveMemo(
+      if (!memoBlank(field.value)) {
+        const note = await saveMemo(
           { content: field.value.trim() },
           { session_id: session },
         );
+        if (pasted.length) await addPictures(note.id, pasted);
+      }
     } catch (e) {
       error(e);
     }

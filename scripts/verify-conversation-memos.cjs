@@ -60,6 +60,13 @@ const helpers = `
             await new Promise(r=>setTimeout(r,300));
             assert(asked.length===2&&!document.querySelector('#conversation-memos textarea')&&!(await rpc('memo_list')).notes.length,'Escape drops the note being written without sticking it once the person agrees');}
           add.click();
+          {const shot0=document.createElement('canvas');shot0.width=40;shot0.height=30;const png=await new Promise(r=>shot0.toBlob(r,'image/png'));const draft=document.querySelector('#conversation-memos textarea[placeholder]'),clip2=new DataTransfer();clip2.items.add(new File([png],'new.png',{type:'image/png'}));
+            draft.dispatchEvent(new ClipboardEvent('paste',{clipboardData:clip2,bubbles:true,cancelable:true}));
+            draft.value='그림 붙인 새 메모';draft.dispatchEvent(new Event('blur'));
+            await wait(async()=>{const n=await saved('그림 붙인 새 메모');return n&&((await rpc('memo_images')).images[n.id]||[]).length===1},'a picture pasted into a new note before it sticks is kept on that note');
+            await rpc('memo_delete',{id:(await saved('그림 붙인 새 메모')).id});
+            await wait(async()=>!Object.values((await rpc('memo_images')).images).flat().length&&!paper('그림 붙인 새 메모'),'the test note and its picture are gone');}
+          add.click();
           const field=document.querySelector('#conversation-memos textarea');
           assert(document.activeElement===field,'a new note starts with the cursor in it');
           field.value='봐야 하는 PR https://example.com/pr/412 입니다.';

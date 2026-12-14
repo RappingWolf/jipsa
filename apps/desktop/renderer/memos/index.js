@@ -264,7 +264,7 @@ function queued(task) {
   saveQueue = run.catch(() => {});
   return run;
 }
-function addPictures(id, files) {
+export function addPictures(id, files) {
   return queued(async () => {
     for (const file of files)
       await rpc("memo_image_add", {
@@ -273,7 +273,7 @@ function addPictures(id, files) {
       });
   });
 }
-function pastedPictures(event) {
+export function pastedPictures(event) {
   const files = [...(event.clipboardData?.files ?? [])].filter(pictureFile);
   if (!files.length) return [];
   event.preventDefault();
