@@ -296,6 +296,11 @@ const helpers = `
           await wait(async()=>(await saved('시간을 적어')).list.done[1],'checking a row is kept on the memo');
           table().querySelector('.conversation-memo-foot button:last-child').click();
           await wait(()=>!paper('시간을 적어'),'the table memo can be removed');
+          {const long=(await rpc('memo_save',{content:'긴 표',session_id:selected,list:{columns:[{name:'일',type:'text'},{name:'시간',type:'input'}],rows:Array.from({length:30},(_,i)=>['일 '+(i+1),'h']),show:null,doc:null}})).note;
+            await refreshMemos();await wait(()=>paper('긴 표')?.querySelectorAll('.daily-input').length===30,'a long table memo shows');
+            const sheet=paper('긴 표'),list=sheet.querySelector('.daily-list').getBoundingClientRect(),pass=sheet.querySelector('.daily-pass').getBoundingClientRect(),room=document.getElementById('conversation-memos').getBoundingClientRect();
+            const shown=sheet.querySelector('.daily-list');assert(shown.scrollHeight>shown.clientHeight&&pass.bottom<=room.bottom+1&&pass.top>=list.top&&pass.bottom<=list.bottom+1,'a long table scrolls inside the memo and pass on stays in view: room '+room.bottom+' pass '+pass.bottom+' list '+list.bottom+' scroll '+shown.scrollHeight+'/'+shown.clientHeight);
+            await rpc('memo_delete',{id:long.id});await wait(()=>!paper('긴 표'),'the long table memo can be removed');}
         `);
         await js(`
           await refreshMemos();

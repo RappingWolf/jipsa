@@ -2765,6 +2765,15 @@ dialog p {
 .conversation-memo.conversation-memo-listed:not(.sized) {
   width: 380px;
 }
+.conversation-memo-listed .daily-list {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.conversation-memo-listed .daily-pass-row {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+}
 .conversation-memo:hover,
 .conversation-memo:focus-within,
 .conversation-memo.dragging {
