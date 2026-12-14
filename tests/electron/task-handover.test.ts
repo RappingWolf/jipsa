@@ -421,6 +421,11 @@ test("board and task with --work read another Work by name, even from a conversa
     assert.equal(board.out.work, "남의 업무");
     assert.ok(JSON.stringify(board.out).includes("남의 카드"));
     assert.ok(!JSON.stringify(board.out).includes("내 카드"));
+    assert.match(
+      String(board.out.next),
+      /task N --work "남의 업무"/,
+      "the board of another Work tells the AI to read its cards with --work, not as this Work's cards",
+    );
     const read = run("", "task", String(card), "--work", other);
     assert.equal(read.out.title, "남의 카드");
     assert.equal(read.out.link, `jipsa://task/${other}/${card}`);

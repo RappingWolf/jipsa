@@ -141,6 +141,7 @@ function readyToClose(
 ) {
   if (
     task.kind === "story" ||
+    !task.criteria ||
     !openStatus(task) ||
     needsConfirmation(task) ||
     taskClosesOnPersonWord(task.record) ||
@@ -577,7 +578,9 @@ try {
           ...tasks.board(work),
         },
         [
-          `Continue from these cards: before working on one, read ${cliName} task N and its attachments. Put work that is not here on the board with task add before you start it, and move its card as the work moves.`,
+          reading
+            ? `Read a card of this Work with ${cliName} task N --work "${o.get("--work")![0]}".`
+            : `Continue from these cards: before working on one, read ${cliName} task N and its attachments. Put work that is not here on the board with task add before you start it, and move its card as the work moves.`,
         ],
       );
     else if (id === "task") {

@@ -2459,6 +2459,7 @@ test("the Work CLI tells the AI to close a card once its record is complete, and
     run("task", "add", "중요한 일", "--criteria", "c", "--why", "w");
     run("task", "add", "단계 남은 일", "--criteria", "c", "--why", "w");
     run("task", "add", "PR 일", "--criteria", "c", "--why", "w");
+    run("task", "add", "조건 없는 일", "--why", "w");
     run("task", "move", "1", "doing");
 
     assert.match(record("1").next ?? "", /task move 1 done/);
@@ -2475,6 +2476,12 @@ test("the Work CLI tells the AI to close a card once its record is complete, and
     assert.match(withPr, /task move 4 done/);
     assert.match(withPr, /pr-state/);
     run("task", "move", "4", "cancelled", "--evidence", "중복");
+    assert.doesNotMatch(
+      run("task", "note", "5", "--did", "한 일", "--see", "보드").next ?? "",
+      /task move 5 done/,
+      "a card without acceptance criteria cannot be closed, so the AI is not told to close it",
+    );
+    run("task", "move", "5", "cancelled", "--evidence", "중복");
 
     assert.doesNotMatch(
       run("task", "move", "1", "done", "--evidence", "확인함").next ?? "",
