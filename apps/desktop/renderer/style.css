@@ -9845,7 +9845,8 @@ button.nav-group-label:not([aria-expanded="false"])::before,
   margin: 0;
 }
 .session-agent .agent-done {
-  flex: 0 0 6px;
+  flex: 0 0 14px;
+  text-align: center;
   color: var(--muted);
   font-size: 10px;
   line-height: 1;
@@ -9863,7 +9864,8 @@ button.nav-group-label:not([aria-expanded="false"])::before,
 }
 .session-agent:has(.agent-model) {
   display: grid;
-  grid-template-columns: 6px minmax(0, 1fr) auto;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: baseline;
   gap: 0 5px;
   padding-inline: 4px;
 }

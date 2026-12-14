@@ -180,6 +180,15 @@ setTimeout(() => process.exit(0), 300000);
           await wait(() => rows().length === 2 && fold(), "working agent row, the idle teammate and the fold");
           const [first, idle] = rows();
           if (idle.querySelector(".agent-name").textContent !== "fixtures-c · 쉬는 일" || idle.querySelector("small:last-child").textContent !== "쉼" || idle.querySelector(".agent-done").textContent !== "◯") throw Error("a teammate that finished its turn shows as idle outside the fold: " + idle.textContent);
+          idle.style.width = "120px";
+          {
+            const glyph = document.createRange(), nameBox = idle.querySelector(".agent-name");
+            glyph.selectNodeContents(idle.querySelector(".agent-done"));
+            const icon = glyph.getBoundingClientRect(), text = nameBox.getBoundingClientRect(), line = parseFloat(getComputedStyle(nameBox).lineHeight);
+            if (icon.right > text.left - 2 || icon.top < text.top - 2 || icon.bottom > text.top + line + 2)
+              throw Error("the idle mark must stay clear of the name and on its first line: icon " + [icon.left, icon.right, icon.top, icon.bottom] + " name " + [text.left, text.top, line]);
+          }
+          idle.style.width = "";
           first.style.width = "143px";
           const name = first.querySelector(".agent-name"), model = first.querySelector("small"), time = first.querySelector("small[data-since]");
           if (model.textContent !== "Opus 5.5 · medium") throw Error("missing model and effort: " + first.textContent);
