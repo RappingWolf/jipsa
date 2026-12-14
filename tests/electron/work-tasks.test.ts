@@ -2473,9 +2473,33 @@ test("the Work CLI tells the AI to close a card once its record is complete, and
     );
 
     const withPr = record("4", "--pr", "https://github.com/o/r/pull/1").next;
-    assert.match(withPr, /task move 4 done/);
+    assert.doesNotMatch(
+      withPr,
+      /task move 4 done/,
+      "a card whose PR is still open is not closed before the merge",
+    );
     assert.match(withPr, /pr-state/);
+    assert.match(
+      run(
+        "task",
+        "note",
+        "4",
+        "--pr-state",
+        "https://github.com/o/r/pull/1",
+        "merged",
+      ).next ?? "",
+      /task move 4 done/,
+      "once the PR is merged the AI is told to close the card",
+    );
     run("task", "move", "4", "cancelled", "--evidence", "중복");
+    run("task", "add", "답을 기다리는 일", "--criteria", "c", "--why", "w");
+    run("task", "flag", "6", "어느 쪽으로 갈까요?");
+    assert.doesNotMatch(
+      record("6").next ?? "",
+      /task move 6 done/,
+      "a card waiting on the person's answer is not closed without asking",
+    );
+    run("task", "move", "6", "cancelled", "--evidence", "중복");
     assert.doesNotMatch(
       run("task", "note", "5", "--did", "한 일", "--see", "보드").next ?? "",
       /task move 5 done/,

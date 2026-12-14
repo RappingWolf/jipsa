@@ -44,6 +44,9 @@ export {
   checkReport,
   needsConfirmation,
   taskClosesOnPersonWord,
+  prLinkStage,
+  prLinkState,
+  type PrLinkState,
 } from "../tasks";
 export {
   memoDone,

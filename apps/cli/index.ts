@@ -42,6 +42,9 @@ import {
   needsConfirmation,
   parseList,
   taskClosesOnPersonWord,
+  prLinkStage,
+  prLinkState,
+  type PrLinkState,
   documentLink,
   documentDefaultSendMode,
   documentLinkPattern,
@@ -136,12 +139,18 @@ function readyToClose(
   task: Parameters<typeof checkReport>[0] & {
     important: boolean;
     status: unknown;
+    blocked: string | null;
+    record: { prs: string[]; pr_states: Record<string, PrLinkState> };
   },
   all: { parent: number | null; status: unknown }[],
 ) {
   if (
     task.kind === "story" ||
     !task.criteria ||
+    task.blocked ||
+    task.record.prs.some(
+      (url) => prLinkStage[prLinkState(task.record, url)] === "pending",
+    ) ||
     !openStatus(task) ||
     needsConfirmation(task) ||
     taskClosesOnPersonWord(task.record) ||
