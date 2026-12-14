@@ -40,7 +40,7 @@ import { taskLink, taskLinkPattern } from "../packages/tasks/shared.js";
 import { withTyping } from "../tasks/typing.mjs";
 import { openWorkTask } from "../tasks/decisions.js";
 import { memoColorDots, memoDeleteAsked, memoSave } from "./save.js";
-import { openLink } from "../links.js";
+import { linkPatterns, openLink } from "../links.js";
 import {
   openWorkBoard,
   refreshTaskBoard,
@@ -167,7 +167,7 @@ export const memoWork = (note) =>
 export function memoText(host, content, sid) {
   host.replaceChildren();
   let offset = 0;
-  for (const match of content.matchAll(/(?:https?|jipsa):\/\/[^\s<>"'`]+/g)) {
+  for (const match of content.matchAll(linkPatterns.address)) {
     host.append(content.slice(offset, match.index));
     const href = linkInText(match[0]),
       card = taskLinkPattern.exec(href),

@@ -2,7 +2,7 @@ import { element, error, exposeToScripts, mac } from "../common.js";
 import { t } from "../i18n.js";
 import { menuAt } from "../menu-at.js";
 import { navigationAction } from "../navigation.js";
-import { cardWords, openLink } from "../links.js";
+import { cardWords, linkPatterns, openLink } from "../links.js";
 import { fileLocation, terminalLinkKey } from "../packages/terminal/shared.js";
 import { linkEnd } from "../packages/documents/shared.js";
 import {
@@ -15,9 +15,7 @@ export function activateTerminalLink(event, uri, sid, before = "") {
 }
 
 function* quotedTargets(text) {
-  for (const match of text.matchAll(
-    /<[^<>\n]+>|`[^`\n]+`|"[^"\n]+"|'[^'\n]+'/g,
-  )) {
+  for (const match of text.matchAll(linkPatterns.quoted)) {
     const target = match[0].slice(1, -1);
     if (!/\s\S*[a-z][a-z0-9+.-]*:\/\//i.test(target))
       yield { index: match.index + 1, text: target };
@@ -37,7 +35,14 @@ function targetLike(target) {
   );
 }
 
+const markdownTarget = /\]\(([^()\n]+)\)/g;
 export function terminalLinkMatches(text) {
+  // Hide a Markdown title from every link scan without shifting later cells.
+  text = text.replace(markdownTarget, (whole, body) =>
+    ("](" + body.replace(linkPatterns.markdownTitle, "") + ")").padEnd(
+      whole.length,
+    ),
+  );
   const matches = [];
   const add = (index, target) => {
     if (!targetLike(target)) return;
@@ -55,9 +60,10 @@ export function terminalLinkMatches(text) {
   ))
     matches.push({ index: match.index, text: match[0] });
   for (const target of quotedTargets(text)) add(target.index, target.text);
-  for (const match of text.matchAll(/\]\(([^()<>\n]+)\)/g))
-    add(match.index + 2, match[1]);
-  for (const match of text.matchAll(/[^\s<>"'`]+/g)) {
+  for (const match of text.matchAll(markdownTarget))
+    if (!linkPatterns.openingQuote.test(match[1][0]))
+      add(match.index + 2, match[1]);
+  for (const match of text.matchAll(linkPatterns.word)) {
     let target = match[0],
       index = match.index;
     const markdown = target.lastIndexOf("](");
@@ -119,7 +125,7 @@ function quotedAcross(term, top, bottom, above, below, prefix) {
   let middle = "",
     fragments = 0;
   below = below.slice(prefix.length);
-  while (!/[<"'`]/.test(above)) {
+  while (!linkPatterns.openingQuote.test(above)) {
     if (
       !top ||
       !prefix ||
@@ -133,7 +139,7 @@ function quotedAcross(term, top, bottom, above, below, prefix) {
     top = rowStart(buffer, top - 1);
     above = rowText(buffer, top);
   }
-  while (!/[>"'`]/.test(below)) {
+  while (!linkPatterns.closingQuote.test(below)) {
     if (!/^\S+$/.test(below) || fragments++ >= term.rows) return false;
     middle += below;
     do bottom++;
@@ -161,7 +167,8 @@ function continuedLink(term, y) {
   while (y > 0) {
     const below = rowText(buffer, y);
     const head = /^((?:\s*[│┃|▎▏▌])?\s+)(\S+)/.exec(below);
-    if (!head && (indent || !/[>"'`]/.test(below))) return null;
+    if (!head && (indent || !linkPatterns.closingQuote.test(below)))
+      return null;
     const prefix = head?.[1] ?? "";
     const bottom = y,
       before = buffer.getLine(y - 1);
@@ -174,15 +181,17 @@ function continuedLink(term, y) {
     indent ||= prefix.length;
     if (
       !above ||
-      /^(?:[-*+]$|[<("'`]|[a-z][a-z0-9+.-]*:\/\/|[A-Za-z]:[\\/]|\.{0,2}\/|~\/)/i.test(
+      linkPatterns.openingQuote.test(part[0]) ||
+      /^(?:[-*+]$|\(|[a-z][a-z0-9+.-]*:\/\/|[A-Za-z]:[\\/]|\.{0,2}\/|~\/)/i.test(
         part,
       ) ||
-      /[)\]}>"'`]$/.test(above) ||
+      linkPatterns.closingQuote.test(above.at(-1)) ||
+      /[)\]}]$/.test(above) ||
       jipsaLinkWhole.test(above)
     )
       return null;
 
-    const url = /(?:https?|jipsa):\/\/[^\s<>"'`]+$/.exec(above)?.[0];
+    const url = linkPatterns.trailingAddress.exec(above)?.[0];
     if (url && jipsaLinkWhole.test(url + linkEnd(part))) return indent;
     const bracketed = /\([^\s)]*[\\/][^\s)]*$/.test(above) && /\)/.test(part);
     if (/^\d+[.)]$/.test(part) && !bracketed) return null;
@@ -191,7 +200,7 @@ function continuedLink(term, y) {
     const split =
       /[\\/-]$/.test(above) &&
       (/[\\/=#?]|\.\w|-$/.test(part) || /^\d+$/.test(part));
-    if (split && /[\\/][^\s<>"'`]*$/.test(above)) return indent;
+    if (split && linkPatterns.trailingPath.test(above)) return indent;
     if (
       !split &&
       (!/^[\x21-\x7e]/.test(part) ||
@@ -288,7 +297,7 @@ function paintTerminalLinks(term) {
     for (let y = buffer.viewportY; y < buffer.viewportY + term.rows; y++)
       for (const link of terminalLinksForLine(term, y + 1))
         if (
-          /^(?:https?|jipsa):\/\//.test(link.text) ||
+          linkPatterns.addressStart.test(link.text) ||
           new RegExp("^" + cardWords + "$", "i").test(link.text)
         ) {
           const x = link.range.start.y === y + 1 ? link.range.start.x : 1;
@@ -369,7 +378,7 @@ export function terminalLinkMenu(term, sid) {
       open = (label) => action(label, () => openLink(link.text, sid)),
       copy = (label, text) =>
         action(label, () => navigator.clipboard.writeText(text));
-    if (/^(?:https?|jipsa):\/\//.test(link.text)) {
+    if (linkPatterns.addressStart.test(link.text)) {
       open("열기");
       copy(
         link.text.startsWith("jipsa:") ? "링크 복사" : "주소 복사",

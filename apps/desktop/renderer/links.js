@@ -7,6 +7,36 @@ import { memoLinkPattern } from "./packages/memos/shared.js";
 import { deployLinkPattern } from "./packages/deploys/shared.js";
 import { openDeployView, refreshDeploys } from "./deploys/index.js";
 import { openMemos } from "./memos/index.js";
+
+export const linkQuotePairs = [
+  ["<", ">"],
+  ["`", "`"],
+  ['"', '"'],
+  ["'", "'"],
+];
+const quoteMarks = linkQuotePairs.map((pair) =>
+  pair.map((mark) => mark.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")),
+);
+const opening = quoteMarks.map(([left]) => left).join("");
+const closing = quoteMarks.map(([, right]) => right).join("");
+const quoted = quoteMarks
+  .map(([left, right]) => left + "[^" + left + right + "\\n]+" + right)
+  .join("|");
+const unquoted = "[^\\s" + opening + closing + "]";
+const addressStart = "(?:https?|jipsa)://";
+const address = addressStart + unquoted + "+";
+export const linkPatterns = {
+  openingQuote: new RegExp("[" + opening + "]"),
+  closingQuote: new RegExp("[" + closing + "]"),
+  quoted: new RegExp(quoted, "g"),
+  markdownTitle: new RegExp("\\s+(?:" + quoted + ")$"),
+  word: new RegExp(unquoted + "+", "g"),
+  addressStart: new RegExp("^" + addressStart),
+  address: new RegExp(address, "g"),
+  trailingAddress: new RegExp(address + "$"),
+  trailingPath: new RegExp("[\\\\/]" + unquoted + "*$"),
+};
+
 export const cardWords = "(?:Task|Story|태스크|스토리|카드)\\s?#?(\\d+)";
 function namedWork(before) {
   const text = before.trimEnd();

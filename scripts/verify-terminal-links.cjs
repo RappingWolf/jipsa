@@ -86,6 +86,17 @@ app.whenReady().then(async () => {
       await write('[doc](<' + quoted + '>)\\r\\n');
       found = links().find(l => l.text === quoted);
       assert(found && found.range.start.x === 8, 'angle-bracket Markdown path with spaces');
+      for (const [line, path] of [
+        ['[doc](https://example.test/a "Title <ref>")', 'https://example.test/a'],
+        ['[doc](docs/one file.md "Hint")', 'docs/one file.md'],
+        ['[doc](docs/plan.md "foo/bar")', 'docs/plan.md'],
+        ["[doc](docs/O'Brien's draft.md)", "docs/O'Brien's draft.md"],
+      ]) {
+        const matches = terminalLinkMatches(line);
+        assert(matches.length === 1 && matches[0].text === path, 'Markdown target without its title: ' + JSON.stringify(matches));
+      }
+      const titled = '[doc](docs/plan.md "foo/bar") and /tmp/a.md';
+      assert(terminalLinkMatches(titled).at(-1).index === titled.indexOf('/tmp/a.md'), 'a title does not move the next link');
       await write('1234567890123456789한/tmp/a.md:9\\r\\n');
       found = links().find(l => l.text === '/tmp/a.md:9');
       assert(!found, 'path embedded in a word is not linked');
@@ -219,16 +230,30 @@ app.whenReady().then(async () => {
       const openedBefore = opened.length;
       for (const [x,y] of [[12,1],[5,2],[firstRow.length + 1,1],[4,2]]) await clickCell(x,y,true);
       assert(JSON.stringify(opened.slice(openedBefore)) === JSON.stringify([target,target]), 'both fragments open the file and the blank cells do not');
-      for (let cut=1;cut<target.length;cut++) {
+      for (const [open, close] of linkQuotePairs) {
+        for (let cut=1;cut<target.length;cut++) {
+          term.reset();
+          await write('  open ' + open + target.slice(0,cut) + '\\r\\n    ' + target.slice(cut) + close + '\\r\\n');
+          const parts = links();
+          assert(parts.length >= 2 && parts.every(l => l.text === target), 'path in ' + open + close + ' split at character ' + cut + ': ' + JSON.stringify(parts.map(l => l.text)));
+        }
+        const markdown = terminalLinkMatches('[doc](' + open + 'docs/한글 보고서.md' + close + ')');
+        assert(markdown.length === 1 && markdown[0].text === 'docs/한글 보고서.md', 'only one target in a Markdown link with ' + open + close);
+        for (const rows of [
+          ['docs/한글 보고서/plan.md'],
+          ['docs/report019', '4/plan.md'],
+          ['/tmp/reports/1111', '    1111-1111-4111-8', '    111-11111111019', '    4/2026-12-14-example.html'],
+        ]) {
+          term.reset();
+          const path = rows.map(row => row.trimStart()).join('');
+          await write('  open ' + open + rows.join('\\r\\n') + close + '\\r\\n');
+          const parts = links();
+          assert(parts.length === rows.length && parts.every((l,i) => l.text === path && l.range.start.y === i + 1), 'each row points to the same path between ' + open + close + ': ' + JSON.stringify(parts));
+        }
         term.reset();
-        await write('  open "' + target.slice(0,cut) + '\\r\\n    ' + target.slice(cut) + '"\\r\\n');
-        const parts = links();
-        assert(parts.length >= 2 && parts.every(l => l.text === target), 'quoted path split at character ' + cut + ': ' + JSON.stringify(parts.map(l => l.text)));
+        await write('  open ' + open + '/tmp/one/' + close + '\\r\\n  ' + open + '4/plan.md' + close + '\\r\\n');
+        assert(JSON.stringify(links().map(l => l.text)) === JSON.stringify(['/tmp/one/','4/plan.md']), 'separate paths stay separate with ' + open + close);
       }
-      term.reset();
-      await write('  open "/tmp/reports/1111\\r\\n    1111-1111-4111-8\\r\\n    111-11111111019\\r\\n    4/2026-12-14-example.html"\\r\\n');
-      const fourRows = links();
-      assert(fourRows.length === 4 && fourRows.every(l => l.text === target), 'a quoted file path is the same on all four rows: ' + JSON.stringify(fourRows.map(l => l.text)));
       term.reset();
       term.resize(80, 12);
       for (const [first, next, expected] of [

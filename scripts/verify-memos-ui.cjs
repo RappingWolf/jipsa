@@ -594,6 +594,15 @@ app.once("browser-window-created", (_event, win) => {
       await escape();
       await step(`
         await wait(()=>!document.querySelector('#memos-dialog').open,'Escape after sticking a new memo closes the notepad');
+        const {linkQuotePairs}=await import('./links.js');
+        const {memoText}=await import('./memos/index.js');
+        for(const [open,close] of linkQuotePairs){
+          const host=document.createElement('div'), url='https://example.com/a';
+          const content=open+url+close+open+url+close+'뒤';
+          memoText(host,content);
+          const links=host.querySelectorAll('a');
+          assert(host.textContent===content&&links.length===2&&[...links].every(a=>a.textContent===url),'a memo leaves the marks outside both links: '+content);
+        }
         const work=(await rpc('list')).works.find(w=>w.title==='메모 업무');
         const content='카드 jipsa://task/2을 보세요. https://example.com/a/b을 뒤 (https://example.com/c) 「https://example.com/d」 https://en.wikipedia.org/wiki/Foo_(bar)에서 끝';
         const {note}=await rpc('memo_save',{content,work_id:work.id});
