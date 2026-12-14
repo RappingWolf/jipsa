@@ -367,6 +367,7 @@ const helpers = `
           await wait(()=>box()?.hasAttribute('data-saved'),'Enter saves what the person typed');
           assert(box().value==='1.5'&&/내가 입력 · \\d\\d:\\d\\d/.test(note('#glance','hours').querySelectorAll('.daily-row:not(.daily-columns)')[1].textContent),'the row says the person typed it and when');
           assert(!pass().disabled&&/1$/.test(pass().textContent),'pass on counts the typed row: '+pass().textContent);
+          assert(new XMLSerializer().serializeToString(note('#glance','hours')).includes('value="1.5"'),'the picture the AI takes of the daily report carries the typed value, not only the hint');
         `);
         if (
           jipsa(alone, "daily").notes.find((n) => n.id === "hours").entered[2]

@@ -44,7 +44,7 @@ function inputCell(note, number, hint, place) {
     saved = note.entered[number]?.value ?? "";
   node.dataset.type = "input";
   box.placeholder = hint;
-  box.value = saved;
+  box.defaultValue = saved;
   box.ariaLabel = note.columns.find(({ type }) => type === "input").name;
   if (saved) box.dataset.saved = "";
   box.onkeydown = (event) => {
