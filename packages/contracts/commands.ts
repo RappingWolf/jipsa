@@ -1002,7 +1002,7 @@ export const commands = {
     words: ["memo", "add"],
     workless: true,
     about:
-      "Leaves something for the person to look at later as a memo. It sticks on this conversation's screen; attach it to the Work or a card with --to only when the person asks, and when the person names a time to look again, add a date with --remind. The text is rendered as Markdown, so write several items as a table (| col | col |) or a list, and addresses as [text](address). Choose the columns to fit the content.",
+      "Keeps something the person and you will keep looking at, where its purpose fits: this conversation's screen (the default) for what you work through here, such as the to-do list, open questions or what has been decided so far, so nobody scrolls back for it; a card (--to N) for something to keep beside that card while it is worked on; the Work (--to work) for reference the whole Work comes back to. Keep one memo per purpose and update it with memo edit, checking items off (- [x]), instead of adding another. A one-off answer, summary or report is not a memo: say it in the conversation. A result or decision to keep goes on the card (task note) or in a document (save). When the person names a time to look again, add a date with --remind. The text is rendered as Markdown, so write several items as a table (| col | col |) or a list, and addresses as [text](address). Choose the columns to fit the content.",
     args: ["TEXT"],
     options: {
       "--name": { ...text, help: "Memo name" },
@@ -1012,7 +1012,7 @@ export const commands = {
       },
       "--to": {
         value: "work|N|conversation",
-        help: "Where to attach: work=this Work's memo list (not on screen), N=a card number of this Work, conversation=this conversation's screen; without it, this conversation's screen",
+        help: "Where it fits its purpose: conversation=pinned on this conversation's screen while you work through it (the default), N=beside card N of this Work, work=this Work's memo list for reference (not on screen)",
       },
     },
   },

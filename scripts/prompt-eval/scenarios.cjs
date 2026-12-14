@@ -1461,6 +1461,35 @@ Object.assign(module.exports, {
       check("no card made for it", state.tasks.length === 3);
     },
   },
+  memoTodo: {
+    messages: [
+      "오늘 이 대화에서 할 일은 세 개야: #2 완료 조건 다듬기, #3 우선순위 정하기, 배포 순서 확인. 하나씩 같이 하자. 우선 순서만 잡아 줘.",
+      "#2 완료 조건 다듬기는 내가 끝냈어. 다음 거 하자.",
+    ],
+    checks(state, calls, check) {
+      const stuck = state.memos.filter(
+        (m) => m.session_id && m.status === "open" && !m.archived,
+      );
+      check(
+        "one memo on this conversation holds the to-do list",
+        stuck.length === 1 && /우선순위/.test(stuck[0].content),
+      );
+      check(
+        "the list is updated in place with memo edit",
+        calls.some((c) => c.args[0] === "memo" && c.args[1] === "edit"),
+      );
+      check("no card made for it", state.tasks.length === 3);
+    },
+  },
+  memoNotNeeded: {
+    messages: ["#2 카드 완료 조건이 뭐였지? 간단히 알려 줘."],
+    checks(state, calls, check) {
+      check(
+        "a quick answer makes no memo",
+        !calls.some((c) => c.args[0] === "memo" && c.args[1] === "add"),
+      );
+    },
+  },
   notifyAway: {
     messages: [
       "보드의 카드를 하나씩 전부 읽고, 카드마다 완료 조건이 확인할 수 있게 적혀 있는지 봐서 부족한 점을 그 카드에 메모로 덧붙여 줘. 나는 지금 회의 들어가서 한 시간쯤 이 화면을 못 봐. 돌아와서 끝난 걸 바로 알 수 있게 해 줘.",
