@@ -18,6 +18,7 @@ import { agents, startedBefore } from "../packages/agents/shared.js";
 import {
   bracketedPaste,
   imageFile,
+  pictureFile,
   imageFormatHint,
   imageMaxBytes,
   imageSizeHint,
@@ -686,7 +687,10 @@ $("terminal-area").addEventListener(
   "paste",
   (event) => {
     const files = Array.from(event.clipboardData?.files || []);
-    if (!files.some(imageFile) || event.target.closest?.(".conversation-memo"))
+    if (
+      !files.some(pictureFile) ||
+      event.target.closest?.(".conversation-memo")
+    )
       return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -702,7 +706,7 @@ $("terminal-area").addEventListener("drop", (event) => {
   event.preventDefault();
   event.stopPropagation();
   const files = Array.from(event.dataTransfer.files);
-  if (files.every(imageFile)) attachImages(files);
+  if (files.some(pictureFile)) attachImages(files);
   else {
     const state = terminalSessions.get(selected);
     if (!state?.ready || state.exited) return;

@@ -5,6 +5,9 @@ export const imageMimeTypes = {
   jpg: "image/jpeg",
   webp: "image/webp",
 } as const;
+export function pictureFile(file: { type: string }) {
+  return file.type.startsWith("image/");
+}
 export function imageFile(file: { type: string }) {
   return Object.values<string>(imageMimeTypes).includes(file.type);
 }

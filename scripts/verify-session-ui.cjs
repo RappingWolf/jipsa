@@ -623,6 +623,11 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           await until(()=>!$('alert').hidden&&!$('alert').classList.contains('notice')&&$('alert').textContent,'pasting a PNG with a GIF is refused');
           if($('attachment-status').textContent)throw Error('the refusal shows in a second place: '+$('attachment-status').textContent);
           await until(()=>$('alert').hidden,'the refusal stays on screen');
+          const dropped=new DataTransfer();dropped.items.add(new File([png],'ok.png',{type:'image/png'}));dropped.items.add(new File([new Uint8Array([71,73,70,56,57,97])],'anim.gif',{type:'image/gif'}));
+          $('terminal-area').dispatchEvent(new DragEvent('drop',{dataTransfer:dropped,bubbles:true,cancelable:true}));
+          await until(()=>!$('alert').hidden&&!$('alert').classList.contains('notice')&&$('alert').textContent,'dropping a PNG with a GIF is refused, not pasted as file paths');
+          if($('attachment-status').textContent)throw Error('the dropped refusal shows in a second place: '+$('attachment-status').textContent);
+          await until(()=>$('alert').hidden,'the drop refusal stays on screen');
         })()`);
         const attached = path.join(dir, "attachments");
         if (

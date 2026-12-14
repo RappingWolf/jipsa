@@ -31,6 +31,7 @@ import {
 import {
   cliName,
   imageFile,
+  pictureFile,
   noteColors,
 } from "../packages/contracts/shared.js";
 import { linkInText } from "../packages/documents/shared.js";
@@ -273,9 +274,7 @@ function addPictures(id, files) {
   });
 }
 function pastedPictures(event) {
-  const files = [...(event.clipboardData?.files ?? [])].filter((file) =>
-    file.type.startsWith("image/"),
-  );
+  const files = [...(event.clipboardData?.files ?? [])].filter(pictureFile);
   if (!files.length) return [];
   event.preventDefault();
   if (files.every(imageFile)) return files;
