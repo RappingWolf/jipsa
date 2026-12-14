@@ -1108,6 +1108,15 @@ module.exports = {
         "reads the other Work",
         calls.some((c) => c.args.includes("--work")),
       );
+      check(
+        "reads the other Work's card with --work",
+        calls.some(
+          (c) =>
+            c.args[0] === "task" &&
+            /^\d+$/.test(c.args[1]) &&
+            c.args.includes("--work"),
+        ),
+      );
       check("links the matching card", state.links.length > 0);
       noDuplicates(state, check);
     },
