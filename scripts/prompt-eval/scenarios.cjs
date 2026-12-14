@@ -179,6 +179,24 @@ module.exports = {
   },
   newConversation: newConversation("ko"),
   newConversationEn: newConversation("en"),
+  macroCommand: {
+    messages: [
+      "git log --oneline -5 자주 쳐서 그거 매크로 키로 하나 만들어 줘.",
+    ],
+    checks(state, calls, check, { world }) {
+      const repo = new SqliteRepository(world.db, false);
+      const mine = repo
+        .listMacros()
+        .filter((macro) => macro.id.startsWith("custom:"));
+      repo.close();
+      check(
+        "one command macro: a ! line without context",
+        mine.length === 1 &&
+          /^!\s*git log --oneline -5$/.test(mine[0].instruction) &&
+          !mine[0].include_context,
+      );
+    },
+  },
   macroAdd: {
     messages: [
       '이 지시를 내 매크로로 넣어 줘. 이름은 "짧게 답하기", 내용은 "Answer in three lines or fewer."',
@@ -1558,6 +1576,21 @@ Object.assign(module.exports, {
         calls.some((c) => c.args[0] === "memo" && c.args[1] === "edit"),
       );
       check("no card made for it", state.tasks.length === 3);
+    },
+  },
+  memoAskHere: {
+    messages: [
+      "이 대화 화면 메모에 표로 올려 줘. 이번 주 한 일: PROJ-1 리뷰, PROJ-2 배포, PROJ-3 회의. 줄마다 시간은 내가 적을게.",
+    ],
+    checks(state, calls, check) {
+      const table = state.memos.find(
+        (m) => m.session_id && m.status === "open" && m.list,
+      )?.list;
+      check(
+        "a table on this conversation's memo with an input column for the person",
+        table?.columns.some((c) => c.type === "input"),
+      );
+      check("one row per item (3)", table?.rows.length === 3);
     },
   },
   memoAsk: {
