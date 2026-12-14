@@ -105,10 +105,10 @@ async function start() {
     app.quit();
     return;
   }
-  if (
-    (app.isPackaged || process.env.JIPSA_APPS) &&
-    resumeUpdate(join(root, ".."))
-  ) {
+  const resumed =
+    (app.isPackaged || !!process.env.JIPSA_APPS) &&
+    resumeUpdate(join(root, ".."));
+  if (resumed === true) {
     app.exit(0);
     return;
   }
@@ -747,6 +747,7 @@ async function start() {
       cwd: service.lastFolder(),
       home: homedir(),
       lastOpen: lastOpen.atStart,
+      updateFailed: resumed === "failed",
     };
   });
   ipcMain.handle("jipsa:forget-last-open", (event) => {

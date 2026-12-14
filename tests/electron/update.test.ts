@@ -693,7 +693,7 @@ test(
         "the current app opens again instead of nothing",
       );
       process.env.JIPSA_APPS = w.apps;
-      assert.equal(resumeUpdate(w.dir), false);
+      assert.equal(resumeUpdate(w.dir), "failed");
       assert.equal(
         w.staged(),
         "new",

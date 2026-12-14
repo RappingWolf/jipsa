@@ -6,6 +6,8 @@ const { execFileSync } = require("node:child_process");
 const { tmpdir } = require("node:os");
 const dataDir = mkdtempSync(join(tmpdir(), "jipsa-daily-"));
 process.env.JIPSA_DATA_DIR = dataDir;
+process.env.JIPSA_APPS = mkdtempSync(join(tmpdir(), "jipsa-daily-apps-"));
+writeFileSync(join(process.env.JIPSA_APPS, ".Jipsa.update-failed"), "");
 writeFileSync(join(dataDir, "language.json"), '"ko"');
 const timeout = setTimeout(() => app.exit(1), 170000);
 const helpers = `
@@ -89,6 +91,7 @@ const helpers = `
           );
         await js(`
           await wait(()=>build&&listing.works?.length===2,'the Works load');
+          assert(!q('#alert').hidden&&q('#alert').classList.contains('notice')&&q('#alert').textContent.includes('업데이트를 적용하지 못했습니다'),'a start after an update that could not be applied tells the person: '+q('#alert').textContent);
           const rows=[...q('#quick').children].filter(n=>n.matches('button')).map(n=>n.id).join();
           assert(rows==='open-glance,open-daily'&&q('#open-daily').textContent==='당일 보고','"당일 보고" sits right under "주간 보고": '+rows);
           q('#open-daily').click();

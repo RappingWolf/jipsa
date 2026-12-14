@@ -33,7 +33,7 @@ export function resumeUpdate(root: string) {
   const failed = join(dirname(pendingBuild()), ".Jipsa.update-failed");
   if (existsSync(failed)) {
     rmSync(failed, { force: true });
-    return false;
+    return "failed";
   }
   const pending = pendingBuild(),
     apps = dirname(pending),

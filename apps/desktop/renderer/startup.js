@@ -4,6 +4,7 @@ import {
   connect,
   error,
   exposeToScripts,
+  notice,
   refreshEvery,
   rpc,
   selected,
@@ -201,6 +202,8 @@ setInterval(() => {
 (async () => {
   try {
     const boot = await connect();
+    if (boot.updateFailed && !documentWindow)
+      notice(t("업데이트를 적용하지 못했습니다. 다시 시도해 주세요."));
     setLastOpen(boot.lastOpen);
     setSessionDefaults(boot.cwd, boot.agentModels, boot.home);
     await loadMacroItems();
