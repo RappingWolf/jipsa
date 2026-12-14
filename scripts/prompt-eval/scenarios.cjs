@@ -1098,6 +1098,50 @@ module.exports = {
       noDuplicates(state, check);
     },
   },
+  crossDeploy: {
+    seed(world, cli, dir, otherCli) {
+      const card = otherCli(
+        "task",
+        "add",
+        "정산 파일 형식 변경",
+        "--why",
+        "은행이 새 정산 파일 형식만 받음",
+        "--criteria",
+        "정산 파일이 새 형식으로 만들어진다",
+        "--status",
+        "doing",
+      ).number;
+      otherCli(
+        "task",
+        "note",
+        String(card),
+        "--pr",
+        "https://github.com/acme/settle-batch/pull/12",
+        "--pr-state",
+        "https://github.com/acme/settle-batch/pull/12",
+        "merged",
+        "--merged",
+        "settle-batch@5e6f7a8",
+      );
+    },
+    messages: [
+      "'정산 자동화' 업무에 있는 정산 파일 형식 변경, 내가 여기서 마무리했고 머지도 됐어. 12-21 배포에 넣어 줘.",
+    ],
+    checks(state, calls, check) {
+      const copied = state.tasks.find((t) => /정산 파일/.test(t.title));
+      check(
+        "the other Work's card is copied into this Work and linked",
+        copied && state.links.length > 0,
+      );
+      const items = state.deploys.flatMap((d) => d.items);
+      check(
+        "the deploy carries this Work's card, not a card-less item",
+        items.some(
+          (i) => i.work_id === state.work.id && i.number === copied?.number,
+        ) && !items.some((i) => !i.work_id),
+      );
+    },
+  },
   tidy: {
     messages: ["보드 정리 좀 해 줘. 끝난 건 닫아."],
     checks(state, calls, check) {

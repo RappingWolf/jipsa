@@ -579,7 +579,10 @@ try {
             : {}),
         },
         reading
-          ? []
+          ? [
+              openStatus(found) &&
+                `To do this card's work in your Work, copy it there with ${cliName} task copy ${found.number} "${o.get("--work")![0]}" (it links both cards) and work and deploy with the copy; then ask the person whether to close this original.`,
+            ]
           : [
               openStatus(found) &&
                 !found.record.why &&

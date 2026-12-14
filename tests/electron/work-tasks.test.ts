@@ -2499,3 +2499,36 @@ test("the Work CLI tells the AI to close a card once its record is complete, and
     removeTemp(dir);
   }
 });
+
+test("reading an open card of another Work tells the AI to copy it into its own Work before working on or deploying it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-copy-hint-"));
+  const db = join(dir, "work.db");
+  const repo = new SqliteRepository(db);
+  try {
+    const app = new Workspace(repo);
+    const create = async (title: string) =>
+      (await app.dispatch("create_work", { title, brief: "b", references: [] }))
+        .work;
+    const mine = await create("Mine"),
+      other = await create("Other");
+    const cli = join(__dirname, "../../apps/cli/index.js");
+    const run = (work: string, ...args: string[]) =>
+      JSON.parse(
+        spawnSync(process.execPath, [cli, db, work, ...args], {
+          encoding: "utf8",
+        }).stdout,
+      );
+    run(other.id, "task", "add", "열린 일", "--criteria", "c");
+    run(other.id, "task", "add", "닫힌 일", "--criteria", "c");
+    run(other.id, "task", "move", "2", "cancelled", "--evidence", "중복");
+
+    assert.match(
+      run(mine.id, "task", "1", "--work", "Other").next ?? "",
+      /task copy 1 "Other"/,
+    );
+    assert.equal(run(mine.id, "task", "2", "--work", "Other").next, undefined);
+  } finally {
+    repo.close();
+    removeTemp(dir);
+  }
+});
