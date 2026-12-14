@@ -237,7 +237,7 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           assert($('macro-editor-instruction').tagName==='INPUT'&&!$('macro-editor-context'),'the command editor is not one line without the Work option');
           $('macro-editor-name').value='상태';$('macro-editor-instruction').value='!git status';$('macro-editor-save').click();
           await until(()=>!$('macro-editor-dialog').open&&document.querySelector('.macro-command-choice'),'command saved and listed');
-          const commandId=(await rpc('macro_list',{language:document.documentElement.lang})).macros.find(m=>m.command)?.id;
+          const commandId=(await rpc('macro_list',{language:document.documentElement.lang})).macros.find(m=>m.command&&m.title==='상태')?.id;
           assert(commandId&&(await rpc('macro_prepare',{work_id:activeDocumentWork(),macro_id:commandId})).prompt==='!git status','the command does not insert its ! line, or a typed ! was doubled');
           const lined=(await rpc('macro_save',{title:'여러 줄',description:'',instruction:'!중요:\\n보드를 읽기',include_context:false})).macro?.id;
           assert(lined&&!(await rpc('macro_list',{language:document.documentElement.lang})).macros.find(m=>m.id===lined).command,'an AI macro of several lines that starts with ! is taken for a one-line command');
@@ -248,7 +248,7 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           const commandKey=()=>document.querySelector('[data-macro-key="'+commandId+'"]');
           const commandRow=()=>[...document.querySelectorAll('#macro-keyboard .macro-keys > *')];
           assert(commandKey()?.classList.contains('macro-command')&&getComputedStyle(commandKey()).backgroundColor!==getComputedStyle(commandRow()[0]).backgroundColor,'the command key does not look different');
-          assert(commandRow().findIndex(e=>e.classList.contains('macro-key-gap'))===commandRow().indexOf(commandKey())-1&&commandRow().slice(commandRow().indexOf(commandKey())).every(e=>e.classList.contains('macro-command')),'command keys are not after one divider');
+          const gap=commandRow().findIndex(e=>e.classList.contains('macro-key-gap'));assert(gap>=0&&commandRow().filter(e=>e.classList.contains('macro-key-gap')).length===1&&commandRow().slice(gap+1).includes(commandKey())&&commandRow().slice(gap+1).every(e=>e.classList.contains('macro-command')),'command keys are not after one divider');
           $('macro-pad-toggle').click();assert(commandKey(),'a new command is not a favorite');
           saveMacroPreference(commandId,{favorite:false});drawMacroKeyboard();assert(!commandKey()&&!document.querySelector('.macro-key-gap'),'an unstarred command stays in the favorites row');
           $('macro-pad-toggle').click();assert(commandKey(),'the full row lost the command');
@@ -280,12 +280,12 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           $('macro-pad-toggle').click();
           assert(document.querySelectorAll('[data-macro-key]').length===1,'collapsed keyboard lost favorites');
           await openMacros();
-          for(const item of document.querySelectorAll('[data-macro]')) {
+          for(const item of document.querySelectorAll('[data-macro]:not(.macro-command-choice)')) {
             item.click();await until(()=>$('macro-prompt').value&&!$('macro-prompt').disabled,'macro preview');
             assert($('macro-prompt').value.includes('세션 연결 검증'),'wrong Work in prompt');
             assert($('macro-prompt').value.length<1600,'macro too long');
           }
-          const lastMacro=[...document.querySelectorAll('[data-macro]')].at(-1).dataset.macro;
+          const lastMacro=[...document.querySelectorAll('[data-macro]:not(.macro-command-choice)')].at(-1).dataset.macro;
           const edited='MACRO_FIRST 한글\\nMACRO_SECOND edited';
           $('macro-prompt').value=edited;$('macro-prompt').dispatchEvent(new Event('input'));
           document.querySelector('[data-macro="plan"]').click();await until(()=>$('macro-prompt').value&&!$('macro-prompt').disabled,'switch macro');
