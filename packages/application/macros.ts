@@ -133,7 +133,7 @@ export function commandMacro(macro: {
   instruction: string;
   include_context: boolean;
 }) {
-  return !macro.include_context && macro.instruction.startsWith("!");
+  return !macro.include_context && /^![^\n]*$/.test(macro.instruction);
 }
 export function macroCatalog(language: unknown = "ko", repo?: MacroRepository) {
   return [

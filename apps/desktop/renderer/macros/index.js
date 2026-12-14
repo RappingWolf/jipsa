@@ -747,7 +747,7 @@ export async function openMacros(initialMacro, prepared) {
       try {
         const result = await rpc("macro_compose", {
           text: value,
-          references: references.value
+          references: (referenceSection.hidden ? "" : references.value)
             .split("\n")
             .map((value) => value.trim())
             .filter(Boolean)
@@ -1021,7 +1021,9 @@ async function openMacroEditor(macro, saved, command = false) {
   const values = () => ({
     title: name.value,
     description: description.value,
-    instruction: command ? "!" + instruction.value.trim() : instruction.value,
+    instruction: command
+      ? "!" + instruction.value.trim().replace(/^!/, "")
+      : instruction.value,
     include_context: !command && context.checked,
   });
   const original = JSON.stringify(values());
