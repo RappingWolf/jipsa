@@ -41,6 +41,9 @@ export {
   taskLinkPattern,
   taskLinksOf,
   taskReviewsPr,
+  checkReport,
+  needsConfirmation,
+  taskClosesOnPersonWord,
 } from "../tasks";
 export {
   memoDone,

@@ -329,16 +329,17 @@ test("every command belongs to exactly one command group, the guide's command li
     );
 });
 
-test("the guide's rule on what needs a person's answer names every command that takes --confirmed", () => {
-  const rule = workGuide()
-    .split("\n")
-    .find((line) => line.includes("--confirmed"))!;
+test("every command that takes --confirmed says in its help that the value is the person's answer", () => {
   const confirmed = Object.values(commands).filter(
     (command) => "--confirmed" in command.options,
   );
   assert.equal(confirmed.length, 7);
   for (const command of confirmed)
-    assert.ok(rule.includes(command.words.join(" ")), command.words.join(" "));
+    assert.match(
+      (command.options as Record<string, { help: string }>)["--confirmed"].help,
+      /person/,
+      command.words.join(" "),
+    );
 });
 
 test("the guide group's help names exactly the conversation events after which Claude gets the guide again", () => {
@@ -365,10 +366,8 @@ test("the first question survives changes to the opening sentence of the attache
   assert.equal(withoutGuide(prompt), prompt);
 });
 
-test("the guide's rule and the --confirmed help name exactly the card types and document states that need a person's answer", () => {
-  const rule = workGuide()
-    .split("\n")
-    .find((line) => line.includes("--confirmed"))!;
+test("the --confirmed help names exactly the card types and document states that need a person's answer", () => {
+  const rule = commands.taskMove.options["--confirmed"].help;
   const kinds = commands.taskAdd.options["--type"].help.split(/, (?=\w+=)/);
   for (const type of taskTypes) {
     assert.equal(
@@ -389,8 +388,7 @@ test("the guide's rule and the --confirmed help name exactly the card types and 
     .map(([state]) => state.replace(/ed$/, ""));
   assert.ok(asked.length);
   for (const stem of asked)
-    for (const text of [rule, commands.record.options["--confirmed"].help])
-      assert.ok(text.includes(stem), `${stem} is missing from: ${text}`);
+    assert.ok(commands.record.options["--confirmed"].help.includes(stem), stem);
 });
 
 test("jipsa deploy --help prints the deploy group's rules and every deploy command's help, not the whole command list", () => {

@@ -38,6 +38,9 @@ import {
   taskLinkPattern,
   taskLinksOf,
   taskReviewsPr,
+  checkReport,
+  needsConfirmation,
+  taskClosesOnPersonWord,
   documentLink,
   documentDefaultSendMode,
   documentLinkPattern,
@@ -128,6 +131,29 @@ function withNext(result: Data, notes: unknown[]) {
   return next ? { ...result, next } : result;
 }
 const openStatus = (task: Data) => !taskClosed({ status: task.status });
+function readyToClose(
+  task: Parameters<typeof checkReport>[0] & {
+    important: boolean;
+    status: unknown;
+  },
+  all: { parent: number | null; status: unknown }[],
+) {
+  if (
+    task.kind === "story" ||
+    !openStatus(task) ||
+    needsConfirmation(task) ||
+    taskClosesOnPersonWord(task.record) ||
+    task.record.subtasks.some((item) => !item.done) ||
+    all.some((t) => t.parent === task.number && openStatus(t))
+  )
+    return false;
+  try {
+    checkReport(task, "done");
+    return true;
+  } catch {
+    return false;
+  }
+}
 function yes(o: Map<string, string[]>, name: string) {
   const value = o.get(name);
   if (value && value[0] !== "yes") fail(`${name} accepts only yes`);
@@ -530,10 +556,15 @@ try {
           : [],
       );
     } else if (id === "board")
-      result = {
-        work: new Workspace(repo).work(work).title,
-        ...tasks.board(work),
-      };
+      result = withNext(
+        {
+          work: new Workspace(repo).work(work).title,
+          ...tasks.board(work),
+        },
+        [
+          `Continue from these cards: before working on one, read ${cliName} task N and its attachments. Put work that is not here on the board with task add before you start it, and move its card as the work moves.`,
+        ],
+      );
     else if (id === "task") {
       const found = tasks.read(work, Number(args[0])),
         link = taskLink(found.number, reading ? work : undefined);
@@ -617,6 +648,9 @@ try {
         task.record.type === "qa" &&
           task.status === taskWorkingStatus &&
           `What to check is in checks of ${cliName} task ${task.number}. Move them to a checklist and check them one by one`,
+        !openStatus(task) &&
+          !all.some(openStatus) &&
+          `No Task is open. If every acceptance criterion of the goal is checked, set ${cliName} work status done and tell the person.`,
       ]);
     } else if (id === "taskOrder") {
       const before = o.get("--before")?.[0],
@@ -815,7 +849,10 @@ try {
         for (const { name, bytes } of pictures) images.save(name, bytes);
         return saved;
       });
-      result = noted;
+      const close =
+        readyToClose(tasks.read(work, Number(args[0])), tasks.list(work)) &&
+        `Every acceptance criterion is answered as met. Close it now without asking: ${commandExample("taskMove", `${noted.number} done`, "--evidence")}`;
+      result = withNext(noted, [close]);
       const waiting = o.get("--merged")?.some((value) => value !== "none")
         ? deploys
             .candidates()
@@ -827,6 +864,7 @@ try {
             .map((s) => `--service ${s.service}`)
             .join(" ");
         result = withNext(noted, [
+          close,
           `This merge is not in any deploy yet. In this answer, ask the person "Which deploy should this merge go in?". Once answered, add it like this (use the commit written on the card, and write a service that must ship after another service as service:earlier-service): ${
             open.length
               ? open
@@ -840,10 +878,12 @@ try {
         ]);
       } else if (o.get("--pr") && taskReviewsPr(noted.record))
         result = withNext(noted, [
+          close,
           `This is a review card. When you approve, record it with ${cliName} task note N --pr-state URL approved. If you only requested changes or left comments, leave it open. Do not follow the merge, and close the card only when the person says so.`,
         ]);
       else if (o.get("--pr") && !noted.record?.merged?.length)
         result = withNext(noted, [
+          close,
           `When the PR is merged, record ${cliName} task note N --pr-state URL merged, and for a deployed service also --merged service@merge-commit (only --pr-state for repositories that are not deployed, such as proto or shared libraries). Then PR status shows it as merged and it appears in candidates of deploy list. If this Work uses deploys, ask the person which deploy to put it in. If the PR is closed, record --pr-state URL closed; if reverted, reverted.`,
         ]);
     } else if (id === "deployList")

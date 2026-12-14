@@ -262,7 +262,9 @@ test("Work Tasks are numbered per Work, moved with evidence, kept closed and rec
       "IMPORTANT_TASK",
     );
 
-    assert.deepEqual(run("board").out, {
+    const { next: boardNext, ...board } = run("board").out;
+    assert.match(boardNext, /task add/);
+    assert.deepEqual(board, {
       work: "Work",
       stories: [],
       tasks: [
@@ -2418,6 +2420,82 @@ test("a CLI started while another process holds the database waits for it", asyn
     );
     assert.equal(JSON.parse(stdout).work, "Work");
   } finally {
+    removeTemp(dir);
+  }
+});
+
+test("the Work CLI tells the AI to close a card once its record is complete, and to finish the Work after the last card", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-close-hint-"));
+  const db = join(dir, "work.db");
+  const repo = new SqliteRepository(db);
+  try {
+    const { work } = await new Workspace(repo).dispatch("create_work", {
+      title: "Work",
+      brief: "b",
+      references: [],
+    });
+    const cli = join(__dirname, "../../apps/cli/index.js");
+    const run = (...args: string[]) =>
+      JSON.parse(
+        spawnSync(process.execPath, [cli, db, work.id, ...args], {
+          encoding: "utf8",
+        }).stdout,
+      );
+    const record = (n: string, ...more: string[]) =>
+      run(
+        "task",
+        "note",
+        n,
+        "--did",
+        "한 일",
+        "--met",
+        "1",
+        "확인함",
+        "--see",
+        "보드",
+        ...more,
+      );
+    run("task", "add", "보통 일", "--criteria", "c", "--why", "w");
+    run("task", "add", "중요한 일", "--criteria", "c", "--why", "w");
+    run("task", "add", "단계 남은 일", "--criteria", "c", "--why", "w");
+    run("task", "add", "PR 일", "--criteria", "c", "--why", "w");
+    run("task", "move", "1", "doing");
+
+    assert.match(record("1").next ?? "", /task move 1 done/);
+    assert.doesNotMatch(
+      record("2", "--important", "yes").next ?? "",
+      /task move 2 done/,
+    );
+    assert.doesNotMatch(
+      record("3", "--subtask", "남은 단계").next ?? "",
+      /task move 3 done/,
+    );
+
+    const withPr = record("4", "--pr", "https://github.com/o/r/pull/1").next;
+    assert.match(withPr, /task move 4 done/);
+    assert.match(withPr, /pr-state/);
+    run("task", "move", "4", "cancelled", "--evidence", "중복");
+
+    assert.doesNotMatch(
+      run("task", "move", "1", "done", "--evidence", "확인함").next ?? "",
+      /work status done/,
+    );
+    run(
+      "task",
+      "move",
+      "2",
+      "cancelled",
+      "--evidence",
+      "중복",
+      "--confirmed",
+      "사람이 12-14에 취소하라고 함",
+    );
+    assert.match(
+      run("task", "move", "3", "cancelled", "--evidence", "중복").next ?? "",
+      /work status done/,
+    );
+  } finally {
+    repo.close();
     removeTemp(dir);
   }
 });

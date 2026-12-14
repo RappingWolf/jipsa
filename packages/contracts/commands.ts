@@ -381,7 +381,7 @@ export const commands = {
   save: {
     words: ["save"],
     about:
-      "Registers a document. The same kind and the same file name make a new version. Write the file outside the repository (git working tree) and add --purpose and --folder to a new document; after that, edit the working_copy from the result and save again, and save a renamed file onto the document with --document. On CONFLICT, read the latest version with read, merge, and save again.",
+      "Registers a document. The same kind and the same file name make a new version. Write the file outside the repository (git working tree) and add --purpose and --folder to a new document; after that, edit the working_copy from the result and save again, and save a renamed file onto the document with --document. On CONFLICT, read the latest version with read, merge, and save again. Saving a document or recording its status is not approval; only the person adopts it.",
     args: ["KIND", "FILE"],
     options: {
       "--purpose": {
@@ -511,7 +511,7 @@ export const commands = {
   taskAdd: {
     words: ["task", "add"],
     about:
-      "Creates a Task. Write --why in 1 to 2 plain sentences that someone new can follow, and acceptance criteria as 1 to 3 sentences the person will check; do not use internal notation like version or commit numbers in the summary. When the person names a deadline, write it with --due. Carry over the remaining work of a closed Task with --from.",
+      "Creates a Task: one result the person needs to know about on its own (answers, memos, notices, updates and board tidying are not Tasks). Steps on the way go in a checklist, and several results go as Tasks under a Story. Write --why in 1 to 2 plain sentences that someone new can follow, and acceptance criteria as 1 to 3 sentences the person will check; do not use internal notation like version or commit numbers in the summary. When the person names a deadline, write it with --due. Carry over the remaining work of a closed Task with --from.",
     args: ["TITLE"],
     options: {
       "--criteria": criteria,
@@ -519,7 +519,7 @@ export const commands = {
       "--status": status,
       "--important": {
         ...yes,
-        help: "Adds ★: a card you ask the person about before closing, cancelling or changing its acceptance criteria",
+        help: "Adds ★: a card you ask the person about before closing, cancelling or changing its acceptance criteria. Put it by default on DB schema changes, production deploys, data deletion, decisions that change direction, and security or cost; otherwise judge yourself and follow what this person cares about",
       },
       "--story": { ...number, help: "Story number to put it in" },
       "--type": type,
@@ -554,7 +554,7 @@ export const commands = {
       },
       "--confirmed": {
         ...text,
-        help: `The answer you asked the person for when closing or cancelling a ★ card (${answered})`,
+        help: `The answer you asked the person for when closing or cancelling a ★ card or a card the person closes (--type review) (${answered})`,
       },
     },
   },
@@ -632,7 +632,7 @@ export const commands = {
   },
   taskNote: {
     words: ["task", "note"],
-    about: `Edits a card's fields. Before review or done, leave what you did (--did), one of ${resultOptions.join(", ")} for each acceptance criterion, and where the person can look for themselves (--see). Do not write --met for what you did not check; an answer other than --met blocks done, so if the criteria changed, fix them with --criteria and answer again (for a ★ card whose criteria have answers or that is in review, put the person's answer in --confirmed). Write what was decided, where to change and where to look in --plan; what you decided alone, what you did not do and risks in --note; the answer to a question received on the card in --answer; and fill in a card whose --why is empty.`,
+    about: `Edits a card's fields. Before review or done, leave what you did (--did), one of ${resultOptions.join(", ")} for each acceptance criterion, and where the person can look for themselves (--see). Do not write --met for what you did not check; an answer other than --met blocks done, so if the criteria changed, fix them with --criteria and answer again (for a ★ card whose criteria have answers or that is in review, put the person's answer in --confirmed). Write what was decided, where to change and where to look in --plan; what you decided alone, what you did not do and risks in --note; the answer to a question received on the card in --answer; and fill in a card whose --why is empty. Attach every source you use (Jira, Slack, PR) as it comes up, so the next conversation can continue from the card alone.`,
     args: ["N"],
     options: {
       "--title": { ...text, help: "Summary" },
@@ -650,7 +650,7 @@ export const commands = {
       "--see": {
         ...text,
         repeat: true,
-        help: "Where the person can look for themselves and what to see there; repeat to collect one line each",
+        help: "Where the person can look for themselves and what to see there; repeat to collect one line each. For what only the person can see, such as a screen on their PC, write only where to look, and do not keep the card open waiting for their check",
       },
       "--deploy-note": {
         ...text,
@@ -830,7 +830,7 @@ export const commands = {
       "--note": { ...text, help: "Note such as a release tag (v1.4.0, etc.)" },
       "--confirmed": {
         ...text,
-        help: `Evidence confirming the items not yet deployed are not going out this time (${answered})`,
+        help: `The person's answer confirming the items not yet deployed are not going out this time (${answered})`,
       },
     },
   },
