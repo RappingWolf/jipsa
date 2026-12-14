@@ -7,6 +7,7 @@ apps="${JIPSA_APPS:-$HOME/Applications}"
 target="$apps/Jipsa.app"
 pending="$apps/.Jipsa.ready.app"
 previous="$apps/.Jipsa.previous.app"
+failed="$apps/.Jipsa.update-failed"
 running() {
   processes=$(/bin/ps -axo comm=) || return 0
   printf '%s\n' "$processes" | grep -F -e "$target/Contents/" -e "$previous/Contents/" >/dev/null
@@ -24,6 +25,9 @@ replace() {
   fi
   if [ "$mode" = install ] && [ -d "$pending" ]; then mv "$pending" "$tmp/older"; fi
   echo "Installed $target. The previous version, if any, is kept at $previous."
+  launch
+}
+launch() {
   if [ -z "${JIPSA_APPS:-}" ]; then
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$target"
     unset JIPSA_DATA_DIR ELECTRON_RUN_AS_NODE
@@ -40,6 +44,8 @@ if [ "$mode" = finish ]; then
   [ -d "$claimed" ] || exit 1
   if ! replace "$claimed"; then
     [ -e "$pending" ] || mv "$claimed" "$pending"
+    : > "$failed"
+    launch
     exit 1
   fi
   exit 0

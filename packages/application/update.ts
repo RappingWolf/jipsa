@@ -6,9 +6,10 @@ import {
   mkdtempSync,
   readFileSync,
   renameSync,
+  rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { installer, pendingBuild, windows } from "../platform";
 import { english, fail, updateReady } from "../contracts";
 
@@ -28,6 +29,11 @@ function hasPendingBuild() {
 }
 
 export function resumeUpdate(root: string) {
+  const failed = join(dirname(pendingBuild()), ".Jipsa.update-failed");
+  if (existsSync(failed)) {
+    rmSync(failed, { force: true });
+    return false;
+  }
   if (!hasPendingBuild()) return false;
   const pending = pendingBuild();
   const claim = process.pid,

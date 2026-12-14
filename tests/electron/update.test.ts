@@ -468,6 +468,10 @@ test(
         [read("Jipsa"), read(".Jipsa.previous"), read(pending)],
         ["old", "older", "new"],
       );
+      assert.ok(
+        existsSync(join(apps, ".Jipsa.update-failed")),
+        "the failed finish leaves a mark so the next start opens the current app",
+      );
       assert.deepEqual(
         readdirSync(apps).filter((name) => name.startsWith(pending + ".")),
         [],
@@ -562,3 +566,56 @@ test("both installers publish the complete directory at the exact location check
     );
   }
 });
+
+test(
+  "when the app cannot be replaced, the update finish reopens the current app, and that start skips the waiting update once",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const w = world(),
+      home = w.dir,
+      target = join(home, "Applications/Jipsa.app");
+    const savedApps = process.env.JIPSA_APPS;
+    try {
+      symlinkSync(w.apps, dirname(target));
+      writeFileSync(
+        join(home, "open"),
+        '#!/bin/sh\nprintf "%s\\n" "$1" > "$HOME/opened"\n',
+        { mode: 0o755 },
+      );
+      assert.equal(w.sh("prepare", "old").stdout, "ready new\n");
+      execFileSync("/usr/bin/chflags", ["uchg", join(w.apps, "Jipsa.app")]);
+      const shell = readFileSync(script, "utf8").replace(
+        /^ +\/System\/.*\/lsregister .*$/m,
+        "    :",
+      );
+      const finish = spawnSync("/bin/sh", ["-c", shell, script, "finish"], {
+        env: {
+          ...w.env,
+          HOME: home,
+          PATH: home + ":" + process.env.PATH,
+          JIPSA_APPS: undefined,
+        },
+      });
+      assert.notEqual(finish.status, 0);
+      assert.deepEqual([w.installed(), w.staged()], ["old", "new"]);
+      assert.equal(
+        readFileSync(join(home, "opened"), "utf8"),
+        target + "\n",
+        "the current app opens again instead of nothing",
+      );
+      process.env.JIPSA_APPS = w.apps;
+      assert.equal(resumeUpdate(w.dir), false);
+      assert.equal(
+        w.staged(),
+        "new",
+        "the waiting update stays for a later start",
+      );
+      assert.ok(!existsSync(join(w.apps, ".Jipsa.update-failed")));
+    } finally {
+      if (savedApps === undefined) delete process.env.JIPSA_APPS;
+      else process.env.JIPSA_APPS = savedApps;
+      spawnSync("/usr/bin/chflags", ["nouchg", join(w.apps, "Jipsa.app")]);
+      removeTemp(w.dir);
+    }
+  },
+);

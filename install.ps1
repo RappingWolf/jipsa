@@ -8,6 +8,7 @@ $programs = if ($env:JIPSA_APPS) { $env:JIPSA_APPS } else { Join-Path $env:LOCAL
 $target = Join-Path $programs 'Jipsa'
 $pending = Join-Path $programs '.Jipsa.ready'
 $previous = Join-Path $programs '.Jipsa.previous'
+$failed = Join-Path $programs '.Jipsa.update-failed'
 function Test-Running {
   [bool](Get-Process -Name Jipsa -ErrorAction SilentlyContinue | Where-Object { $_.Path -and ($_.Path.StartsWith($target + '\') -or $_.Path.StartsWith($previous + '\')) })
 }
@@ -28,6 +29,11 @@ function Switch-Version($from) {
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Programs') + '\Jipsa.lnk')
     $shortcut.TargetPath = Join-Path $target 'Jipsa.exe'
     $shortcut.Save()
+  }
+  Start-Jipsa
+}
+function Start-Jipsa {
+  if (-not $env:JIPSA_APPS) {
     $dataDir = $env:JIPSA_DATA_DIR
     $runAsNode = $env:ELECTRON_RUN_AS_NODE
     try {
@@ -49,6 +55,8 @@ if ($mode -eq 'finish') {
   if (-not (Test-Path -LiteralPath $claimed -PathType Container)) { throw 'Waiting build is missing.' }
   try { Switch-Version $claimed } catch {
     if (-not (Test-Path -LiteralPath $pending)) { [IO.Directory]::Move($claimed, $pending) }
+    New-Item -ItemType File -Force -Path $failed | Out-Null
+    Start-Jipsa
     throw
   }
   return
