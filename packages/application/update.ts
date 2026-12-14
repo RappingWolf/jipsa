@@ -4,12 +4,13 @@ import {
   existsSync,
   lstatSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { installer, pendingBuild, windows } from "../platform";
 import { english, fail, updateReady } from "../contracts";
 
@@ -34,12 +35,23 @@ export function resumeUpdate(root: string) {
     rmSync(failed, { force: true });
     return false;
   }
-  if (!hasPendingBuild()) return false;
-  const pending = pendingBuild();
+  const pending = pendingBuild(),
+    apps = dirname(pending),
+    left =
+      existsSync(apps) &&
+      readdirSync(apps).find(
+        (name) =>
+          name.startsWith(basename(pending)) &&
+          /^\.\d+$/.test(name.slice(basename(pending).length)),
+      );
+  if (!hasPendingBuild() && !left) return false;
   const claim = process.pid,
     claimed = pending + "." + claim;
   try {
-    renameSync(pending, claimed);
+    renameSync(
+      hasPendingBuild() ? pending : join(apps, left as string),
+      claimed,
+    );
   } catch {
     return false;
   }

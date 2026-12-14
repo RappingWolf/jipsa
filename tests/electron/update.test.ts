@@ -392,6 +392,48 @@ test(
   },
 );
 
+test("a start picks up a waiting build left under a finish's claimed name, as after a restart or a start right after quitting, and installs it instead of opening the old build", async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "jipsa-update-"))),
+    apps = join(dir, "apps"),
+    root = join(dir, "root"),
+    target = windows ? "Jipsa" : "Jipsa.app",
+    build = (name: string, value: string) => {
+      mkdirSync(join(apps, name), { recursive: true });
+      writeFileSync(join(apps, name, "build"), value);
+    };
+  build(target, "old");
+  build(basename(pendingBuild({ JIPSA_APPS: apps })) + ".4242", "new");
+  mkdirSync(root);
+  copyFileSync(
+    join(__dirname, "../../..", installer.name),
+    join(root, installer.name),
+  );
+  try {
+    const starter = spawnSync(
+      process.execPath,
+      [
+        "-e",
+        `process.stdout.write(String(require(${JSON.stringify(join(__dirname, "../../packages/application/update.js"))}).resumeUpdate(${JSON.stringify(root)})))`,
+      ],
+      {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", JIPSA_APPS: apps },
+        encoding: "utf8",
+      },
+    );
+    assert.equal(starter.stdout, "true", "the start hands over to the finish");
+    await wait(
+      () => readFileSync(join(apps, target, "build"), "utf8") === "new",
+      "the left waiting build was not installed",
+    );
+    assert.deepEqual(
+      readdirSync(apps).filter((name) => name.startsWith(".Jipsa.ready")),
+      [],
+    );
+  } finally {
+    removeTemp(dir);
+  }
+});
+
 test("only an explicit ready result with a staged directory schedules an update", () => {
   const root = mkdtempSync(join(tmpdir(), "jipsa-receipt-")),
     savedApps = process.env.JIPSA_APPS;
