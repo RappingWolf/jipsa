@@ -149,7 +149,7 @@ export const commands = {
     words: ["daily", "list"],
     workless: true,
     about:
-      "List post-it: set the columns and fill the rows (PRs, to-dos, collected results, etc. Today's events with a set time go in daily times, events by date in daily calendar). Writing the same ID again replaces the columns and rows entirely; to fix only rows use daily row, to change only position, paper color, title marker or width use daily move, and to take it down use daily remove. For lists whose order means something, like today's to-dos, write the most important rows first.",
+      "List post-it: set the columns and fill the rows (PRs, to-dos, collected results, etc. Today's events with a set time go in daily times, events by date in daily calendar). Writing the same ID again replaces the columns and rows entirely; to fix only rows use daily row, to change only position, paper color, title marker or width use daily move, and to take it down use daily remove. For lists whose order means something, like today's to-dos, write the most important rows first. When you need a value from the person for each row (hours, an answer, a note), add an input column instead of asking in the conversation, then read what they typed with daily.",
     args: ["ID"],
     options: {
       "--column": {

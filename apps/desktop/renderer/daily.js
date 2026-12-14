@@ -8,9 +8,11 @@ import {
   rpc,
 } from "./common.js";
 import { agentName, conversationPlace } from "./conversations/names.js";
-import { t, uiLanguage } from "./i18n.js";
+import { languageText, t, uiLanguage } from "./i18n.js";
+import { insertIntoConversation } from "./macros/index.js";
 import { memoText } from "./memos/index.js";
 import {
+  cliName,
   dailyWidthNames,
   dailyWidths,
   reportCalendarWeekLines,
@@ -85,7 +87,58 @@ function cell(value, type) {
   } else memoText(node, value, report.writer);
   return node;
 }
-/** @param {import("./packages/contracts/shared.js").ReportList & {id:string,done:Record<number,number>}} note @param {boolean} side */
+function inputCell(note, number, hint) {
+  const node = element("span", undefined, "daily-cell"),
+    box = element("input", undefined, "daily-input"),
+    saved = note.entered[number]?.value ?? "";
+  node.dataset.type = "input";
+  box.placeholder = hint;
+  box.value = saved;
+  box.ariaLabel = note.columns.find(({ type }) => type === "input").name;
+  if (saved) box.dataset.saved = "";
+  box.onkeydown = (event) => {
+    if (event.isComposing) return;
+    if (event.key === "Escape") box.value = saved;
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    rpc("daily_enter", { id: note.id, row: number, value: box.value })
+      .then(show)
+      .catch(error);
+  };
+  node.append(box);
+  return node;
+}
+function passOn(note) {
+  const entered = Object.keys(note.entered).length,
+    session = listing.sessions.find((s) => s.id === report.writer),
+    send = button(
+      t("넘기기") + " · " + t("입력한") + " " + entered,
+      () =>
+        insertIntoConversation(
+          session.work_id || null,
+          session.id,
+          session.runtime === "running",
+          languageText(
+            `당일 보고 '${note.title}' 포스트잇에 입력한 값을 ${cliName} daily로 읽고 처리해 주세요.`,
+            `Read what I typed in the '${note.title}' post-it of the daily report with ${cliName} daily and handle it.`,
+          ),
+        ).catch(error),
+      "daily-pass",
+    );
+  send.disabled = !entered || !session;
+  const foot = element("div", undefined, "daily-pass-row");
+  foot.append(
+    send,
+    element(
+      "small",
+      session
+        ? t("보고를 쓴 대화 입력칸에 넣음 · Enter는 직접")
+        : t("보고를 쓴 대화가 없습니다"),
+    ),
+  );
+  return foot;
+}
+/** @param {import("./packages/contracts/shared.js").ReportList & {id:string,done:Record<number,number>,entered:Record<number,{value:string,at:number}>}} note @param {boolean} side */
 function listBody(note, side) {
   const body = element("div", undefined, "daily-list"),
     shown =
@@ -117,7 +170,9 @@ function listBody(note, side) {
     ...shown.map((cells, number) => {
       const row = element("div", undefined, "daily-row"),
         nodes = cells.map((value, index) =>
-          cell(value, note.columns[index].type),
+          note.columns[index].type === "input"
+            ? inputCell(note, number + 1, value)
+            : cell(value, note.columns[index].type),
         ),
         at = note.done[number + 1],
         toggle = () =>
@@ -138,6 +193,17 @@ function listBody(note, side) {
         nodes[0].append(by);
         row.classList.add("daily-done");
       }
+      const entry = note.entered[number + 1];
+      if (entry)
+        nodes[0].append(
+          element(
+            "small",
+            t("내가 입력") +
+              " · " +
+              new Date(entry.at * 1000).toTimeString().slice(0, 5),
+            "daily-by",
+          ),
+        );
       if (!side) {
         row.append(...nodes);
         return row;
@@ -167,6 +233,8 @@ function listBody(note, side) {
         "daily-more",
       ),
     );
+  if (note.columns.some(({ type }) => type === "input"))
+    body.append(passOn(note));
   if (note.doc) {
     const all = button(
       t("전체 내역") + " ↗",

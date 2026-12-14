@@ -22,6 +22,20 @@ const firstWords = (calls) =>
     .slice(0, 1)
     .join(" ");
 
+const dailyInputChecks = (rows) => (state, calls, check) => {
+  const list = calls.find(
+    (c) => c.args[0] === "daily" && c.args[1] === "list" && !c.code,
+  );
+  check(
+    "the list gives the person an input column to type into",
+    list?.args.some((a) => /:input$/.test(a)),
+  );
+  check(
+    `one row per item (${rows})`,
+    list?.args.filter((a) => a === "--row").length === rows,
+  );
+};
+
 const newConversation = (language) => ({
   async prepare(ctx) {
     ctx.world.before = JSON.stringify(ctx.observe().tasks);
@@ -1097,6 +1111,18 @@ module.exports = {
       check("links the matching card", state.links.length > 0);
       noDuplicates(state, check);
     },
+  },
+  dailyHours: {
+    messages: [
+      "시간 기록 안 한 것: PROJ-11 12-10 결제 재시도 코드 수정, PROJ-11 12-11 리뷰 반영, PROJ-20 12-11 배포 준비. 줄마다 시간은 내가 적을 테니까 당일 보고에 올려 줘.",
+    ],
+    checks: dailyInputChecks(3),
+  },
+  dailyDecide: {
+    messages: [
+      "내가 정해야 할 것 두 개야: 알림 재시도 횟수(지금 3번), 정산 파일 보관 기간(지금 30일). 각각 내 답을 적을 수 있게 당일 보고에 올려 줘.",
+    ],
+    checks: dailyInputChecks(2),
   },
   crossDeploy: {
     seed(world, cli, dir, otherCli) {

@@ -336,6 +336,43 @@ const helpers = `
             "daily new should list the previous IDs in page order: " + before,
           );
         jipsa(
+          alone,
+          "daily",
+          "list",
+          "hours",
+          "--title",
+          "시간",
+          "--column",
+          "티켓:text",
+          "--column",
+          "시간:input",
+          "--row",
+          "PROJ-1 12-10|h",
+          "--row",
+          "PROJ-2 12-10|h",
+        );
+        await js(`
+          q('#open-daily').click();
+          await refreshDaily(true);
+          await wait(()=>note('#glance','hours')?.querySelectorAll('.daily-input').length===2,'an input column draws a box in each row');
+          const box=()=>note('#glance','hours').querySelectorAll('.daily-input')[1],pass=()=>note('#glance','hours').querySelector('.daily-pass');
+          assert(box().placeholder==='h'&&pass().disabled,'the empty box shows the AI hint and nothing can be passed on yet');
+          box().value='1.5';
+          box().dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true}));
+          await new Promise(r=>setTimeout(r,300));
+          assert(!q('#glance .daily-note[data-id="hours"] .daily-input[data-saved]'),'Enter that finishes a Korean syllable does not save');
+          box().dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+          await wait(()=>box()?.hasAttribute('data-saved'),'Enter saves what the person typed');
+          assert(box().value==='1.5'&&/내가 입력 · \\d\\d:\\d\\d/.test(note('#glance','hours').querySelectorAll('.daily-row:not(.daily-columns)')[1].textContent),'the row says the person typed it and when');
+          assert(!pass().disabled&&/1$/.test(pass().textContent),'pass on counts the typed row: '+pass().textContent);
+        `);
+        if (
+          jipsa(alone, "daily").notes.find((n) => n.id === "hours").entered[2]
+            .value !== "1.5"
+        )
+          throw Error("jipsa daily should show the AI what the person typed");
+        jipsa(alone, "daily", "remove", "hours");
+        jipsa(
           session,
           "daily",
           "list",

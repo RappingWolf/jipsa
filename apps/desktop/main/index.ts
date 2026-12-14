@@ -349,6 +349,8 @@ async function start() {
     daily_order: (data) => daily.order(data.ids, data.side === true),
     daily_check: (data) =>
       daily.check(required(data, "id"), data.row, data.done === true),
+    daily_enter: (data) =>
+      daily.enter(required(data, "id"), data.row, data.value),
     daily_width: (data) => {
       daily.move(required(data, "id"), {}, { width: data.width });
       return daily.read();

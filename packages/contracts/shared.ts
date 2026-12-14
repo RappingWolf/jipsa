@@ -95,7 +95,14 @@ export const reportKinds = [
   "times",
   "calendar",
 ] as const;
-export const reportCells = ["text", "state", "time", "number", "link"] as const;
+export const reportCells = [
+  "text",
+  "state",
+  "time",
+  "number",
+  "link",
+  "input",
+] as const;
 export type ReportCell = (typeof reportCells)[number];
 export interface ReportList {
   columns: { name: string; type: ReportCell }[];
@@ -114,7 +121,7 @@ export const reportCellRules: Record<
   ReportCell,
   {
     help: string;
-    display: "plain" | "state" | "link";
+    display: "plain" | "state" | "link" | "input";
     main: boolean;
     inline: boolean;
     digits: "tabular" | "right" | null;
@@ -155,7 +162,15 @@ export const reportCellRules: Record<
     inline: false,
     digits: null,
   },
+  input: {
+    help: "a box the person types into (write a short hint shown in the empty box, such as h or answer; what they type appears under entered in daily)",
+    display: "input",
+    main: false,
+    inline: true,
+    digits: null,
+  },
 };
+export const reportInputMaxLength = 200;
 export const dailyTitleMaxLength = 80;
 export const dailyIdMaxLength = 40;
 export const reportListMaxColumns = 6;
@@ -574,6 +589,12 @@ export const translations: Record<string, string> = {
   "아직 Task가 없습니다. ＋ Task로 만들거나 대화에서 AI에게 Task로 나눠 달라고 하세요.":
     "No Tasks yet. Create one with ＋ Task, or ask the AI in a conversation to split the work into Tasks.",
   "내가 완료": "Completed by me",
+  "내가 입력": "Typed by me",
+  넘기기: "Pass on",
+  입력한: "typed",
+  "보고를 쓴 대화 입력칸에 넣음 · Enter는 직접":
+    "Goes into the input of the conversation that wrote the report · press Enter yourself",
+  "보고를 쓴 대화가 없습니다": "The conversation that wrote the report is gone",
   "AI가 완료": "Completed by AI",
   "★ AI는 닫기 전에 나에게 묻습니다": "★ The AI asks me before closing it",
   "새 Task": "New Task",
@@ -664,6 +685,9 @@ export const translations: Record<string, string> = {
   "포스트잇 ID는 영문 소문자·숫자·-로 {n}~{n}자입니다":
     "A post-it ID is {n} to {n} lowercase letters, digits or -",
   [`포스트잇 너비는 ${dailyWidths.join("·")} 중 하나입니다`]: `A post-it width is ${dailyWidths.join(", ")}`,
+  "입력 칸이 있는 그 번호의 줄이 없습니다":
+    "There is no row with that number in a list with an input column",
+  "입력은 {n}자 안의 한 줄로 쓰세요": "Type one line of at most {n} characters",
   [`포스트잇 색은 ${noteColors.join("·")} 중 하나입니다`]: `A post-it colour is ${noteColors.join(", ")}`,
   [`제목 사인펜 색은 ${dailyMarkers.join("·")} 중 하나입니다`]: `The title marker must be one of ${dailyMarkers.join(", ")}`,
   "포스트잇 순서는 ID 목록으로 보내세요":

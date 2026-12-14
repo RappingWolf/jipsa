@@ -7,11 +7,13 @@ import {
   dailyMarkers,
   dailyWidths,
   fail,
+  isOneLine,
   noteColors,
   reportBoardMaxColumns,
   reportCells,
   reportKinds,
   ReportList,
+  reportInputMaxLength,
   reportListMaxColumns,
 } from "../contracts";
 import { Repository } from "./ports";
@@ -19,10 +21,12 @@ import { namedWork } from "./works";
 
 type Kind = (typeof reportKinds)[number];
 type Place = { after?: string; first?: boolean };
+type Entry = { value: string; at: number } | null;
 type ListBody = {
   rows: string[][];
   checked?: (number | null)[];
   done?: Record<string, number>;
+  entered?: Entry[];
 };
 
 const reportTime = String.raw`(?:[01]\d|2[0-3]):[0-5]\d`;
@@ -32,10 +36,18 @@ const checks = (body: ListBody) =>
   body.checked ??
   body.rows.map((cells) => body.done?.[cells.join("|")] ?? null);
 
-const withChecks = (body: ListBody, checked: (number | null)[]) => ({
+const entries = (body: ListBody): Entry[] =>
+  body.entered ?? body.rows.map(() => null);
+
+const withChecks = (
+  body: ListBody,
+  checked: (number | null)[],
+  entered: Entry[] = entries(body),
+) => ({
   ...body,
   done: undefined,
   checked,
+  entered,
 });
 
 function checkLook({ color, marker, width }: Data) {
@@ -103,6 +115,11 @@ export class DailyReport {
                 done: Object.fromEntries(
                   checks(body).flatMap((at, index) =>
                     at ? [[index + 1, at]] : [],
+                  ),
+                ),
+                entered: Object.fromEntries(
+                  entries(body).flatMap((entry, index) =>
+                    entry ? [[index + 1, entry]] : [],
                   ),
                 ),
               }
@@ -207,16 +224,20 @@ export class DailyReport {
   }
   private carry(old: ListBody, next: ListBody) {
     const kept = checks(old),
+      typed = entries(old),
       left = old.rows.map((cells, i) => ({
         text: cells.join("|"),
         at: kept[i],
+        entry: typed[i],
       }));
+    const found = next.rows.map((cells) => {
+      const i = left.findIndex(({ text }) => text === cells.join("|"));
+      return i < 0 ? null : left.splice(i, 1)[0];
+    });
     return withChecks(
       next,
-      next.rows.map((cells) => {
-        const i = left.findIndex(({ text }) => text === cells.join("|"));
-        return i < 0 ? null : left.splice(i, 1)[0].at;
-      }),
+      found.map((row) => row?.at ?? null),
+      found.map((row) => row?.entry ?? null),
     );
   }
   list(
@@ -352,7 +373,8 @@ export class DailyReport {
         body = JSON.parse(note.body_json);
       if (note.kind !== "list")
         fail("리스트 포스트잇에만 줄을 고칠 수 있습니다");
-      const checked = checks(body);
+      const checked = checks(body),
+        entered = entries(body);
       const at = (value: string) => {
         const index = Number(value) - 1;
         if (!Number.isInteger(index) || !body.rows[index])
@@ -367,16 +389,18 @@ export class DailyReport {
       for (const index of (change.remove ?? []).map(at).sort((a, b) => b - a)) {
         body.rows.splice(index, 1);
         checked.splice(index, 1);
+        entered.splice(index, 1);
       }
       for (const row of change.add ?? []) {
         body.rows.push(this.cells(row, body.columns.length));
         checked.push(null);
+        entered.push(null);
       }
       this.repo.update(
         "daily_notes",
         { id },
         {
-          body_json: JSON.stringify(withChecks(body, checked)),
+          body_json: JSON.stringify(withChecks(body, checked, entered)),
           updated: Date.now() / 1000,
         },
       );
@@ -396,6 +420,30 @@ export class DailyReport {
         "daily_notes",
         { id },
         { body_json: JSON.stringify(withChecks(body, checked)) },
+      );
+      return this.read();
+    });
+  }
+  enter(id: string, number: unknown, value: unknown) {
+    return this.repo.transaction(() => {
+      const note = this.note(id),
+        body = JSON.parse(note.body_json),
+        index = Number(number) - 1,
+        text = typeof value === "string" ? value.trim() : "";
+      if (
+        note.kind !== "list" ||
+        !body.rows[index] ||
+        !body.columns.some((column: Data) => column.type === "input")
+      )
+        fail("입력 칸이 있는 그 번호의 줄이 없습니다");
+      if (!isOneLine(text) || text.length > reportInputMaxLength)
+        fail(`입력은 ${reportInputMaxLength}자 안의 한 줄로 쓰세요`);
+      const entered = entries(body);
+      entered[index] = text ? { value: text, at: Date.now() / 1000 } : null;
+      this.repo.update(
+        "daily_notes",
+        { id },
+        { body_json: JSON.stringify(withChecks(body, checks(body), entered)) },
       );
       return this.read();
     });

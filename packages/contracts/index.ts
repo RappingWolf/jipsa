@@ -42,6 +42,7 @@ const rules = {
   daily_order: {},
   daily_width: {},
   daily_check: {},
+  daily_enter: {},
   memo_order: {},
   memo_delete: { stepBoard: true },
   memo_images: {},

@@ -505,3 +505,65 @@ test("the person checks a list row off with its time, the check survives reading
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("the person types a value into a list row's input column, the value keeps its row across rewrites and row removal, shows in jipsa daily, and an empty entry clears it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-daily-enter-")),
+    db = join(dir, "work.db"),
+    repo = new SqliteRepository(db),
+    daily = new DailyReport(repo),
+    list = (rows: string[], columns = ["Ticket:text", "Hours:input"]) =>
+      daily.put(
+        "claude",
+        "list",
+        "hours",
+        {
+          title: "Hours",
+          body: daily.list(columns, rows, undefined, null),
+        },
+        {},
+      ),
+    entered = () => daily.read().notes[0].entered;
+  try {
+    list(["PROJ-1 12-10|h", "PROJ-2 12-10|h", "PROJ-3 12-11|h"]);
+    assert.deepEqual(entered(), {});
+    const before = Date.now() / 1000,
+      typed = daily.enter("hours", 2, " 1.5 ").notes[0].entered[2];
+    assert.equal(typed.value, "1.5");
+    assert.ok(typed.at >= before && typed.at <= Date.now() / 1000);
+    assert.deepEqual(
+      JSON.parse(
+        execFileSync(
+          process.execPath,
+          [join(__dirname, "../../apps/cli/index.js"), db, "", "daily"],
+          { encoding: "utf8", env: { ...process.env, JIPSA_SESSION: "" } },
+        ),
+      ).notes[0].entered,
+      { 2: typed },
+      "jipsa daily shows the AI what the person typed in which row",
+    );
+    list(["PROJ-2 12-10|h", "PROJ-4 12-11|h"]);
+    assert.deepEqual(
+      entered(),
+      { 1: typed },
+      "rewriting the list keeps the value on the row whose text stayed",
+    );
+    daily.enter("hours", 2, "2");
+    daily.row("hours", { remove: ["1"] });
+    assert.equal(
+      entered()[1].value,
+      "2",
+      "removing a row takes its value with it and moves the rest up",
+    );
+    assert.deepEqual(Object.keys(entered()), ["1"]);
+    daily.enter("hours", 1, "");
+    assert.deepEqual(entered(), {}, "an empty entry clears the value");
+    list(["PROJ-1|done"], ["Ticket:text", "State:text"]);
+    assert.throws(
+      () => daily.enter("hours", 1, "1"),
+      /입력 칸이 있는 그 번호의 줄이 없습니다/,
+    );
+  } finally {
+    repo.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
