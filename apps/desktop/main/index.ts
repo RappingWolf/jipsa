@@ -1068,6 +1068,11 @@ async function start() {
   applyMenu();
   await window.loadFile(rendererPath);
   window.show();
+  if (windows) {
+    window.setAlwaysOnTop(true);
+    window.setAlwaysOnTop(false);
+    window.focus();
+  }
 }
 start().catch((error) => {
   dialog.showErrorBox(
