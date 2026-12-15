@@ -328,7 +328,7 @@ async function finish(error) {
         const pairs = await js(
           'return (await import("./links.js")).linkQuotePairs',
         );
-        for (const [open, close] of pairs) {
+        for (const [open, close] of [...pairs, ["", ""]]) {
           const rows = [
             `  open ${open}docs/report0194/plan.md${close}`,
             `  open ${open}docs/report019`,
@@ -341,7 +341,7 @@ async function finish(error) {
             const at = await js(`return spot(${JSON.stringify(row)}, 10)`);
             const before = opened.length;
             await press(at, "left", ["meta"]);
-            check(opened[before] === quoted, "open the whole quoted file", row);
+            check(opened[before] === quoted, "open the whole file", row);
             const count = await js("return copied.length");
             await press(at);
             await choose("경로 복사");

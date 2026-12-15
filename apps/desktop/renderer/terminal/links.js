@@ -22,6 +22,7 @@ function* quotedTargets(text) {
   }
 }
 
+const fileEnding = new RegExp("\\.[a-zA-Z0-9]{1,12}" + fileLocation + "?$");
 function targetLike(target) {
   if (target.startsWith("//")) return false;
   return (
@@ -29,9 +30,7 @@ function targetLike(target) {
     /^(?:https?:\/\/|file:\/\/|\/|\.\.?\/|~\/|[A-Za-z]:[\\/])/.test(target) ||
     ((!/^[a-z][a-z0-9+.-]*:/i.test(target) ||
       /^[^/:]+:\d+(?::\d+)?$/.test(target)) &&
-      new RegExp("(?:/|\\.[a-zA-Z0-9]{1,12}" + fileLocation + "?$)").test(
-        target,
-      ))
+      (target.includes("/") || fileEnding.test(target)))
   );
 }
 
@@ -159,6 +158,20 @@ function quotedAcross(term, top, bottom, above, below, prefix) {
   return false;
 }
 
+function openPathAcross(above, tail) {
+  const path = /(?:^|\s)open\s+(\S+)$/.exec(above)?.[1];
+  return (
+    path &&
+    !linkPatterns.openingQuote.test(path) &&
+    !linkPatterns.addressStart.test(path) &&
+    linkPatterns.trailingPath.test(path) &&
+    !fileEnding.test(path) &&
+    /^[\p{L}\p{N}_.-][\p{L}\p{N}_.\\/-]*$/u.test(tail) &&
+    !/^\.\.?[\\/]/.test(tail) &&
+    fileEnding.test(tail)
+  );
+}
+
 // A CLI may insert newlines before the right edge, and xterm may reflow
 // either side of that break. Compare complete tokens, not the resized rows.
 function continuedLink(term, y) {
@@ -167,14 +180,18 @@ function continuedLink(term, y) {
   while (y > 0) {
     const below = rowText(buffer, y);
     const head = /^((?:\s*[│┃|▎▏▌])?\s+)(\S+)/.exec(below);
-    if (!head && (indent || !linkPatterns.closingQuote.test(below)))
-      return null;
     const prefix = head?.[1] ?? "";
     const bottom = y,
       before = buffer.getLine(y - 1);
     y = rowStart(buffer, y - 1);
     const above = rowText(buffer, y);
-    if (!indent && quotedAcross(term, y, bottom, above, below, prefix))
+    if (!indent && openPathAcross(above, below.slice(prefix.length)))
+      return prefix.length;
+    if (
+      !indent &&
+      (head || linkPatterns.closingQuote.test(below)) &&
+      quotedAcross(term, y, bottom, above, below, prefix)
+    )
       return prefix.length;
     if (!head) return null;
     const part = head[2];

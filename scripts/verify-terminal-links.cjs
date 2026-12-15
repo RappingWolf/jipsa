@@ -230,6 +230,27 @@ app.whenReady().then(async () => {
       const openedBefore = opened.length;
       for (const [x,y] of [[12,1],[5,2],[firstRow.length + 1,1],[4,2]]) await clickCell(x,y,true);
       assert(JSON.stringify(opened.slice(openedBefore)) === JSON.stringify([target,target]), 'both fragments open the file and the blank cells do not');
+      const report = folder + '/2026-12-14-response-field-audit.html';
+      const start = '  open ' + report.slice(0, report.indexOf('e-field'));
+      for (const indent of ['  ', '']) {
+        term.reset();
+        term.resize(120,12);
+        await write(start + '  \\r\\n' + indent + 'e-field-audit.html\\r\\n');
+        for (const width of [120, 43, 140]) {
+          term.resize(width, 12);
+          const parts = links();
+          assert(parts.length >= 2 && parts.every(link => link.text === report), 'unquoted open path split in the filename at ' + width + ' columns: ' + JSON.stringify(parts.map(l=>l.text)));
+        }
+        await new Promise(resolve => setTimeout(resolve,100));
+        const count=opened.length;
+        for (const [x,y] of [[start.length,1],[indent.length+1,2],[start.length+1,1]]) await clickCell(x,y,true);
+        assert(JSON.stringify(opened.slice(count))===JSON.stringify([report,report]), 'both rows open the entire bare path without padding');
+      }
+      for (const next of ['  other.md', '  /tmp/second.txt', '  next paragraph', '  open ./next.md']) {
+        term.reset();
+        await write('  open /tmp/one.md\\r\\n' + next);
+        assert(links()[0].text === '/tmp/one.md', 'a finished file stays separate from ' + next);
+      }
       for (const [open, close] of linkQuotePairs) {
         for (let cut=1;cut<target.length;cut++) {
           term.reset();
