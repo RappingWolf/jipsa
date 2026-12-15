@@ -5,6 +5,7 @@ import { insertIntoConversation } from "./macros/index.js";
 import { memoText } from "./memos/index.js";
 import {
   reportCellRules,
+  reportInputColumn,
   reportLinkIcon,
   reportStates,
 } from "./packages/contracts/shared.js";
@@ -45,7 +46,7 @@ function inputCell(note, number, hint, place) {
   node.dataset.type = "input";
   box.placeholder = hint;
   box.defaultValue = saved;
-  box.ariaLabel = note.columns.find(({ type }) => type === "input").name;
+  box.ariaLabel = note.columns.find(reportInputColumn).name;
   if (saved) box.dataset.saved = "";
   box.onkeydown = (event) => {
     if (event.isComposing) return;
@@ -108,7 +109,7 @@ export function reportListBody(note, side, place) {
     ...(place.rows ?? note.rows).map((cells, number) => {
       const row = element("div", undefined, "daily-row"),
         nodes = cells.map((value, index) =>
-          note.columns[index].type === "input"
+          reportInputColumn(note.columns[index])
             ? inputCell(note, number + 1, value, place)
             : cell(value, note.columns[index].type, place.session),
         ),
@@ -156,7 +157,6 @@ export function reportListBody(note, side, place) {
     }),
   );
   if (place.more) body.append(place.more);
-  if (note.columns.some(({ type }) => type === "input"))
-    body.append(passOn(note, place));
+  if (note.columns.some(reportInputColumn)) body.append(passOn(note, place));
   return body;
 }

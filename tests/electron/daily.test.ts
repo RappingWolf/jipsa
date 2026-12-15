@@ -557,6 +557,22 @@ test("the person types a value into a list row's input column, the value keeps i
     assert.deepEqual(Object.keys(entered()), ["1"]);
     daily.enter("hours", 1, "");
     assert.deepEqual(entered(), {}, "an empty entry clears the value");
+    daily.enter("hours", 1, "3");
+    list(["PROJ-4 12-11|h"], ["Ticket:text", "Cost:input"]);
+    assert.deepEqual(
+      entered(),
+      {},
+      "the same hint in a different input column is a new question",
+    );
+    daily.enter("hours", 1, "5");
+    list(["PROJ-4 12-11|h"], ["Ticket:text", "Cost:text"]);
+    assert.deepEqual(entered(), {}, "a list with no input has no answers");
+    list(["PROJ-4 12-11|h"], ["Ticket:text", "Cost:input"]);
+    assert.deepEqual(
+      entered(),
+      {},
+      "adding the input back does not restore the old answer",
+    );
     list(["PROJ-1|done"], ["Ticket:text", "State:text"]);
     assert.throws(
       () => daily.enter("hours", 1, "1"),

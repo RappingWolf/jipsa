@@ -2,6 +2,8 @@ import {
   fail,
   isOneLine,
   reportCells,
+  reportColumnKey,
+  reportInputColumn,
   reportInputMaxLength,
   ReportList,
   reportListMaxColumns,
@@ -10,7 +12,7 @@ import {
 type Entry = { value: string; at: number } | null;
 export type ListBody = {
   rows: string[][];
-  columns: { type: string }[];
+  columns: ReportList["columns"];
   checked?: (number | null)[];
   done?: Record<string, number>;
   entered?: Entry[];
@@ -21,7 +23,9 @@ export const checks = (body: ListBody) =>
   body.rows.map((cells) => body.done?.[cells.join("|")] ?? null);
 
 export const entries = (body: ListBody): Entry[] =>
-  body.entered ?? body.rows.map(() => null);
+  body.entered && body.columns.some(reportInputColumn)
+    ? body.entered
+    : body.rows.map(() => null);
 
 export const withChecks = (
   body: ListBody,
@@ -56,7 +60,7 @@ export function parseList(
       );
     return { name: name.trim(), type };
   });
-  if (parsed.filter(({ type }) => type === "input").length > 1)
+  if (parsed.filter(reportInputColumn).length > 1)
     fail("입력 칸은 리스트에 하나만 둡니다");
   if (!parsed.length || parsed.length > reportListMaxColumns)
     fail(`리스트의 칸은 1~${reportListMaxColumns}개로 정하세요`);
@@ -72,7 +76,10 @@ export function parseList(
 
 export function carryList(old: ListBody, next: ListBody) {
   const kept = checks(old),
-    typed = entries(old),
+    typed =
+      reportColumnKey(old.columns) === reportColumnKey(next.columns)
+        ? entries(old)
+        : [],
     left = old.rows.map((cells, i) => ({
       text: cells.join("|"),
       at: kept[i],
@@ -113,10 +120,7 @@ export function checkRow(body: ListBody, number: unknown, done: boolean) {
 export function enterRow(body: ListBody, number: unknown, value: unknown) {
   const index = Number(number) - 1,
     text = typeof value === "string" ? value.trim() : "";
-  if (
-    !body.rows[index] ||
-    !body.columns.some((column) => column.type === "input")
-  )
+  if (!body.rows[index] || !body.columns.some(reportInputColumn))
     fail("입력 칸이 있는 그 번호의 줄이 없습니다");
   if (!isOneLine(text) || text.length > reportInputMaxLength)
     fail(`입력은 ${reportInputMaxLength}자 안의 한 줄로 쓰세요`);

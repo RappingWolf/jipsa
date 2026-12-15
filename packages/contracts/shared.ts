@@ -173,6 +173,10 @@ export const reportCellRules: Record<
     digits: null,
   },
 };
+export const reportInputColumn = ({ type }: ReportList["columns"][number]) =>
+  reportCellRules[type].display === "input";
+export const reportColumnKey = (columns: ReportList["columns"]) =>
+  JSON.stringify(columns.map(({ name, type }) => [name, type]));
 export const reportInputMaxLength = 200;
 export const dailyTitleMaxLength = 80;
 export const dailyIdMaxLength = 40;

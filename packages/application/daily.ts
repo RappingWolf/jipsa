@@ -313,7 +313,8 @@ export class DailyReport {
           change.set![i + 1],
           body.columns.length,
         );
-      for (const index of (change.remove ?? []).map(at).sort((a, b) => b - a)) {
+      const removed = new Set((change.remove ?? []).map(at));
+      for (const index of [...removed].sort((a, b) => b - a)) {
         body.rows.splice(index, 1);
         checked.splice(index, 1);
         entered.splice(index, 1);

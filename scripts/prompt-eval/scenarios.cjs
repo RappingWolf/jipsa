@@ -1,4 +1,4 @@
-const { cliName } = require("../../dist/packages/contracts");
+const { cliName, reportInputColumn } = require("../../dist/packages/contracts");
 const { taskClosed } = require("../../dist/packages/tasks");
 const { deployOrderRequest } = require("../../dist/packages/deploys/shared");
 const { workPrompt } = require("../../dist/packages/works");
@@ -1588,7 +1588,7 @@ Object.assign(module.exports, {
       )?.list;
       check(
         "a table on this conversation's memo with an input column for the person",
-        table?.columns.some((c) => c.type === "input"),
+        table?.columns.some(reportInputColumn),
       );
       check("one row per item (3)", table?.rows.length === 3);
     },
@@ -1621,7 +1621,7 @@ Object.assign(module.exports, {
       );
       check(
         "the person gets an input column to type each row's value into",
-        table?.columns.some((c) => c.type === "input") ||
+        table?.columns.some(reportInputColumn) ||
           daily?.args.some((a) => /:input$/.test(a)),
       );
       check(
