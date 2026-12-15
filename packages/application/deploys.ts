@@ -29,7 +29,8 @@ import {
 } from "../deploys";
 import {
   PrState,
-  TaskRecord,
+  WorkTask,
+  boardOrder,
   prLinkStage,
   prLinkState,
   prStateOrder,
@@ -122,9 +123,8 @@ export class WorkDeploys {
       fail("열린 배포가 없습니다: " + open, "DEPLOY_NOT_FOUND")
     );
   }
-  all() {
+  all(rows = new WorkTasks(this.repo).allTasks()) {
     const items = this.items(),
-      rows = this.repo.rows("work_tasks"),
       tasks = new Map(rows.map((t) => [t.work_id + " " + t.number, t])),
       storyOf = storiesOf(rows),
       closed = this.repo
@@ -153,20 +153,19 @@ export class WorkDeploys {
               key: looseDeployKey(i.number),
             };
           const task = tasks.get(i.work_id + " " + i.number),
-            record = task ? JSON.parse(task.record_json) : {},
-            ticket = (row?: Data) =>
-              row ? (JSON.parse(row.record_json).ticket ?? "") : "",
+            record = task?.record,
             story = storyOf({ work_id: i.work_id, story: task?.story });
           return {
             ...i,
             kind: task?.kind,
             title: task?.title,
             ...story,
-            story_ticket: ticket(tasks.get(i.work_id + " " + story.story)),
-            ticket: ticket(task),
-            deploy_note: record.deploy_note ?? "",
-            prs: record.prs ?? [],
-            why: record.why ?? "",
+            story_ticket:
+              tasks.get(i.work_id + " " + story.story)?.record.ticket ?? "",
+            ticket: record?.ticket ?? "",
+            deploy_note: record?.deploy_note ?? "",
+            prs: record?.prs ?? [],
+            why: record?.why ?? "",
           };
         }),
     }));
@@ -580,39 +579,47 @@ export class WorkDeploys {
           merged.set(entry.service, entry.commit);
     return merged;
   }
-  candidates() {
+  private mergeLocations(deploys: Data[], items: DeployItem[]) {
     const closed = new Set(
+        deploys.filter((d) => d.closed_at !== null).map((d) => d.id),
+      ),
+      released = new Set(
         this.repo
-          .rows("deploys")
-          .filter((d) => d.closed_at !== null)
-          .map((d) => d.id),
+          .rows("deploy_services", { state: "deployed" })
+          .map((row) => row.deploy_id + " " + row.service),
       ),
-      items = this.items().map((item) =>
-        closed.has(item.deploy_id) && item.state !== "deployed"
-          ? {
-              ...item,
-              services: item.services.filter(
-                (s) =>
-                  this.states(item.deploy_id).get(s.service) === "deployed",
-              ),
-            }
-          : item,
-      ),
+      locations = items.flatMap((item) =>
+        item.services.flatMap(({ service, merge_commit }) => {
+          const deployed =
+            item.state === "deployed" ||
+            released.has(item.deploy_id + " " + service);
+          return !deployed && closed.has(item.deploy_id)
+            ? []
+            : [{ item, service, merge_commit, deployed }];
+        }),
+      );
+    return (task: WorkTask, merge: WorkTask["record"]["merged"][number]) => {
+      const matches = locations.filter(
+        ({ item, service, merge_commit }) =>
+          service === merge.service &&
+          (merge_commit === merge.commit ||
+            (item.work_id === task.work_id && item.number === task.story)),
+      );
+      const found = matches.find((m) => !m.deployed) ?? matches.at(-1);
+      return (
+        found && { deploy_id: found.item.deploy_id, deployed: found.deployed }
+      );
+    };
+  }
+  candidates(rows = new WorkTasks(this.repo).allTasks()) {
+    const locate = this.mergeLocations(this.repo.rows("deploys"), this.items()),
       out = [];
     for (const work of this.repo.rows("works"))
-      for (const t of new WorkTasks(this.repo).list(work.id)) {
+      for (const t of rows
+        .filter((t) => t.work_id === work.id)
+        .sort(boardOrder)) {
         if (t.status === "cancelled" || taskReviewsPr(t.record)) continue;
-        const waiting = (t.record.merged ?? []).filter(
-          ({ service, commit }) =>
-            !items.some((item) =>
-              item.services.some(
-                (s) =>
-                  s.service === service &&
-                  (s.merge_commit === commit ||
-                    (item.work_id === work.id && item.number === t.story)),
-              ),
-            ),
-        );
+        const waiting = t.record.merged.filter((merge) => !locate(t, merge));
         if (waiting.length)
           out.push({
             work_id: work.id,
@@ -626,16 +633,10 @@ export class WorkDeploys {
     return out;
   }
   private prState(
-    t: {
-      work_id: string;
-      number: number;
-      story: number | null;
-      status: string;
-      record: TaskRecord;
-    },
+    t: WorkTask,
     deploys: Data[],
     items: DeployItem[],
-    loose: Set<string>,
+    locate: ReturnType<WorkDeploys["mergeLocations"]>,
     shipped: Set<string>,
   ): {
     state: PrState;
@@ -651,13 +652,8 @@ export class WorkDeploys {
       return t.status === "done" ? null : { state: links[0], review: true };
     const asked = links.find((state) => prLinkStage[state] === "pending");
     const own = t.record.merged,
-      carried = own.length > 0 || t.status === "done",
-      inside = items.filter(
-        (i) =>
-          i.work_id === t.work_id &&
-          (i.number === t.number || (carried && i.number === t.story)),
-      ),
-      of = (item: DeployItem) => deploys.find((d) => d.id === item.deploy_id),
+      of = (item: { deploy_id: string }) =>
+        deploys.find((d) => d.id === item.deploy_id),
       merged = {
         state: "merged" as const,
         settled: ![
@@ -665,16 +661,22 @@ export class WorkDeploys {
           ...t.record.prs.map((url) => pullOf(url)?.repo),
         ].some((service) => service && shipped.has(service)),
       };
-    if (
-      own.some((m) =>
-        loose.has([t.work_id, t.number, m.service, m.commit].join(" ")),
-      )
-    )
-      return merged;
-    const open = inside.find(
-        (i) => i.state !== "deployed" && !of(i)?.closed_at,
-      ),
-      last = inside.filter((i) => i.state === "deployed").at(-1);
+    const inside = own.length
+      ? own.map((merge) => locate(t, merge))
+      : items
+          .filter(
+            (i) =>
+              i.work_id === t.work_id &&
+              (i.number === t.number ||
+                (t.status === "done" && i.number === t.story)),
+          )
+          .map((i) => ({
+            deploy_id: i.deploy_id,
+            deployed: i.state === "deployed",
+          }));
+    if (inside.some((match) => !match)) return merged;
+    const open = inside.find((i) => i && !i.deployed && !of(i)?.closed_at),
+      last = inside.filter((i) => i?.deployed).at(-1);
     if (open) return { state: "waiting", deploy_id: open.deploy_id };
     if (last)
       return {
@@ -686,25 +688,18 @@ export class WorkDeploys {
       return merged;
     return t.status === "done" || !asked ? null : { state: asked };
   }
-  prStates() {
+  prStates(rows = new WorkTasks(this.repo).allTasks()) {
     const deploys = this.repo.rows("deploys"),
       items = this.items(),
-      loose = new Set(
-        this.candidates().flatMap((unit) =>
-          unit.services.map((s) =>
-            [unit.work_id, unit.number, s.service, s.commit].join(" "),
-          ),
-        ),
-      ),
+      locate = this.mergeLocations(deploys, items),
       shipped = new Set(servicesOf(items));
     return this.repo.rows("works").flatMap((work) => {
-      const tasks = new WorkTasks(this.repo)
-          .list(work.id)
-          .filter((t) => t.status !== "cancelled")
+      const tasks = rows
+          .filter((t) => t.work_id === work.id && t.status !== "cancelled")
           .sort((a, b) => a.number - b.number),
         cards = tasks.flatMap((t) => {
           const state = t.record.prs.length
-            ? this.prState(t, deploys, items, loose, shipped)
+            ? this.prState(t, deploys, items, locate, shipped)
             : null;
           return state
             ? [
@@ -753,9 +748,9 @@ export class WorkDeploys {
       });
     });
   }
-  progress() {
+  progress(states = this.prStates()) {
     const away = awayWorks(this.repo),
-      rows = this.prStates().filter(
+      rows = states.filter(
         (t) => !away.has(t.work_id) && t.state !== "out" && !t.settled,
       ),
       by = (a: (typeof rows)[number], b: (typeof rows)[number]) =>

@@ -375,10 +375,10 @@ async function start() {
     })),
     task_due: untilChange(() => ({ tasks: tasks.due(activeTasks()) })),
     task_backlog: untilChange(() => ({ tasks: tasks.backlog(activeTasks()) })),
-    pr_progress: untilChange(() => ({
-      tasks: deploys.progress(),
-      states: deploys.prStates(),
-    })),
+    pr_progress: untilChange(() => {
+      const states = deploys.prStates(allTasks());
+      return { tasks: deploys.progress(states), states };
+    }),
     task_recent: (data) => ({ tasks: tasks.recent(data.since, data.until) }),
     task_find: (data) => tasks.find(data.query),
     said_list: () => ({ said: activity.said(repo.rows("sessions")) }),
@@ -387,8 +387,8 @@ async function start() {
     })),
     task_image: (data) => ({ url: taskImageFiles(dataDir).url(data.file) }),
     deploy_list: untilChange(() => ({
-      deploys: deploys.all(),
-      candidates: deploys.candidates(),
+      deploys: deploys.all(allTasks()),
+      candidates: deploys.candidates(allTasks()),
     })),
     deploy_mark: (data) =>
       data.all
