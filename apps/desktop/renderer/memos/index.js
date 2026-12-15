@@ -5,6 +5,7 @@ import {
   dragStarted,
   element,
   error,
+  hideAlertSoon,
   listing,
   notice,
   rpc,
@@ -279,6 +280,7 @@ export function pastedPictures(event) {
   event.preventDefault();
   if (files.every(imageFile)) return files;
   error(Error(t("PNG, JPEG, WebP 이미지를 사용하세요")));
+  hideAlertSoon();
   return [];
 }
 export function takePictures(paper, note, before) {

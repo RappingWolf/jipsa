@@ -62,6 +62,10 @@ const helpers = `
           add.click();
           {const shot0=document.createElement('canvas');shot0.width=40;shot0.height=30;const png=await new Promise(r=>shot0.toBlob(r,'image/png'));const draft=document.querySelector('#conversation-memos textarea[placeholder]'),clip2=new DataTransfer();clip2.items.add(new File([png],'new.png',{type:'image/png'}));
             draft.dispatchEvent(new ClipboardEvent('paste',{clipboardData:clip2,bubbles:true,cancelable:true}));
+            const gif=new DataTransfer();gif.items.add(new File([new Uint8Array([71,73,70,56,57,97])],'moving.gif',{type:'image/gif'}));
+            draft.dispatchEvent(new ClipboardEvent('paste',{clipboardData:gif,bubbles:true,cancelable:true}));
+            assert(!$('alert').hidden&&$('alert').textContent.includes('PNG'),'a GIF pasted into a new note says why it is refused');
+            await wait(()=>$('alert').hidden,'the refusal fades by itself like the one for a dropped picture');
             draft.value='그림 붙인 새 메모';draft.dispatchEvent(new Event('blur'));
             await wait(async()=>{const n=await saved('그림 붙인 새 메모');return n&&((await rpc('memo_images')).images[n.id]||[]).length===1},'a picture pasted into a new note before it sticks is kept on that note');
             await rpc('memo_delete',{id:(await saved('그림 붙인 새 메모')).id});
