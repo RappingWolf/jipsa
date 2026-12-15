@@ -34,7 +34,9 @@ const script = join(__dirname, "../../../install.sh"),
     for (let i = 0; i < 600; i++) {
       try {
         if (done()) return;
-      } catch {}
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     assert.fail(what);
@@ -147,11 +149,43 @@ test(
       renameSync(pendingBuild(w.env), pendingBuild(w.env) + ".111");
       rmSync(join(w.dir, "built"), { recursive: true });
       w.publish("newest");
+      const unrelated = pendingBuild(w.env) + ".123.backup";
+      mkdirSync(unrelated);
       assert.equal(w.sh().status, 0);
       assert.equal(w.installed(), "newest");
+      assert.ok(
+        existsSync(unrelated),
+        "a similar name with a nonnumeric suffix is not an update",
+      );
+      rmSync(unrelated, { recursive: true });
       assert.deepEqual(
         readdirSync(w.apps).filter((name) => name.startsWith(".Jipsa.ready")),
         [],
+      );
+    } finally {
+      removeTemp(w.dir);
+    }
+  },
+);
+
+test(
+  "a new download retires abandoned claims before a normal finish can relaunch into an older build",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const w = world();
+    try {
+      assert.equal(w.sh("prepare", "old").status, 0);
+      const older = pendingBuild(w.env) + ".4242";
+      renameSync(pendingBuild(w.env), older);
+      rmSync(join(w.dir, "built"), { recursive: true });
+      w.publish("newest");
+      assert.equal(w.sh("prepare", "old").stdout, "ready newest\n");
+      assert.equal(w.sh("finish").status, 0);
+      assert.equal(w.installed(), "newest");
+      assert.equal(w.kept(), "old");
+      assert.ok(
+        !existsSync(older),
+        "the next start has no older claim left to pick up",
       );
     } finally {
       removeTemp(w.dir);
@@ -480,6 +514,14 @@ test("a start picks up a waiting build left under a finish's claimed name, as af
       "false",
       "a file under a claimed name is not taken for a waiting build, so the start opens the app instead of quitting for nothing",
     );
+    build(basename(pendingBuild({ JIPSA_APPS: apps })) + ".333", "older");
+    build(basename(pendingBuild({ JIPSA_APPS: apps })) + ".444", "oldest");
+    assert.equal(
+      start(apps).stdout,
+      "failed",
+      "a start cannot tell which abandoned build is newer from process IDs",
+    );
+    assert.equal(readFileSync(join(apps, target, "build"), "utf8"), "newer");
     writeFileSync(join(dir, "file"), "");
     const blocked = start(join(dir, "file"));
     assert.equal(

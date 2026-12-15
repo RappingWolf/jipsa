@@ -4,14 +4,13 @@ import {
   existsSync,
   lstatSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
-import { installer, pendingBuild, windows } from "../platform";
+import { dirname, join } from "node:path";
+import { claimedBuilds, installer, pendingBuild, windows } from "../platform";
 import { english, fail, updateReady } from "../contracts";
 
 export function installedBuild(root: string): string {
@@ -29,21 +28,6 @@ function hasPendingBuild() {
   }
 }
 
-function claimedBuilds(apps: string, name: string) {
-  try {
-    return readdirSync(apps, { withFileTypes: true })
-      .filter(
-        (entry) =>
-          entry.isDirectory() &&
-          entry.name.startsWith(name) &&
-          /^\.\d+$/.test(entry.name.slice(name.length)),
-      )
-      .map((entry) => entry.name);
-  } catch {
-    return [];
-  }
-}
-
 export function resumeUpdate(root: string) {
   const failed = join(dirname(pendingBuild()), ".Jipsa.update-failed");
   if (existsSync(failed)) {
@@ -51,20 +35,18 @@ export function resumeUpdate(root: string) {
     return "failed";
   }
   const pending = pendingBuild(),
-    apps = dirname(pending),
-    claims = claimedBuilds(apps, basename(pending));
-  if (hasPendingBuild())
-    for (const name of claims)
-      rmSync(join(apps, name), { recursive: true, force: true });
-  const left = !hasPendingBuild() && claims[0];
-  if (!hasPendingBuild() && !left) return false;
-  const claim = process.pid,
+    claim = process.pid,
     claimed = pending + "." + claim;
   try {
-    renameSync(
-      hasPendingBuild() ? pending : join(apps, left as string),
-      claimed,
-    );
+    const claims = claimedBuilds(pending);
+    if (hasPendingBuild()) {
+      for (const path of claims) rmSync(path, { recursive: true, force: true });
+      renameSync(pending, claimed);
+    } else {
+      if (!claims.length) return false;
+      if (claims.length > 1) return "failed";
+      renameSync(claims[0], claimed);
+    }
   } catch {
     return false;
   }
