@@ -61,6 +61,9 @@ const helpers = `
     ).session.id,
     alone = (await space.dispatch("session", { agent: "claude", cwd: dataDir }))
       .session.id;
+  const shell = (
+    await space.dispatch("session", { agent: "shell", cwd: dataDir })
+  ).session.id;
   repo.close();
   const jipsa = (from, ...args) =>
     JSON.parse(
@@ -84,6 +87,13 @@ const helpers = `
     );
   app.once("browser-window-created", (_event, win) => {
     win.webContents.once("did-finish-load", async () => {
+      await win.webContents.executeJavaScript(
+        `localStorage.setItem("jipsa.session", ${JSON.stringify(shell)})`,
+      );
+      win.webContents.reload();
+      await new Promise((done) =>
+        win.webContents.once("did-finish-load", done),
+      );
       try {
         const js = (code) =>
           win.webContents.executeJavaScript(
@@ -91,7 +101,8 @@ const helpers = `
           );
         await js(`
           await wait(()=>build&&listing.works?.length===2,'the Works load');
-          assert(!q('#alert').hidden&&q('#alert').classList.contains('notice')&&q('#alert').textContent.includes('업데이트를 적용하지 못했습니다'),'a start after an update that could not be applied tells the person: '+q('#alert').textContent);
+          await wait(()=>q('#terminal-status').textContent,'the last open conversation is restored at start');
+          await wait(()=>!q('#alert').hidden&&q('#alert').classList.contains('notice')&&q('#alert').textContent.includes('업데이트를 적용하지 못했습니다'),'a start after an update that could not be applied tells the person, also when it restores the last conversation: '+q('#alert').textContent);
           const rows=[...q('#quick').children].filter(n=>n.matches('button')).map(n=>n.id).join();
           assert(rows==='open-glance,open-daily'&&q('#open-daily').textContent==='당일 보고','"당일 보고" sits right under "주간 보고": '+rows);
           q('#open-daily').click();
