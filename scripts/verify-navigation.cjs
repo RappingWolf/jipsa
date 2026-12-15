@@ -149,6 +149,7 @@ const timer = setTimeout(() => {
         await js(`(async()=>{
           const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
           const titles=()=>[...document.querySelectorAll('#work-list .work-row')].map(r=>r.querySelector('.item').firstChild.textContent);
+          collapsedWorks.delete('${works[1].id}');draw();
           assert(document.querySelector('.work-row[data-work="${works[1].id}"]').parentElement.querySelector('.work-tickets')?.textContent==='PROJ-4242','ticket next to the Work name');
           const search=$('work-search');
           search.value='proj-4242';search.dispatchEvent(new Event('input'));
@@ -165,7 +166,18 @@ const timer = setTimeout(() => {
           ${wait}
           const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
           const rows=()=>[...document.querySelectorAll('#work-list > .work-card > .work-row')];
+          const secondWork=()=>rows().find(row=>row.dataset.work==="${works[1].id}");
+          const workSurface=getComputedStyle(secondWork().parentElement).backgroundColor;
           for(const work of listing.works)collapsedWorks.add(work.id);draw();
+          const folded=secondWork();
+          assert(!folded.parentElement.classList.contains('active')&&getComputedStyle(folded.parentElement).backgroundColor===workSurface,'a folded inactive Work keeps its card surface');
+          const state=folded.querySelector('.work-state'),count=folded.querySelector('.work-task-count');
+          assert(state.offsetHeight&&count.offsetHeight&&state.textContent===t('진행 중')&&count.textContent===t('완료')+' 0/1','folded Works show status and task progress');
+          assert(!folded.querySelector('.work-tickets,.work-recent')&&state.getBoundingClientRect().top>=folded.querySelector('.item').getBoundingClientRect().bottom,'the compact second line is reserved for status and task progress');
+          const nav=$('navigation'),width=nav.style.width;
+          nav.style.width='155px';
+          assert(folded.scrollWidth<=folded.clientWidth&&state.offsetHeight&&count.offsetHeight,'folded details fit at minimum navigation width');
+          nav.style.width=width;
           const first=rows()[0],target=rows()[1], sourceId=first.dataset.work;
           const handle=first.querySelector('.item'), origin=handle.getBoundingClientRect(), rect=target.getBoundingClientRect();
           handle.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,clientX:origin.x+5,clientY:origin.y+5}));

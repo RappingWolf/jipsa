@@ -9647,11 +9647,24 @@ dialog p {
   margin-right: 2px;
 }
 
-.work-card:has(> .work-sessions) {
-  padding: 5px 0 8px;
-  margin: 6px 0 15px;
+.work-card {
+  padding: 5px 0 7px;
+  margin: 6px 0 9px;
   border-radius: 13px;
   background: var(--surface);
+}
+.work-card:has(> .work-sessions) {
+  padding-bottom: 8px;
+  margin-bottom: 15px;
+}
+.work-card:not(:has(> .work-sessions)):has(> .work-row > .selected) {
+  background: var(--selected);
+}
+.work-card > .work-row:has(> .item:hover:not(.selected)) {
+  background: var(--soft);
+}
+#navigation .work-row > .item.selected {
+  background: transparent !important;
 }
 .work-live {
   order: 0;
@@ -9677,7 +9690,8 @@ dialog p {
 .work-row > .fold {
   height: 34px;
 }
-.work-card:not(.active) :is(.work-meta, .work-add) {
+.work-card:not(.active) .work-add,
+.work-card:not(.active):has(> .work-sessions) .work-meta {
   display: none;
 }
 .work-meta {
@@ -9701,11 +9715,15 @@ dialog p {
   font-size: inherit;
   line-height: inherit;
 }
-.work-meta :is(.work-tickets, .work-task-count)::after {
+.work-meta :is(.work-tickets, .work-task-count):not(:last-child)::after {
   content: " ·";
+}
+.work-meta .work-state + .work-task-count::before {
+  content: "· ";
 }
 .work-card > .work-row > .item {
   display: -webkit-box;
+  background: transparent;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   white-space: normal;
@@ -10094,6 +10112,11 @@ button.nav-group-label:not([aria-expanded="false"])::before,
   background-color: transparent;
   color: var(--muted);
   font-size: var(--nav-detail);
+}
+@container navigation (max-width: 160px) {
+  .work-meta .work-state + .work-task-count::before {
+    content: none;
+  }
 }
 @container navigation (max-width: 245px) {
   .work-card > .work-row {
