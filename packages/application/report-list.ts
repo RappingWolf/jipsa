@@ -123,6 +123,10 @@ function rowIndex(body: ListBody, row: ReportRow) {
     )
       return row.index;
   }
+  return reportConflict();
+}
+
+export function reportConflict(): never {
   fail(
     "표가 바뀌어 저장하지 못했습니다. 입력한 내용이 있다면 복사한 뒤 Esc를 눌러 새 표를 확인하세요.",
     "CONFLICT",

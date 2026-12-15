@@ -770,6 +770,44 @@ const helpers = `
             "jipsa daily picture should hand the AI a PNG of the report as the person sees it: " +
               [png.readUInt32BE(16), png.readUInt32BE(20), png.length],
           );
+        const replaceReport = (from, title) => {
+          jipsa(from, "daily", "new");
+          jipsa(
+            from,
+            "daily",
+            "list",
+            "same",
+            "--title",
+            title,
+            "--column",
+            "티켓:text",
+            "--column",
+            "시간:input",
+            "--row",
+            "PROJ-1|h",
+            "--row",
+            "PROJ-2|h",
+          );
+        };
+        replaceReport(session, "이전 보고");
+        await js(`
+          q('#open-daily').click();
+          await refreshDaily(true);
+          const input=note('#glance','same').querySelector('.daily-input');
+          input.focus(); input.value='1.5'; input.dispatchEvent(new Event('input',{bubbles:true}));
+        `);
+        replaceReport(alone, "새 보고");
+        await js(`
+          await refreshDaily(true);
+          const draft=document.activeElement;
+          draft.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+          await wait(()=>!q('#alert').hidden&&q('#alert').textContent.includes('표가 바뀌어'),'saving across reports warns of a conflict');
+          assert(document.activeElement===draft&&draft.value==='1.5'&&!draft.readOnly,'the old answer stays available to copy');
+          draft.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+          await refreshDaily(true);
+          const latest=note('#glance','same');
+          assert(latest.textContent.includes('새 보고')&&latest.querySelector('.daily-input').value==='','Escape shows the new report without the previous answer');
+        `);
         console.log(
           JSON.stringify({
             result: "pass",

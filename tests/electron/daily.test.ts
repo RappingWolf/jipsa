@@ -13,8 +13,10 @@ import {
   reportRow,
 } from "../../packages/contracts";
 
-const rowOf = (daily: DailyReport, number: number) =>
-  reportRow(daily.read().notes[0], number);
+const rowOf = (daily: DailyReport, number: number) => {
+  const { written, notes } = daily.read();
+  return { ...reportRow(notes[0], number), written };
+};
 
 test("the daily report holds post-its of three kinds in the order written, the AI changes rows and places by ID, the person orders the page and the side panel separately, and a new report keeps the places of reused IDs", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-daily-")),
@@ -590,6 +592,50 @@ test("the person types a value into a list row's input column, the value keeps i
   } finally {
     repo.close();
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("daily new rejects edits and checks from the previous report even when its writer, list and clock are reused", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-new-report-")),
+    repo = new SqliteRepository(join(dir, "work.db")),
+    daily = new DailyReport(repo);
+  const now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const start = (writer: string) => {
+    daily.start("codex", writer);
+    daily.put(
+      "codex",
+      "list",
+      "time",
+      {
+        title: "Time",
+        body: daily.list(
+          ["Task:text", "Hours:input"],
+          ["A|h"],
+          undefined,
+          null,
+        ),
+      },
+      {},
+      writer,
+    );
+  };
+  try {
+    start("first");
+    for (const writer of ["first", "second"]) {
+      const old = rowOf(daily, 1);
+      start(writer);
+      assert.throws(() => daily.enter("time", old, "2"), { code: "CONFLICT" });
+      assert.throws(() => daily.check("time", old, true), { code: "CONFLICT" });
+      const note = daily.read().notes[0];
+      assert.deepEqual(note.entered, {});
+      assert.deepEqual(note.done, {});
+      daily.enter("time", rowOf(daily, 1), "1");
+      assert.equal(daily.read().notes[0].entered[1].value, "1");
+    }
+  } finally {
+    repo.close();
+    removeTemp(dir);
   }
 });
 
