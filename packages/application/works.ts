@@ -47,6 +47,11 @@ export function namedWork(repo: Repository, value: unknown) {
     );
   return found[0];
 }
+export function pickableWork(work: Data) {
+  if (!workStatusRules[work.status as WorkStatus].pickable)
+    fail("완료된 업무는 고를 수 없습니다. 다른 업무를 고르세요", "WORK_DONE");
+  return work;
+}
 export class Works {
   constructor(
     protected repo: Repository,
@@ -201,7 +206,7 @@ export class Works {
       const latest = this.session(id),
         now = Date.now() / 1000;
       expectVersion(latest.version, version);
-      const work = workId === null ? null : this.work(workId);
+      const work = workId === null ? null : pickableWork(this.work(workId));
       if ((latest.work_id || null) === (work?.id ?? null))
         fail(work ? "이미 이 업무의 대화입니다" : "업무가 없는 대화입니다");
       this.repo.update(

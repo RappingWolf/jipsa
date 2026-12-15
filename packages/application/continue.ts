@@ -4,7 +4,7 @@ import { sendDocument } from "./document-send";
 import { validatePromptText } from "./prompt-text";
 import { DocumentRepository, Repository } from "./ports";
 import { WorkTasks } from "./work-tasks";
-import { namedWork } from "./works";
+import { namedWork, pickableWork } from "./works";
 import { sentWithParent, taskLink } from "../tasks";
 import { Workspace } from "./workspace";
 
@@ -18,7 +18,7 @@ export function continueInWork(
   confirmed?: unknown,
 ) {
   validatePromptText(summary);
-  const target = namedWork(repo, to);
+  const target = pickableWork(namedWork(repo, to));
   if (target.id === source.work_id) fail("이 업무가 아닌 다른 업무를 고르세요");
   return repo.transaction(() => {
     const board = new WorkTasks(repo),

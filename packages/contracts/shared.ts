@@ -1401,6 +1401,8 @@ export const translations: Record<string, string> = {
   "넘긴 Task는 다시 열지 않습니다. 받은 업무의 Task에서 이어 가세요":
     "A Task that was sent is not opened again. Continue on the Task in the Work that received it",
   "같은 업무로는 넘기지 않습니다": "Cannot send to the same Work",
+  "완료된 업무는 고를 수 없습니다. 다른 업무를 고르세요":
+    "A done Work cannot be chosen. Choose another Work",
   "완료 조건의 답": "Acceptance criteria answer",
   "어딜 보면 알 수 있는지를 적으세요": "Write where to look",
   "답을 적으세요": "Write an answer",

@@ -18,7 +18,7 @@ import {
   WorkTask,
 } from "../tasks";
 import { documentLink } from "../documents";
-import { namedWork } from "./works";
+import { namedWork, pickableWork } from "./works";
 import { TaskNotes } from "./task-notes";
 
 export class WorkTasks extends TaskNotes {
@@ -148,7 +148,7 @@ export class WorkTasks extends TaskNotes {
   link(work: string, number: unknown, to: unknown, other: unknown, add = true) {
     return this.repo.transaction(() => {
       const here = this.read(work, number),
-        target = namedWork(this.repo, to);
+        target = pickableWork(namedWork(this.repo, to));
       if (target.id === work)
         fail("같은 업무의 카드는 task note N --related M으로 붙이세요");
       const there = this.read(target.id, other);
