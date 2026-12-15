@@ -116,6 +116,16 @@ const helpers = `
           await wait(()=>selected===${JSON.stringify(here)}&&!q('#notices').matches(':popover-open')&&q('#glance').hidden,'pressing a notice goes to its conversation, also from the weekly report, and closes the list');
           await wait(async()=>(await rpc('notice_list',{keep:7,max:100})).notices.every(n=>n.read)&&q('#notices-count').textContent==='','and marks it read');
         `);
+        await js(`document.hasFocus=()=>true;await refreshNotices();`);
+        notify(here, "보고 있던 대화의 AI가 남긴 알림");
+        await js(`
+          await refreshNotices();
+          await wait(()=>q('#notices-count').textContent==='1'&&slip().some(n=>n.textContent.includes('보고 있던 대화의 AI가 남긴 알림')),'a notice the AI leaves from the conversation the person is looking at still raises the count and shows a slip');
+          const mine=(await rpc('notice_list',{keep:7,max:100})).notices.find(n=>n.text==='보고 있던 대화의 AI가 남긴 알림');
+          assert(!mine.read,'it stays unread');
+          await rpc('notice_read',{id:mine.id});delete document.hasFocus;await refreshNotices();
+          await wait(()=>q('#notices-count').textContent===''&&!slip().length,'the check leaves nothing unread and its slip goes away');
+        `);
         await js(
           `setting('slip').value='0';setting('slip').dispatchEvent(new Event('change'));`,
         );
@@ -132,18 +142,18 @@ const helpers = `
           await wait(()=>!q('#glance').hidden,'the weekly report is open again');
           await refreshNotices();
           q('#notices-open').click();
-          await wait(()=>rows().length===5,'the list shows the notice of the conversation left open too');
+          await wait(()=>rows().length===6,'the list shows the notice of the conversation left open too');
           rows().find(r=>r.textContent.includes('정산 조사 끝')).click();
           await wait(()=>selected===${JSON.stringify(there)}&&!q('#notices').matches(':popover-open'),'pressing a notice of another conversation goes there');
           const left=(await rpc('notice_list',{keep:7,max:100})).notices;
           assert(left.find(n=>n.text==='정산 조사 끝').read&&!left.find(n=>n.text==='보던 대화에 온 답').read,'pressing a notice marks that notice read, not the unread ones of the conversation that was open');
           await selectSession(${JSON.stringify(here)});
           q('#notices-open').click();
-          await wait(()=>rows().length===5);
+          await wait(()=>rows().length===6);
           q('#notices-read-all').click();
           await wait(()=>q('#notices-count').textContent===''&&rows().every(r=>r.matches('.notice-row'))&&q('#notices-read-all').hidden,'"모두 읽기" marks every notice read');
           setting('keep').value='1';setting('keep').dispatchEvent(new Event('change'));
-          await wait(()=>rows().length===4&&!rows().some(r=>r.textContent.includes('사흘 전')),'keeping one day drops the notice from three days ago');
+          await wait(()=>rows().length===5&&!rows().some(r=>r.textContent.includes('사흘 전')),'keeping one day drops the notice from three days ago');
           assert(localStorage.getItem('jipsa.notices.keep')==='1','the choice is remembered');
           setting('auto').value='0';setting('auto').dispatchEvent(new Event('change'));
           assert(localStorage.getItem('jipsa.notices.auto')==='0','leaving notices automatically can be turned off');

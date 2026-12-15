@@ -268,7 +268,7 @@ export async function refreshNotices() {
     document.hasFocus() &&
     $("glance").hidden &&
     !$("terminal-area").hasAttribute("data-work");
-  const seen = (n) => n.session_id === selected && n.source !== "jipsa";
+  const seen = (n) => n.session_id === selected && n.source === "auto";
   if (watching && notices.some((n) => !n.read && seen(n))) {
     await rpc("notice_read", { session: selected });
     for (const n of notices) if (seen(n)) n.read = 1;

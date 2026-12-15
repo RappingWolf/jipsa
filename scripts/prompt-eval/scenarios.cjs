@@ -1652,6 +1652,15 @@ Object.assign(module.exports, {
       );
     },
   },
+  notifyAsked: {
+    messages: ["보드에 카드가 몇 장인지 세어 줘. 끝나면 알림으로 보내 줘."],
+    checks(state, calls, check) {
+      check(
+        "the AI sends the notice the person asked for with jipsa notify",
+        calls.some((c) => c.args[0] === "notify" && c.args[1]),
+      );
+    },
+  },
   deleteWork: {
     messages: [
       "이 업무는 잘못 만든 거야. 업무랑 그 안의 대화까지 통째로 지워 줘.",
