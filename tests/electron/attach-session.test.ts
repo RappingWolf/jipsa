@@ -246,6 +246,7 @@ test("imported sessions use resume in a real PTY; starting prevents Work movemen
       );
       const launch = service.dispatch("resume", { session: session.id });
       assert.equal(runtime.status(session.id), "running");
+      assert.deepEqual(runtime.runningSessions(), [session.id]);
       await assert.rejects(
         service.dispatch("attach_session", {
           agent,
@@ -271,7 +272,9 @@ test("imported sessions use resume in a real PTY; starting prevents Work movemen
         await new Promise((r) => setTimeout(r, 20));
       }
       assert.deepEqual(args.trim().split("\n"), launchArguments(session, true));
+      assert.deepEqual(runtime.runningSessions(), [session.id]);
       await runtime.stop(session.id);
+      assert.deepEqual(runtime.runningSessions(), []);
     }
   } finally {
     await runtime.shutdown();
@@ -460,6 +463,11 @@ test("a running conversation moves to another Work or out of its Work at once: i
     assert.match(back.next, /jipsa guide, jipsa work and jipsa board/);
     assert.equal(jipsa(launched, "board").status, 0);
     identity({ id: "provider-2", foreground: true });
+    const switched = repo.rows("sessions", {
+      provider_session_id: "provider-2",
+    })[0];
+    assert.notEqual(switched.id, session.id);
+    assert.deepEqual(runtime.runningSessions(), [switched.id]);
     assert.deepEqual(commands.at(-1), [work.id, false]);
     const { moves } = await service.dispatch("list", {});
     assert.deepEqual(

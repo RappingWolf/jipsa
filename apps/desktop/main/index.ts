@@ -167,11 +167,7 @@ async function start() {
   } catch {}
   const lastOpen = new LastOpen(
     join(dataDir, "last-open.json"),
-    () =>
-      repo
-        .rows("sessions")
-        .filter((s) => runtime.status(s.id) === "running")
-        .map((s) => s.id),
+    () => runtime.runningSessions(),
     10000,
   );
   const runtime = new AgentRuntime(
@@ -890,7 +886,7 @@ async function start() {
     window?.focus();
   });
   const coordinator = new CloseCoordinator(
-    () => runtime.count(),
+    () => runtime.runningSessions().length,
     async (count) => {
       const result = await dialog.showMessageBox(window!, {
         type: "question",
