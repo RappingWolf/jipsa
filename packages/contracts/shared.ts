@@ -595,6 +595,7 @@ export const translations: Record<string, string> = {
   "내가 입력": "Typed by me",
   넘기기: "Pass on",
   입력한: "typed",
+  묻기: "Ask",
   "보고를 쓴 대화 입력칸에 넣음 · Enter는 직접":
     "Goes into the input of the conversation that wrote the report · press Enter yourself",
   "넣을 대화가 없습니다": "The conversation to put it in is gone",

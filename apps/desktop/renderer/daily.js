@@ -64,6 +64,10 @@ function dailyPlace(note) {
     enter: (row, value) =>
       rpc("daily_enter", { id: note.id, row, value }).then(show),
     hint: t("보고를 쓴 대화 입력칸에 넣음 · Enter는 직접"),
+    about: languageText(
+      `당일 보고 '${note.title}'`,
+      `the daily report post-it '${note.title}'`,
+    ),
     pass: languageText(
       `당일 보고 '${note.title}' 포스트잇에 입력한 값을 ${cliName} daily로 읽고 처리해 주세요.`,
       `Read what I typed in the '${note.title}' post-it of the daily report with ${cliName} daily and handle it.`,

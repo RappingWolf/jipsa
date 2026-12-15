@@ -1,5 +1,5 @@
 import { button, element, error, listing } from "./common.js";
-import { t } from "./i18n.js";
+import { languageText, t } from "./i18n.js";
 import { openLink } from "./links.js";
 import { insertIntoConversation } from "./macros/index.js";
 import { memoText } from "./memos/index.js";
@@ -67,6 +67,31 @@ function inputCell(note, number, hint, place) {
   };
   node.append(box);
   return node;
+}
+export function rowQuestion(about, note, cells) {
+  const shown = cells
+    .filter((value, index) => value && note.columns[index].type !== "input")
+    .join(" · ");
+  return languageText(
+    `${about}의 이 줄이 무엇인지 설명해 주세요: ${shown}`,
+    `Explain what this row of ${about} is: ${shown}`,
+  );
+}
+function askButton(label, place, question) {
+  const session = listing.sessions.find((s) => s.id === place.session);
+  return session
+    ? button(
+        label,
+        () =>
+          insertIntoConversation(
+            session.work_id || null,
+            session.id,
+            session.runtime === "running",
+            question,
+          ),
+        "daily-ask",
+      )
+    : null;
 }
 function passOn(note, place, body) {
   const boxes = () => [...body.querySelectorAll(".daily-input")],
@@ -141,8 +166,14 @@ export function reportListBody(note, side, place) {
             : cell(value, note.columns[index].type, place.session),
         ),
         at = note.done[number + 1],
-        toggle = () => place.check(number + 1, !at).catch(error);
+        toggle = () => place.check(number + 1, !at).catch(error),
+        asked = askButton(
+          t("묻기"),
+          place,
+          rowQuestion(place.about, note, cells),
+        );
       nodes[0].prepend(button(at ? "✓" : "", toggle, "daily-check"));
+      if (asked && !side) nodes[0].children[0].after(asked);
       if (at) {
         const by = element(
           "small",
@@ -179,6 +210,7 @@ export function reportListBody(note, side, place) {
           line.append(node);
         else if (cells[index]) rest.append(node);
       });
+      if (asked) line.append(asked);
       row.append(line, ...(rest.childElementCount ? [rest] : []));
       return row;
     }),

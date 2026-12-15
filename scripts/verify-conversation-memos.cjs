@@ -315,6 +315,18 @@ const helpers = `
             const sheet=paper('긴 표'),list=sheet.querySelector('.daily-list').getBoundingClientRect(),pass=sheet.querySelector('.daily-pass').getBoundingClientRect(),room=document.getElementById('conversation-memos').getBoundingClientRect();
             const shown=sheet.querySelector('.daily-list');assert(shown.scrollHeight>shown.clientHeight&&pass.bottom<=room.bottom+1&&pass.top>=list.top&&pass.bottom<=list.bottom+1,'a long table scrolls inside the memo and pass on stays in view: room '+room.bottom+' pass '+pass.bottom+' list '+list.bottom+' scroll '+shown.scrollHeight+'/'+shown.clientHeight);
             await rpc('memo_delete',{id:long.id});await wait(()=>!paper('긴 표'),'the long table memo can be removed');}
+          {const m=(await rpc('memo_save',{content:'묻기 표',session_id:selected,list:{columns:[{name:'항목',type:'text'},{name:'제안',type:'text'},{name:'답',type:'input'}],rows:[['첫 줄','그대로','h'],['둘째 줄','닫기','h']],show:null,doc:null}})).note;
+            await refreshMemos();await wait(()=>paper('묻기 표')?.querySelectorAll('.daily-ask').length===2,'each row of a table has an ask button');
+            assert(getComputedStyle(paper('묻기 표').querySelector('.daily-ask')).visibility==='hidden','the ask button shows only when the pointer is on the row');
+            const {rowQuestion}=await import('./report-list.js'),list=(await rpc('memo_list')).notes.find(n=>n.id===m.id).list;
+            const question=rowQuestion("메모 '묻기 표'",list,list.rows[1]);
+            assert(question.includes("메모 '묻기 표'")&&question.endsWith('둘째 줄 · 닫기'),'the question names the memo and carries that row without the input hint: '+question);
+            const realRpc=window.rpc,held=[];window.rpc=(action,data)=>{if(action!=='launch')return realRpc(action,data);held.push(data.session);return Promise.reject(Error('held for the check'))};
+            paper('묻기 표').querySelectorAll('.daily-ask')[1].click();
+            await wait(()=>held.length===1,'asking about a row opens the conversation the memo belongs to');
+            window.rpc=realRpc;$('alert').hidden=true;
+            assert(held[0]===selected,'the question goes to the conversation the memo belongs to');
+            await rpc('memo_delete',{id:m.id});await wait(()=>!paper('묻기 표'),'the ask test memo is removed');}
         `);
         await js(`
           await refreshMemos();

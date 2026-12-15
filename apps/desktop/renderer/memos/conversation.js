@@ -54,6 +54,7 @@ function memoPlace(note) {
     check: (row, done) => write("memo_check", { row, done }),
     enter: (row, value) => write("memo_enter", { row, value }),
     hint: t("이 대화 입력칸에 넣음 · Enter는 직접"),
+    about: languageText(`메모 '${title}'`, `the memo '${title}'`),
     pass: languageText(
       `메모 '${title}'에 입력한 값을 ${cliName} memo list로 읽고 처리해 주세요.`,
       `Read what I typed in the memo '${title}' with ${cliName} memo list and handle it.`,
