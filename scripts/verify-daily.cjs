@@ -789,6 +789,11 @@ const helpers = `
             "PROJ-2|h",
           );
         };
+        win.webContents.debugger.attach("1.3");
+        await win.webContents.debugger.sendCommand(
+          "Emulation.setFocusEmulationEnabled",
+          { enabled: true },
+        );
         replaceReport(session, "이전 보고");
         await js(`
           q('#open-daily').click();
@@ -807,6 +812,14 @@ const helpers = `
           await refreshDaily(true);
           const latest=note('#glance','same');
           assert(latest.textContent.includes('새 보고')&&latest.querySelector('.daily-input').value==='','Escape shows the new report without the previous answer');
+          const first=latest.querySelector('.daily-input'),check=latest.querySelectorAll('.daily-check')[1];
+          first.focus();first.value='2';first.dispatchEvent(new Event('input',{bubbles:true}));
+          check.focus();
+          await wait(()=>first.defaultValue==='2'&&!first.readOnly,'leaving the input saves the answer');
+          await refreshDaily(true);
+          assert(check.isConnected&&document.activeElement===check,'a save between press and release or after Tab must keep the focused control');
+          check.click();
+          await wait(()=>note('#glance','same').querySelectorAll('.daily-check')[1].textContent==='✓','one click checks the next row');
         `);
         console.log(
           JSON.stringify({

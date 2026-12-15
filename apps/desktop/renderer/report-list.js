@@ -38,7 +38,12 @@ function cell(value, type, session) {
   } else memoText(node, value, session);
   return node;
 }
+// A blur save can finish between mousedown and click, or just after Tab.
+const nextControls = new WeakSet();
+let saving = 0;
 export const typingInList = () =>
+  saving > 0 ||
+  nextControls.has(document.activeElement) ||
   !!document.activeElement?.classList.contains("daily-input");
 function inputCell(note, number, hint, place, saves) {
   const node = element("span", undefined, "daily-cell"),
@@ -55,8 +60,14 @@ function inputCell(note, number, hint, place, saves) {
   const save = () => {
     if (pending || box.value === box.defaultValue) return pending;
     box.readOnly = true;
+    saving++;
     pending = place
       .enter(reportRow(note, number), box.value)
+      .finally(() => {
+        saving--;
+        pending = undefined;
+        box.readOnly = false;
+      })
       .then(
         (updated) => {
           box.defaultValue = box.value = box.value.trim();
@@ -68,15 +79,15 @@ function inputCell(note, number, hint, place, saves) {
           box.focus();
           throw cause;
         },
-      )
-      .finally(() => {
-        pending = undefined;
-        box.readOnly = false;
-      });
+      );
     return pending;
   };
   saves.push(save);
-  box.onblur = () => save()?.catch(error);
+  box.onblur = ({ relatedTarget }) => {
+    if (relatedTarget?.closest?.(".daily-list button"))
+      nextControls.add(relatedTarget);
+    save()?.catch(error);
+  };
   box.onkeydown = (event) => {
     if (event.isComposing || box.readOnly) return;
     if (event.key === "Escape") {
@@ -156,6 +167,14 @@ function passOn(note, place, body, saves) {
 export function reportListBody(note, side, place) {
   const body = element("div", undefined, "daily-list"),
     saves = [];
+  body.addEventListener("focusout", (event) =>
+    nextControls.delete(event.target),
+  );
+  body.addEventListener(
+    "click",
+    () => nextControls.delete(document.activeElement),
+    true,
+  );
   body.style.setProperty(
     "--columns",
     note.columns

@@ -307,9 +307,12 @@ const helpers = `
             pass().click();
             await wait(async()=>(await saved('시간을 적어')).list.entered[2]?.value==='이건 다른'&&held.length,'pass on saves a value typed without Enter before it passes on');
             window.rpc=realRpc;$('alert').hidden=true;
-            box().focus();box().value='2';box().dispatchEvent(new Event('input',{bubbles:true}));box().blur();
-            await wait(async()=>(await saved('시간을 적어')).list.entered[2]?.value==='2','leaving the box saves what was typed without Enter');}
-          table().querySelector('.daily-check').click();
+            const check=table().querySelector('.daily-check');
+            box().focus();box().value='2';box().dispatchEvent(new Event('input',{bubbles:true}));check.focus();
+            await wait(async()=>(await saved('시간을 적어')).list.entered[2]?.value==='2','leaving the box saves what was typed without Enter');
+            await refreshMemos();
+            assert(check.isConnected&&document.activeElement===check,'the next control keeps focus while the memo table saves');
+            check.click();}
           await wait(async()=>(await saved('시간을 적어')).list.done[1],'checking a row is kept on the memo');
           box().focus();box().value='unsaved';
           const latest=await saved('시간을 적어');
