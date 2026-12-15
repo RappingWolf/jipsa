@@ -4,14 +4,19 @@ import { menuAt } from "../menu-at.js";
 import { navigationAction } from "../navigation.js";
 import { cardWords, linkPatterns, openLink } from "../links.js";
 import { fileLocation, terminalLinkKey } from "../packages/terminal/shared.js";
-import { linkEnd } from "../packages/documents/shared.js";
+import { isHtmlDocument, linkEnd } from "../packages/documents/shared.js";
 import {
   jipsaLinkStart,
   jipsaLinkWhole,
 } from "../packages/contracts/shared.js";
 
-export function activateTerminalLink(event, uri, sid, before = "") {
-  if (terminalLinkKey(event)) openLink(uri, sid, before);
+export function activateTerminalLink(event, uri, sid, before = "", fragment) {
+  if (!terminalLinkKey(event)) return;
+  if (!fragment) return openLink(uri, sid, before);
+  window.jipsa
+    .linkTarget(uri, sid, fragment)
+    .then(({ path }) => openLink(path, sid))
+    .catch(error);
 }
 
 function* quotedTargets(text) {
@@ -160,16 +165,21 @@ function quotedAcross(term, top, bottom, above, below, prefix) {
 
 function openPathAcross(above, tail) {
   const path = /(?:^|\s)open\s+(\S+)$/.exec(above)?.[1];
-  return (
-    path &&
-    !linkPatterns.openingQuote.test(path) &&
-    !linkPatterns.addressStart.test(path) &&
-    linkPatterns.trailingPath.test(path) &&
-    !fileEnding.test(path) &&
-    /^[\p{L}\p{N}_.-][\p{L}\p{N}_.\\/-]*$/u.test(tail) &&
-    !/^\.\.?[\\/]/.test(tail) &&
-    fileEnding.test(tail)
-  );
+  if (
+    !path ||
+    linkPatterns.openingQuote.test(path) ||
+    linkPatterns.addressStart.test(path) ||
+    !linkPatterns.trailingPath.test(path) ||
+    !/^[\\/]?[\p{L}\p{N}_.-][\p{L}\p{N}_.\\/-]*$/u.test(tail) ||
+    /^\.{1,2}[\\/]/.test(tail) ||
+    (/[\\/]$/.test(path) && /^[\\/]/.test(tail))
+  )
+    return false;
+  // A leading dot in a folder name is not a file extension.
+  const name = path.split(/[\\/]/).at(-1);
+  if (fileEnding.test(name.slice(1)))
+    return /^[a-z]+$/i.test(tail) && isHtmlDocument(path + tail);
+  return fileEnding.test(path + tail);
 }
 
 // A CLI may insert newlines before the right edge, and xterm may reflow
@@ -292,16 +302,31 @@ export let terminalLinksForLine = (term, lineNumber, sid) => {
       start: cells[from].start,
       end: cells[to - 1].end,
     };
-    return range.start.y <= lineNumber && range.end.y >= lineNumber
-      ? [
-          {
-            text: match.text,
-            range,
-            activate: (event, uri) =>
-              activateTerminalLink(event, uri, sid, text.slice(0, match.index)),
-          },
-        ]
-      : [];
+    if (range.start.y > lineNumber || range.end.y < lineNumber) return [];
+    // A slash at a CLI break can start a separate absolute path. Keep the
+    // clicked fragment as a fallback without probing files during paint.
+    const split = from > match.index ? from : to,
+      fragment =
+        indents.size &&
+        /[\\/]/.test(text[split]) &&
+        /(?:^|\s)open\s+$/.test(text.slice(0, match.index))
+          ? text.slice(from, to)
+          : undefined;
+    return [
+      {
+        text: match.text,
+        range,
+        fragment,
+        activate: (event, uri) =>
+          activateTerminalLink(
+            event,
+            uri,
+            sid,
+            text.slice(0, match.index),
+            fragment,
+          ),
+      },
+    ];
   });
 };
 
@@ -404,8 +429,9 @@ export function terminalLinkMenu(term, sid) {
       return menuAt(menu, event);
     }
     window.jipsa
-      .linkTarget(link.text, sid)
+      .linkTarget(link.text, sid, link.fragment)
       .then(({ path, folder }) => {
+        if (link.fragment) link.text = path;
         const finder = mac ? "Finder" : "탐색기";
         if (folder)
           action(finder + "에서 열기", () =>

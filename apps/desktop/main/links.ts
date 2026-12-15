@@ -13,6 +13,7 @@ const wslShare = (path: string) =>
 export function terminalLinkTarget(
   uri: string,
   cwd?: string,
+  fragment?: string,
 ): { url: string } | { path: string; reveal: boolean } {
   const beside = (path: string) =>
     !!wslShare(path) && wslShare(path) === wslShare((cwd ?? "") + "\\");
@@ -54,8 +55,10 @@ export function terminalLinkTarget(
   }
   if (!existsSync(path))
     path = path.replace(new RegExp(fileLocation + "$"), "");
-  if (!existsSync(path))
+  if (!existsSync(path)) {
+    if (fragment) return terminalLinkTarget(fragment, cwd);
     return fail("파일이나 폴더를 찾을 수 없습니다: " + path, "NOT_FOUND");
+  }
   const stat = statSync(path);
   if (!stat.isFile() && !stat.isDirectory())
     return fail("파일이나 폴더가 아닙니다");

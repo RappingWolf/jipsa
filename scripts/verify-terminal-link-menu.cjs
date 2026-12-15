@@ -352,6 +352,35 @@ async function finish(error) {
             );
           }
         }
+        for (const [tail, expected] of [
+          ["/plan.md", [quoted, quoted]],
+          [file, [path.dirname(quoted), file]],
+        ]) {
+          const rows = ["  open docs/report0194", "  " + tail];
+          await js(
+            `await new Promise(done => terminal.write(${JSON.stringify("\x1b[2J\x1b[H" + rows.join("\r\n"))}, done))`,
+          );
+          for (const [i, row] of rows.entries()) {
+            const at = await js(`return spot(${JSON.stringify(row)}, 10)`);
+            const actions =
+              expected[i] === path.dirname(quoted) ? revealed : opened;
+            const before = actions.length;
+            await press(at, "left", ["meta"]);
+            check(
+              actions[before] === expected[i],
+              "open the same path as copy",
+              { row, tail, last: actions.at(-1), expected: expected[i] },
+            );
+            const count = await js("return copied.length");
+            await press(at);
+            await choose("경로 복사");
+            check(
+              (await js(`return copied[${count}]`)) === expected[i],
+              "a slash can continue a file or begin a separate absolute path",
+              row,
+            );
+          }
+        }
         result.quoted_path = true;
         result.quote_pairs = pairs.length;
 

@@ -794,16 +794,20 @@ async function start() {
       return { path: saveAttachment(sid, image.toPNG(), "png") };
     },
   );
-  ipcMain.handle("jipsa:link-target", (event, uri: string, sid?: string) => {
-    valid(event);
-    const target = terminalLinkTarget(
-      uri,
-      sid ? service.session(sid).cwd : undefined,
-    );
-    return "url" in target
-      ? target
-      : { path: target.path, folder: statSync(target.path).isDirectory() };
-  });
+  ipcMain.handle(
+    "jipsa:link-target",
+    (event, uri: string, sid?: string, fragment?: string) => {
+      valid(event);
+      const target = terminalLinkTarget(
+        uri,
+        sid ? service.session(sid).cwd : undefined,
+        fragment,
+      );
+      return "url" in target
+        ? target
+        : { path: target.path, folder: statSync(target.path).isDirectory() };
+    },
+  );
   ipcMain.handle(
     "jipsa:open",
     async (event, uri: string, sid?: string, reveal?: boolean) => {

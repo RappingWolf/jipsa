@@ -231,6 +231,14 @@ app.whenReady().then(async () => {
       for (const [x,y] of [[12,1],[5,2],[firstRow.length + 1,1],[4,2]]) await clickCell(x,y,true);
       assert(JSON.stringify(opened.slice(openedBefore)) === JSON.stringify([target,target]), 'both fragments open the file and the blank cells do not');
       const report = folder + '/2026-12-14-response-field-audit.html';
+      const absolute = '/Users/example/.jipsa/work' + report;
+      term.resize(150,12);
+      for (let cut=1;cut<absolute.length;cut++) {
+        term.reset();
+        await write('  open ' + absolute.slice(0,cut) + '\\r\\n  ' + absolute.slice(cut) + '\\r\\n');
+        const parts = links();
+        assert(parts.length===2 && parts.every(link=>link.text===absolute), 'bare path broken at character ' + cut + ': ' + JSON.stringify(parts.map(l=>l.text)));
+      }
       const start = '  open ' + report.slice(0, report.indexOf('e-field'));
       for (const indent of ['  ', '']) {
         term.reset();
