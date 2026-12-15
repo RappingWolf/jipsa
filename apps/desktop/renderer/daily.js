@@ -59,10 +59,9 @@ function when(value) {
 function dailyPlace(note) {
   return {
     session: report.writer,
-    check: (row, done) =>
-      rpc("daily_check", { id: note.id, row, done }).then(show),
-    enter: (row, value) =>
-      rpc("daily_enter", { id: note.id, row, value }).then(show),
+    show,
+    check: (row, done) => rpc("daily_check", { id: note.id, row, done }),
+    enter: (row, value) => rpc("daily_enter", { id: note.id, row, value }),
     hint: t("보고를 쓴 대화 입력칸에 넣음 · Enter는 직접"),
     about: languageText(
       `당일 보고 '${note.title}'`,

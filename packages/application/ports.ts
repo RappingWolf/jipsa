@@ -1,4 +1,5 @@
 import { Data, fail } from "../contracts";
+import type { WorkTask } from "../tasks";
 import {
   type DocumentSendMode,
   documentStates,
@@ -26,6 +27,7 @@ export type Table = (typeof repositoryTables)[number];
 export interface Repository {
   transaction<T>(run: () => T): T;
   rows(table: Table, filter?: Data): Data[];
+  taskStates(work: string): Pick<WorkTask, "status" | "kind">[];
   insert(table: Table, row: Data): void;
   update(table: Table, filter: Data, patch: Data): void;
   delete(table: Table, filter: Data): void;

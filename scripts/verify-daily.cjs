@@ -33,7 +33,11 @@ const helpers = `
 (async () => {
   const { SqliteRepository } = require("../dist/packages/persistence");
   const { Workspace, WorkTasks } = require("../dist/packages/application");
-  const { dailyMarkers } = require("../dist/packages/contracts");
+  const {
+    dailyMarkers,
+    reportCellRules,
+    reportCells,
+  } = require("../dist/packages/contracts");
   const repo = new SqliteRepository(join(dataDir, "work.db"));
   const space = new Workspace(repo);
   const make = async (title) =>
@@ -349,24 +353,27 @@ const helpers = `
           throw Error(
             "daily new should list the previous IDs in page order: " + before,
           );
-        jipsa(
-          alone,
-          "daily",
-          "list",
-          "hours",
-          "--title",
-          "시간",
-          "--column",
-          "티켓:text",
-          "--column",
-          "시간:input",
-          "--row",
-          "PROJ-1 12-10|h",
-          "--row",
-          "PROJ-2 12-10|h",
-        );
-        await js(`
-          q('#open-daily').click();
+        for (const kind of reportCells.filter(
+          (k) => reportCellRules[k].display === "input",
+        )) {
+          jipsa(
+            alone,
+            "daily",
+            "list",
+            "hours",
+            "--title",
+            "시간",
+            "--column",
+            "티켓:text",
+            "--column",
+            "시간:" + kind,
+            "--row",
+            "PROJ-1 12-10|h",
+            "--row",
+            "PROJ-2 12-10|h",
+          );
+          await js(`
+          if(q('#glance').hidden||q('#glance').dataset.mode!=='daily')q('#open-daily').click();
           await refreshDaily(true);
           await wait(()=>note('#glance','hours')?.querySelectorAll('.daily-input').length===2,'an input column draws a box in each row');
           assert(note('#glance','hours').querySelectorAll('.daily-row:not(.daily-columns) .daily-ask').length===2,'each row of a daily list can be asked about');
@@ -384,12 +391,62 @@ const helpers = `
           assert(!pass().disabled&&/1$/.test(pass().textContent),'pass on counts the typed row: '+pass().textContent);
           assert(new XMLSerializer().serializeToString(note('#glance','hours')).includes('value="1.5"'),'the picture the AI takes of the daily report carries the typed value, not only the hint');
         `);
-        if (
-          jipsa(alone, "daily").notes.find((n) => n.id === "hours").entered[2]
-            .value !== "1.5"
-        )
-          throw Error("jipsa daily should show the AI what the person typed");
-        jipsa(alone, "daily", "remove", "hours");
+          if (
+            jipsa(alone, "daily").notes.find((n) => n.id === "hours").entered[2]
+              .value !== "1.5"
+          )
+            throw Error("jipsa daily should show the AI what the person typed");
+          await js(`
+            const input=note('#glance','hours').querySelector('.daily-input');
+            input.focus();input.value='3';
+          `);
+          jipsa(
+            alone,
+            "daily",
+            "list",
+            "hours",
+            "--title",
+            "시간",
+            "--column",
+            "티켓:text",
+            "--column",
+            "시간:" + kind,
+            "--row",
+            "PROJ-2 12-10|h",
+            "--row",
+            "PROJ-1 12-10|h",
+          );
+          await js(`
+            await refreshDaily(true);
+            const box=document.activeElement,inputs=()=>note('#glance','hours').querySelectorAll('.daily-input');
+            assert(box===inputs()[0]&&box.closest('.daily-row').textContent.includes('PROJ-1'),'the original row stays visible while typing');
+            box.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+            await wait(()=>inputs()[1]?.value==='3'&&inputs()[0]?.value==='1.5','the typed answer follows its ticket, preserving the other answer');
+          `);
+          jipsa(
+            alone,
+            "daily",
+            "row",
+            "hours",
+            "--remove",
+            "1",
+            "--remove",
+            "1",
+          );
+          const left = jipsa(alone, "daily").notes.find(
+            (n) => n.id === "hours",
+          );
+          if (
+            left.rows.length !== 1 ||
+            left.rows[0][0] !== "PROJ-1 12-10" ||
+            left.entered[1]?.value !== "3"
+          )
+            throw Error(
+              "a repeated removal names one row, and leaves the next answer intact",
+            );
+          jipsa(alone, "daily", "remove", "hours");
+        }
+
         jipsa(
           session,
           "daily",

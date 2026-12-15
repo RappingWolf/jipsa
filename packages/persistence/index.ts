@@ -107,6 +107,9 @@ export class SqliteRepository
                 this.db.exec(`PRAGMA user_version=${version}`);
               }
           });
+        this.db.exec(
+          "CREATE INDEX IF NOT EXISTS work_document_list ON work_documents (work_id, kind, document_id, version DESC, name, sha256, bases, created);",
+        );
       } catch (error) {
         this.db.close();
         throw error;
@@ -261,6 +264,11 @@ export class SqliteRepository
       .prepare(`SELECT * FROM ${table}${this.where(filter)}`)
       .all(...this.values(filter))
       .map((r) => ({ ...r }));
+  }
+  taskStates(work: string) {
+    return this.db
+      .prepare("SELECT status, kind FROM work_tasks WHERE work_id=?")
+      .all(work) as ReturnType<Repository["taskStates"]>;
   }
   insert(table: Table, row: Data) {
     this.check(table, row);

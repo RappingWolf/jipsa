@@ -86,6 +86,17 @@ app.whenReady().then(async () => {
       await write('[doc](<' + quoted + '>)\\r\\n');
       found = links().find(l => l.text === quoted);
       assert(found && found.range.start.x === 8, 'angle-bracket Markdown path with spaces');
+      for (const [line, path] of [
+        ['[doc](https://example.test/a "Title <ref>")', 'https://example.test/a'],
+        ['[doc](docs/one file.md "Hint")', 'docs/one file.md'],
+        ['[doc](docs/plan.md "foo/bar")', 'docs/plan.md'],
+        ["[doc](docs/O'Brien's draft.md)", "docs/O'Brien's draft.md"],
+      ]) {
+        const matches = terminalLinkMatches(line);
+        assert(matches.length === 1 && matches[0].text === path, 'Markdown target without its title: ' + JSON.stringify(matches));
+      }
+      const titled = '[doc](docs/plan.md "foo/bar") and /tmp/a.md';
+      assert(terminalLinkMatches(titled).at(-1).index === titled.indexOf('/tmp/a.md'), 'a title does not move the next link');
       await write('1234567890123456789한/tmp/a.md:9\\r\\n');
       found = links().find(l => l.text === '/tmp/a.md:9');
       assert(!found, 'path embedded in a word is not linked');
@@ -205,8 +216,52 @@ app.whenReady().then(async () => {
       for (const [x,y] of [[44,1],[1,2],[1,3],[12,3]]) await clickCell(x,y,true);
       assert(opened.length === from + 3, 'padding and the closing parenthesis must not open the file');
       term.reset();
+      term.resize(64, 12);
+      const folder = '/tmp/reports/11111111-1111-4111-8111-111111110194';
+      const target = folder + '/2026-12-14-example.html';
+      const firstRow = '  - open "' + folder.slice(0, -1);
+      await write(firstRow + '   \\r\\n    4/2026-12-14-example.html"\\r\\n');
+      for (const width of [64, 120, 32, 30, 13, 64]) {
+        term.resize(width, 12);
+        const parts = links();
+        assert(parts.length >= 2 && parts.every(l => l.text === target), 'a quoted path split inside a folder name at ' + width + ' columns: ' + JSON.stringify(parts.map(l => l.text)));
+      }
+      await new Promise(resolve => setTimeout(resolve, 100));
+      const openedBefore = opened.length;
+      for (const [x,y] of [[12,1],[5,2],[firstRow.length + 1,1],[4,2]]) await clickCell(x,y,true);
+      assert(JSON.stringify(opened.slice(openedBefore)) === JSON.stringify([target,target]), 'both fragments open the file and the blank cells do not');
+      for (const [open, close] of linkQuotePairs) {
+        for (let cut=1;cut<target.length;cut++) {
+          term.reset();
+          await write('  open ' + open + target.slice(0,cut) + '\\r\\n    ' + target.slice(cut) + close + '\\r\\n');
+          const parts = links();
+          assert(parts.length >= 2 && parts.every(l => l.text === target), 'path in ' + open + close + ' split at character ' + cut + ': ' + JSON.stringify(parts.map(l => l.text)));
+        }
+        const markdown = terminalLinkMatches('[doc](' + open + 'docs/한글 보고서.md' + close + ')');
+        assert(markdown.length === 1 && markdown[0].text === 'docs/한글 보고서.md', 'only one target in a Markdown link with ' + open + close);
+        for (const rows of [
+          ['docs/한글 보고서/plan.md'],
+          ['docs/report019', '4/plan.md'],
+          ['/tmp/reports/1111', '    1111-1111-4111-8', '    111-11111111019', '    4/2026-12-14-example.html'],
+        ]) {
+          term.reset();
+          const path = rows.map(row => row.trimStart()).join('');
+          await write('  open ' + open + rows.join('\\r\\n') + close + '\\r\\n');
+          const parts = links();
+          assert(parts.length === rows.length && parts.every((l,i) => l.text === path && l.range.start.y === i + 1), 'each row points to the same path between ' + open + close + ': ' + JSON.stringify(parts));
+        }
+        term.reset();
+        await write('  open ' + open + '/tmp/one/' + close + '\\r\\n  ' + open + '4/plan.md' + close + '\\r\\n');
+        assert(JSON.stringify(links().map(l => l.text)) === JSON.stringify(['/tmp/one/','4/plan.md']), 'separate paths stay separate with ' + open + close);
+      }
+      term.reset();
       term.resize(80, 12);
       for (const [first, next, expected] of [
+        ['  open "docs/한글 보고서/최종', '    (2)/시안.html" 설명', 'docs/한글 보고서/최종(2)/시안.html'],
+        ['  open "report019', '    4.html"', 'report0194.html'],
+        ['open "/tmp/section019', '4/plan.md"', '/tmp/section0194/plan.md'],
+        ["  open '/tmp/notes", "    /오늘.md'", '/tmp/notes/오늘.md'],
+        ['  open "/tmp/notes/항', '    목 이름.md" 참조', '/tmp/notes/항목 이름.md'],
         ['  /tmp/작업/결과/', '  비교.html:12:4에서 확인', '/tmp/작업/결과/비교.html:12:4'],
         ['  ./apps/desktop/', '  renderer/index.js', './apps/desktop/renderer/index.js'],
         ['  (https://example.test/reports/', '  january?from=all&to=now)를 확인', 'https://example.test/reports/january?from=all&to=now'],
@@ -228,6 +283,10 @@ app.whenReady().then(async () => {
       term.resize(26, 12);
       await write('  https://example.test/a\\r\\n  https://example.test/b\\r\\n  /tmp/one/\\r\\n  /tmp/two.md\\r\\n  /tmp/three.md\\r\\n  next line');
       assert(JSON.stringify(links().map(l => l.text)) === JSON.stringify(['https://example.test/a','https://example.test/b','/tmp/one/','/tmp/two.md','/tmp/three.md']), 'independent links and prose stay separate: ' + JSON.stringify(links().map(l=>l.text)));
+      term.reset();
+      term.resize(80,12);
+      await write('  open "/tmp/one"\\r\\n    "/tmp/two.md"\\r\\n    4/plan.md\\r\\n  open "/tmp/last.md"\\r\\n    설명');
+      assert(JSON.stringify(links().map(l => l.text)) === JSON.stringify(['/tmp/one','/tmp/two.md','4/plan.md','/tmp/last.md']), 'a closing quote separates another path or description on the next line');
       for (const next of ['  next paragraph', '  - next', '  2) another', '  확인하세요', '  (https://other.test/x)']) {
         term.reset();
         await write('  https://example.test/end\\r\\n' + next);

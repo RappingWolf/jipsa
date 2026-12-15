@@ -12,6 +12,13 @@ running() {
   processes=$(/bin/ps -axo comm=) || return 0
   printf '%s\n' "$processes" | grep -F -e "$target/Contents/" -e "$previous/Contents/" >/dev/null
 }
+retire_claims() {
+  for left in "$pending".[0-9]*; do
+    case "${left#"$pending".}" in *[!0-9]*) continue ;; esac
+    [ -d "$left" ] && [ ! -L "$left" ] || continue
+    mv "$left" "$tmp/" || return 1
+  done
+}
 replace() {
   replaced="$apps/.Jipsa.replaced.$$.app"
   if [ -d "$target" ] && ! mv "$target" "$replaced"; then return 1; fi
@@ -24,7 +31,7 @@ replace() {
     mv "$replaced" "$previous"
   fi
   if [ "$mode" = install ] && [ -d "$pending" ]; then mv "$pending" "$tmp/older"; fi
-  if [ "$mode" = install ]; then for left in "$pending".[0-9]*; do [ ! -d "$left" ] || mv "$left" "$tmp/"; done; fi
+  if [ "$mode" = install ]; then retire_claims || return 1; fi
   rm -f "$failed"
   echo "Installed $target. The previous version, if any, is kept at $previous."
   launch
@@ -104,6 +111,7 @@ if [ "$mode" = prepare ]; then
     if [ -d "$tmp/older" ] && [ ! -e "$pending" ]; then mv "$tmp/older" "$pending"; fi
     exit 1
   fi
+  retire_claims
   echo "ready $latest"
   exit 0
 fi

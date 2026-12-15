@@ -15,6 +15,7 @@ const timer = setTimeout(() => {
 (async () => {
   const { SqliteRepository } = require("../dist/packages/persistence");
   const {
+    DocumentList,
     Workspace,
     WorkDocuments,
     WorkTasks,
@@ -189,6 +190,45 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
     win.webContents.once("did-finish-load", async () => {
       try {
         await ready();
+        const { mock } = require("node:test");
+        const cards = mock.method(WorkTasks.prototype, "list"),
+          documents = mock.method(DocumentList.prototype, "forWork"),
+          reads = mock.method(SqliteRepository.prototype, "rows");
+        try {
+          await js(`(async()=>{${wait}
+            await Promise.all(['task_attention','task_due','task_backlog','pr_progress','deploy_list'].map(action=>rpc(action)));
+            for(const [work_id,count,doc] of ${JSON.stringify([
+              [w.id, 6, doc.document_id],
+              [other.id, 1, otherDoc.document_id],
+            ])}) {
+              for(let i=0;i<2;i++){
+                const [a,b]=await Promise.all([rpc('task_list',{work_id}),rpc('document_list',{work_id})]);
+                assert(a.tasks.length===count&&b.documents[0].document_id===doc,'lists follow the selected Work');
+              }
+            }
+          })()`);
+          const scans = (table) =>
+            reads.mock.calls.filter(
+              ({ arguments: [name, filter = {}] }) =>
+                name === table && !Object.keys(filter).length,
+            ).length;
+          check(
+            scans("work_tasks") <= 1,
+            "the sidebar sections share a single read of all cards",
+          );
+          check(
+            scans("sessions") <= 1,
+            "refreshing the sidebar does not scan every conversation per request",
+          );
+          check(
+            cards.mock.callCount() === 2 && documents.mock.callCount() === 2,
+            "refreshing an unchanged Work does not read the cards and document versions twice",
+          );
+        } finally {
+          reads.mock.restore();
+          cards.mock.restore();
+          documents.mock.restore();
+        }
         await js(`(async()=>{${wait}
           chooseWork(${JSON.stringify(w.id)}); await refreshTaskBoard();
           await refreshMyDecisions();

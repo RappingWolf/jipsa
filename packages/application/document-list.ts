@@ -10,14 +10,14 @@ export class DocumentList {
   constructor(
     protected repo: Repository & DocumentRepository & DocumentStatusRepository,
   ) {}
-  documents(work: string) {
+  forWork(work: string) {
     const history = this.repo.listDocumentStatus(work),
       transfers = this.repo.listDocumentTransfers(work),
       name = (id: string) => {
         const at = this.repo.locateDocument(id);
         return at && this.repo.readDocument(at, id)?.name;
       };
-    return new WorkDocuments(this.repo).list(work).map((doc) => {
+    const documents = new WorkDocuments(this.repo).list(work).map((doc) => {
       const from = transfers
           .filter(
             (t) =>
@@ -62,15 +62,10 @@ export class DocumentList {
         }),
       };
     });
-  }
-  moved(work: string) {
-    const here = new Set(
-      new WorkDocuments(this.repo).list(work).map((d) => d.document_id),
-    );
-    return [
+    const here = new Set(documents.map((d) => d.document_id));
+    const moved = [
       ...new Map(
-        this.repo
-          .listDocumentTransfers(work)
+        transfers
           .filter(
             (t) =>
               !documentSendModes[t.kind].keepsSource &&
@@ -89,6 +84,7 @@ export class DocumentList {
           ]),
       ).values(),
     ];
+    return { documents, moved };
   }
   favorites() {
     return this.repo.rows("works").flatMap((work) => {

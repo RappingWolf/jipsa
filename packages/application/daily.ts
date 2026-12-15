@@ -11,6 +11,7 @@ import {
   reportBoardMaxColumns,
   reportKinds,
   ReportList,
+  ReportRow,
 } from "../contracts";
 import { Repository } from "./ports";
 import {
@@ -313,7 +314,8 @@ export class DailyReport {
           change.set![i + 1],
           body.columns.length,
         );
-      for (const index of (change.remove ?? []).map(at).sort((a, b) => b - a)) {
+      const removed = new Set((change.remove ?? []).map(at));
+      for (const index of [...removed].sort((a, b) => b - a)) {
         body.rows.splice(index, 1);
         checked.splice(index, 1);
         entered.splice(index, 1);
@@ -334,11 +336,11 @@ export class DailyReport {
       return { id, rows: body.rows.length };
     });
   }
-  check(id: string, number: unknown, done: boolean) {
-    return this.writeList(id, (body) => checkRow(body, number, done));
+  check(id: string, row: ReportRow, done: boolean) {
+    return this.writeList(id, (body) => checkRow(body, row, done));
   }
-  enter(id: string, number: unknown, value: unknown) {
-    return this.writeList(id, (body) => enterRow(body, number, value));
+  enter(id: string, row: ReportRow, value: unknown) {
+    return this.writeList(id, (body) => enterRow(body, row, value));
   }
   private writeList(id: string, change: (body: ListBody) => ListBody) {
     return this.repo.transaction(() => {

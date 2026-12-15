@@ -25,7 +25,7 @@ import { memoAuthors, memoStatuses } from "../../packages/memos/shared";
 import { noteColors } from "../../packages/contracts/shared";
 import { sessionMarks } from "../../packages/conversations/shared";
 import { deployStates } from "../../packages/deploys/shared";
-import { Workspace } from "../../packages/application";
+import { DocumentList, Workspace } from "../../packages/application";
 import { downgradeSql } from "./database";
 
 test("a new database has exactly these tables and columns at the current version", () => {
@@ -134,6 +134,59 @@ test("every CHECK list in a new database allows exactly the members of the defin
       allowed,
       checks.map(([, , members]) => [...members].sort()),
     );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("opening a previous database lets one document refresh read the versions once without visiting their bodies", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-doc-list-"));
+  const path = join(dir, "work.db");
+  try {
+    const initial = new SqliteRepository(path);
+    const { work } = await new Workspace(initial).dispatch("create_work", {
+      title: "One",
+      brief: "b",
+      references: [],
+    });
+    initial.close();
+    const old = new DatabaseSync(path);
+    old.exec("DROP INDEX work_document_list;");
+    old
+      .prepare("INSERT INTO work_documents VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("doc", work.id, "plan", 1, "plan.txt", "body", "hash", "[]", 1);
+    old.close();
+    const repo = new SqliteRepository(path);
+    try {
+      assert.equal(repo.backup, null);
+      const calls = t.mock.method(DatabaseSync.prototype, "prepare");
+      const { documents, moved } = new DocumentList(repo).forWork(work.id);
+      calls.mock.restore();
+      assert.deepEqual(
+        documents.map((d) => d.name),
+        ["plan.txt"],
+      );
+      assert.deepEqual(moved, []);
+      assert.equal(repo.readDocument(work.id, "doc")?.content, "body");
+      const queries = calls.mock.calls
+        .map((c) => c.arguments[0])
+        .filter((sql) => /FROM work_documents/i.test(sql));
+      assert.equal(queries.length, 1);
+      const db = new DatabaseSync(path, { readOnly: true });
+      try {
+        const plan = db
+          .prepare("EXPLAIN QUERY PLAN " + queries[0])
+          .all(work.id);
+        assert.match(
+          plan.map((row) => row.detail).join("\n"),
+          /USING COVERING INDEX work_document_list/,
+        );
+      } finally {
+        db.close();
+      }
+    } finally {
+      repo.close();
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

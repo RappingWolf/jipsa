@@ -12,6 +12,11 @@ $failed = Join-Path $programs '.Jipsa.update-failed'
 function Test-Running {
   [bool](Get-Process -Name Jipsa -ErrorAction SilentlyContinue | Where-Object { $_.Path -and ($_.Path.StartsWith($target + '\') -or $_.Path.StartsWith($previous + '\')) })
 }
+function Move-ClaimedBuilds {
+  Get-ChildItem -LiteralPath $programs -Directory -Force |
+    Where-Object { $_.Name -cmatch '^\.Jipsa\.ready\.[0-9]+$' -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
+    ForEach-Object { [IO.Directory]::Move($_.FullName, (Join-Path $tmp $_.Name)) }
+}
 function Switch-Version($from) {
   $replaced = Join-Path $programs ('.Jipsa.replaced.' + $PID)
   if (Test-Path $target) { Move-Item $target $replaced }
@@ -24,7 +29,7 @@ function Switch-Version($from) {
     Move-Item $replaced $previous
   }
   if ($mode -eq 'install' -and (Test-Path -LiteralPath $pending)) { [IO.Directory]::Move($pending, (Join-Path $tmp 'older')) }
-  if ($mode -eq 'install') { Get-ChildItem -LiteralPath $programs -Directory -Force | Where-Object { $_.Name -match '^\.Jipsa\.ready\.\d+$' } | ForEach-Object { [IO.Directory]::Move($_.FullName, (Join-Path $tmp $_.Name)) } }
+  if ($mode -eq 'install') { Move-ClaimedBuilds }
   Remove-Item -LiteralPath $failed -Force -ErrorAction SilentlyContinue
   Write-Output "Installed $target. The previous version, if any, is kept at $previous."
   if (-not $env:JIPSA_APPS) {
@@ -115,6 +120,7 @@ try {
       if ((Test-Path -LiteralPath $older) -and -not (Test-Path -LiteralPath $pending)) { [IO.Directory]::Move($older, $pending) }
       throw
     }
+    Move-ClaimedBuilds
     Write-Output "ready $latest"
     return
   }

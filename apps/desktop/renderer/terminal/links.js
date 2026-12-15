@@ -2,7 +2,7 @@ import { element, error, exposeToScripts, mac } from "../common.js";
 import { t } from "../i18n.js";
 import { menuAt } from "../menu-at.js";
 import { navigationAction } from "../navigation.js";
-import { cardWords, openLink } from "../links.js";
+import { cardWords, linkPatterns, openLink } from "../links.js";
 import { fileLocation, terminalLinkKey } from "../packages/terminal/shared.js";
 import { linkEnd } from "../packages/documents/shared.js";
 import {
@@ -14,18 +14,38 @@ export function activateTerminalLink(event, uri, sid, before = "") {
   if (terminalLinkKey(event)) openLink(uri, sid, before);
 }
 
-export function terminalLinkMatches(text) {
-  const matches = [];
-  const targetLike = (target) =>
+function* quotedTargets(text) {
+  for (const match of text.matchAll(linkPatterns.quoted)) {
+    const target = match[0].slice(1, -1);
+    if (!/\s\S*[a-z][a-z0-9+.-]*:\/\//i.test(target))
+      yield { index: match.index + 1, text: target };
+  }
+}
+
+function targetLike(target) {
+  if (target.startsWith("//")) return false;
+  return (
     jipsaLinkStart.test(target) ||
     /^(?:https?:\/\/|file:\/\/|\/|\.\.?\/|~\/|[A-Za-z]:[\\/])/.test(target) ||
     ((!/^[a-z][a-z0-9+.-]*:/i.test(target) ||
       /^[^/:]+:\d+(?::\d+)?$/.test(target)) &&
       new RegExp("(?:/|\\.[a-zA-Z0-9]{1,12}" + fileLocation + "?$)").test(
         target,
-      ));
+      ))
+  );
+}
+
+const markdownTarget = /\]\(([^()\n]+)\)/g;
+export function terminalLinkMatches(text) {
+  // Hide a Markdown title from every link scan without shifting later cells.
+  text = text.replace(markdownTarget, (whole, body) =>
+    ("](" + body.replace(linkPatterns.markdownTitle, "") + ")").padEnd(
+      whole.length,
+    ),
+  );
+  const matches = [];
   const add = (index, target) => {
-    if (!targetLike(target) || target.startsWith("//")) return;
+    if (!targetLike(target)) return;
     if (
       matches.some(
         (entry) =>
@@ -39,16 +59,11 @@ export function terminalLinkMatches(text) {
     new RegExp("(?<![A-Za-z])" + cardWords, "gi"),
   ))
     matches.push({ index: match.index, text: match[0] });
-  for (const match of text.matchAll(
-    /<([^<>\n]+)>|`([^`\n]+)`|"([^"\n]+)"|'([^'\n]+)'/g,
-  )) {
-    const quoted = match[1] || match[2] || match[3] || match[4];
-    if (!/\s\S*[a-z][a-z0-9+.-]*:\/\//i.test(quoted))
-      add(match.index + 1, quoted);
-  }
-  for (const match of text.matchAll(/\]\(([^()<>\n]+)\)/g))
-    add(match.index + 2, match[1]);
-  for (const match of text.matchAll(/[^\s<>"'`]+/g)) {
+  for (const target of quotedTargets(text)) add(target.index, target.text);
+  for (const match of text.matchAll(markdownTarget))
+    if (!linkPatterns.openingQuote.test(match[1][0]))
+      add(match.index + 2, match[1]);
+  for (const match of text.matchAll(linkPatterns.word)) {
     let target = match[0],
       index = match.index;
     const markdown = target.lastIndexOf("](");
@@ -103,49 +118,100 @@ function rowText(buffer, y) {
   return text.trimEnd();
 }
 
+// Look for both quotes through equally indented fragments. Stop after a screen
+// of ambiguous rows so a long list never makes each link scan the scrollback.
+function quotedAcross(term, top, bottom, above, below, prefix) {
+  const buffer = term.buffer.active;
+  let middle = "",
+    fragments = 0;
+  below = below.slice(prefix.length);
+  while (!linkPatterns.openingQuote.test(above)) {
+    if (
+      !top ||
+      !prefix ||
+      !above.startsWith(prefix) ||
+      fragments++ >= term.rows
+    )
+      return false;
+    const part = above.slice(prefix.length);
+    if (!/^\S+$/.test(part)) return false;
+    middle = part + middle;
+    top = rowStart(buffer, top - 1);
+    above = rowText(buffer, top);
+  }
+  while (!linkPatterns.closingQuote.test(below)) {
+    if (!/^\S+$/.test(below) || fragments++ >= term.rows) return false;
+    middle += below;
+    do bottom++;
+    while (buffer.getLine(bottom)?.isWrapped);
+    if (bottom >= buffer.length) return false;
+    const next = rowText(buffer, bottom);
+    if (!next.startsWith(prefix)) return false;
+    below = next.slice(prefix.length);
+  }
+  for (const { index, text } of quotedTargets(above + middle + below))
+    if (
+      index < above.length &&
+      index + text.length > above.length + middle.length &&
+      targetLike(text)
+    )
+      return true;
+  return false;
+}
+
 // A CLI may insert newlines before the right edge, and xterm may reflow
 // either side of that break. Compare complete tokens, not the resized rows.
-function continuedLink(buffer, y, cols) {
+function continuedLink(term, y) {
+  const buffer = term.buffer.active;
   let indent = 0;
   while (y > 0) {
     const below = rowText(buffer, y);
     const head = /^((?:\s*[│┃|▎▏▌])?\s+)(\S+)/.exec(below);
-    if (!head) return 0;
-    const part = head[2];
-    if (
-      /^(?:[-*+]$|[<("'`]|[a-z][a-z0-9+.-]*:\/\/|[A-Za-z]:[\\/]|\.{0,2}\/|~\/)/i.test(
-        part,
-      )
-    )
-      return 0;
-    indent ||= head[1].length;
-    const before = buffer.getLine(y - 1);
+    if (!head && (indent || !linkPatterns.closingQuote.test(below)))
+      return null;
+    const prefix = head?.[1] ?? "";
+    const bottom = y,
+      before = buffer.getLine(y - 1);
     y = rowStart(buffer, y - 1);
     const above = rowText(buffer, y);
-    if (!above || /[)\]}>"'`]$/.test(above) || jipsaLinkWhole.test(above))
-      return 0;
+    if (!indent && quotedAcross(term, y, bottom, above, below, prefix))
+      return prefix.length;
+    if (!head) return null;
+    const part = head[2];
+    indent ||= prefix.length;
+    if (
+      !above ||
+      linkPatterns.openingQuote.test(part[0]) ||
+      /^(?:[-*+]$|\(|[a-z][a-z0-9+.-]*:\/\/|[A-Za-z]:[\\/]|\.{0,2}\/|~\/)/i.test(
+        part,
+      ) ||
+      linkPatterns.closingQuote.test(above.at(-1)) ||
+      /[)\]}]$/.test(above) ||
+      jipsaLinkWhole.test(above)
+    )
+      return null;
 
-    const url = /(?:https?|jipsa):\/\/[^\s<>"'`]+$/.exec(above)?.[0];
+    const url = linkPatterns.trailingAddress.exec(above)?.[0];
     if (url && jipsaLinkWhole.test(url + linkEnd(part))) return indent;
     const bracketed = /\([^\s)]*[\\/][^\s)]*$/.test(above) && /\)/.test(part);
-    if (/^\d+[.)]$/.test(part) && !bracketed) return 0;
+    if (/^\d+[.)]$/.test(part) && !bracketed) return null;
     if (bracketed || (url && /[?&=]$/.test(url) && /^[\w%]/.test(part)))
       return indent;
     const split =
       /[\\/-]$/.test(above) &&
       (/[\\/=#?]|\.\w|-$/.test(part) || /^\d+$/.test(part));
-    if (split && /[\\/][^\s<>"'`]*$/.test(above)) return indent;
+    if (split && linkPatterns.trailingPath.test(above)) return indent;
     if (
       !split &&
       (!/^[\x21-\x7e]/.test(part) ||
         (/^[a-z]+$/i.test(part) && head[0].length < below.length) ||
-        rowEnd(before, true) < cols - 8)
+        rowEnd(before, true) < term.cols - 8)
     )
-      return 0;
+      return null;
     if (url) return indent;
-    if (!/^(?:\s*[│┃|▎▏▌])?\s+\S+$/.test(above)) return 0;
+    if (!/^(?:\s*[│┃|▎▏▌])?\s+\S+$/.test(above)) return null;
   }
-  return 0;
+  return null;
 }
 export let terminalLinksForLine = (term, lineNumber, sid) => {
   const buffer = term.buffer.active;
@@ -153,9 +219,10 @@ export let terminalLinksForLine = (term, lineNumber, sid) => {
   if (!buffer.getLine(first)) return [];
   const indents = new Map();
   const continues = (y) => {
-    const indent = continuedLink(buffer, y, term.cols);
-    if (indent) indents.set(y, indent);
-    return indent;
+    const indent = continuedLink(term, y);
+    if (indent === null) return false;
+    indents.set(y, indent);
+    return true;
   };
   first = rowStart(buffer, first);
   while (first > 0 && continues(first)) first = rowStart(buffer, first - 1);
@@ -178,11 +245,14 @@ export let terminalLinksForLine = (term, lineNumber, sid) => {
       indent = indents.get(y) ?? 0;
     // Give xterm the full target but only the clickable part between CLI
     // newlines. A single continuous range would also open on blank padding.
-    if (indent) {
+    if (indents.has(y)) {
+      // Padding can span several physical rows after the terminal is narrowed.
+      text = text.trimEnd();
+      cells.length = text.length;
       if (y < lineNumber) partStart = cells.length;
       else partEnd = Math.min(partEnd, cells.length);
     }
-    const end = rowEnd(line, indents.has(y + 1));
+    const end = rowEnd(line, false);
     for (let x = indent; x < end; x++) {
       const cell = line.getCell(x);
       const width = cell.getWidth();
@@ -227,7 +297,7 @@ function paintTerminalLinks(term) {
     for (let y = buffer.viewportY; y < buffer.viewportY + term.rows; y++)
       for (const link of terminalLinksForLine(term, y + 1))
         if (
-          /^(?:https?|jipsa):\/\//.test(link.text) ||
+          linkPatterns.addressStart.test(link.text) ||
           new RegExp("^" + cardWords + "$", "i").test(link.text)
         ) {
           const x = link.range.start.y === y + 1 ? link.range.start.x : 1;
@@ -308,7 +378,7 @@ export function terminalLinkMenu(term, sid) {
       open = (label) => action(label, () => openLink(link.text, sid)),
       copy = (label, text) =>
         action(label, () => navigator.clipboard.writeText(text));
-    if (/^(?:https?|jipsa):\/\//.test(link.text)) {
+    if (linkPatterns.addressStart.test(link.text)) {
       open("열기");
       copy(
         link.text.startsWith("jipsa:") ? "링크 복사" : "주소 복사",
