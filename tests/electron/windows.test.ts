@@ -230,7 +230,7 @@ test("on Windows a CLI installed after Jipsa's own PATH was set is found through
     );
     assert.throws(
       () => agents.executable("codex"),
-      /codex CLI가 이 컴퓨터에 없습니다\. 터미널에서 아래 줄로 설치하고 Jipsa를 다시 여세요\.\npowershell -ExecutionPolicy ByPass -c "irm https:\/\/chatgpt\.com\/codex\/install\.ps1 \| iex"\n이미 설치했다면 터미널에서 'where codex'.*PATH의 폴더 2곳$/,
+      /codex CLI가 이 컴퓨터에 없습니다\. 터미널에서 아래 줄로 설치하고 Jipsa를 다시 여세요\.\npowershell -ExecutionPolicy ByPass -c "irm https:\/\/chatgpt\.com\/codex\/install\.ps1 \| iex"\n이미 설치했다면 터미널에서 'where.exe codex'.*PATH의 폴더 2곳$/,
     );
     const winget = join(dir, "Microsoft", "WinGet"),
       codexPackage = join(

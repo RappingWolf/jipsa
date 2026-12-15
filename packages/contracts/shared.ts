@@ -1614,7 +1614,7 @@ const patterns: [RegExp, string | ((...match: string[]) => string)][] = [
     "The other AI could not answer (exit $1): $2",
   ],
   [
-    /^(\S+) CLI가 이 컴퓨터에 없습니다\. 터미널에서 아래 줄로 설치하고 Jipsa를 다시 여세요\.\n(.*)\n이미 설치했다면 터미널에서 '(\w+) \1'로 나온 폴더가 PATH에 있는지 확인하세요\. 찾아본 곳: ([\s\S]*), PATH의 폴더 (\d+)곳$/,
+    /^(\S+) CLI가 이 컴퓨터에 없습니다\. 터미널에서 아래 줄로 설치하고 Jipsa를 다시 여세요\.\n(.*)\n이미 설치했다면 터미널에서 '([\w.]+) \1'로 나온 폴더가 PATH에 있는지 확인하세요\. 찾아본 곳: ([\s\S]*), PATH의 폴더 (\d+)곳$/,
     "$1 CLI is not on this computer. Install it with the line below in a terminal, then reopen Jipsa.\n$2\nIf it is already installed, check that the folder shown by '$3 $1' in a terminal is on PATH. Searched: $4 and $5 folders on PATH",
   ],
   [

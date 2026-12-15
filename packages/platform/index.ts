@@ -173,7 +173,7 @@ export function missingCommand(name: string, install: string): never {
     );
   return fail(
     `${name} CLI가 이 컴퓨터에 없습니다. 터미널에서 아래 줄로 설치하고 Jipsa를 다시 여세요.\n${install}\n` +
-      `이미 설치했다면 터미널에서 '${windows ? "where" : "which"} ${name}'로 나온 폴더가 PATH에 있는지 확인하세요. ` +
+      `이미 설치했다면 터미널에서 '${windows ? "where.exe" : "which"} ${name}'로 나온 폴더가 PATH에 있는지 확인하세요. ` +
       `찾아본 곳: ${fixed.join(", ")}, PATH의 폴더 ${rest.size}곳`,
   );
 }
