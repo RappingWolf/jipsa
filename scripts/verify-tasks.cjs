@@ -192,9 +192,11 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
         await ready();
         const { mock } = require("node:test");
         const cards = mock.method(WorkTasks.prototype, "list"),
-          documents = mock.method(DocumentList.prototype, "forWork");
+          documents = mock.method(DocumentList.prototype, "forWork"),
+          reads = mock.method(SqliteRepository.prototype, "rows");
         try {
           await js(`(async()=>{${wait}
+            await Promise.all(['task_attention','task_due','task_backlog','pr_progress','deploy_list'].map(action=>rpc(action)));
             for(const [work_id,count,doc] of ${JSON.stringify([
               [w.id, 6, doc.document_id],
               [other.id, 1, otherDoc.document_id],
@@ -205,11 +207,25 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
               }
             }
           })()`);
+          const scans = (table) =>
+            reads.mock.calls.filter(
+              ({ arguments: [name, filter = {}] }) =>
+                name === table && !Object.keys(filter).length,
+            ).length;
+          check(
+            scans("work_tasks") <= 1,
+            "the sidebar sections share a single read of all cards",
+          );
+          check(
+            scans("sessions") <= 1,
+            "refreshing the sidebar does not scan every conversation per request",
+          );
           check(
             cards.mock.callCount() === 2 && documents.mock.callCount() === 2,
             "refreshing an unchanged Work does not read the cards and document versions twice",
           );
         } finally {
+          reads.mock.restore();
           cards.mock.restore();
           documents.mock.restore();
         }
