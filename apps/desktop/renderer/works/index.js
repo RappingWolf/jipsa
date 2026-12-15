@@ -235,23 +235,17 @@ export function drawWorks() {
       row.append(
         element("span", "●".repeat(Math.min(3, live.length)), "work-live"),
       );
-    const meta = element("div", undefined, "work-meta");
-    if (!expanded) meta.append(status.more);
-    if (expanded && work.tickets.length)
-      meta.append(element("span", work.tickets.join(" · "), "work-tickets"));
-    if (work.tasks.total || !expanded) {
-      const count = element(
+    const meta = element("div", undefined, "work-meta"),
+      count = element(
         "span",
         work.tasks.total
           ? t("완료") + " " + work.tasks.done + "/" + work.tasks.total
           : t("카드") + " 0",
         "work-task-count",
       );
-      count.title = t("완료 Task / 전체 Task(백로그·취소 제외)");
-      meta.append(count);
-    }
+    count.title = t("완료 Task / 전체 Task(백로그·취소 제외)");
+    meta.append(status.more, count);
     if (expanded) {
-      meta.append(status.more);
       const used = Math.max(
         0,
         ...sessions.map((s) => s.last_used_at || s.launched_at || s.created),
@@ -261,6 +255,8 @@ export function drawWorks() {
         recent.title = date(used);
         meta.append(recent);
       }
+      if (work.tickets.length)
+        meta.append(element("span", work.tickets.join(" · "), "work-tickets"));
     }
     row.append(meta, status.menu, add, more, menu);
     row.dataset.work = work.id;

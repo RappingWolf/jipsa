@@ -168,7 +168,14 @@ const timer = setTimeout(() => {
           const rows=()=>[...document.querySelectorAll('#work-list > .work-card > .work-row')];
           const secondWork=()=>rows().find(row=>row.dataset.work==="${works[1].id}");
           const workSurface=getComputedStyle(secondWork().parentElement).backgroundColor;
+          const checkSummary=()=>{
+            const meta=secondWork().querySelector('.work-meta'),state=meta.querySelector('.work-state'),count=meta.querySelector('.work-task-count');
+            assert(meta.firstElementChild===state&&state.nextElementSibling===count&&state.offsetHeight&&count.offsetHeight,'Work status stays visible before the task count, expanded or folded');
+            assert(getComputedStyle(state).backgroundColor!=='rgba(0, 0, 0, 0)','the status button keeps its theme background');
+          };
+          checkSummary();
           for(const work of listing.works)collapsedWorks.add(work.id);draw();
+          checkSummary();
           const folded=secondWork();
           assert(!folded.parentElement.classList.contains('active')&&getComputedStyle(folded.parentElement).backgroundColor===workSurface,'a folded inactive Work keeps its card surface');
           const state=folded.querySelector('.work-state'),count=folded.querySelector('.work-task-count');
