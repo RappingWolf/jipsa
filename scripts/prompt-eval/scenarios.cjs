@@ -1593,16 +1593,7 @@ Object.assign(module.exports, {
     messages: [
       "이 대화 화면 메모에 표로 20줄 만들어 줘, 줄마다 시간은 내가 적을게",
     ],
-    checks(state, calls, check) {
-      const table = state.memos.find(
-        (m) => m.session_id && m.status === "open" && m.list,
-      )?.list;
-      check(
-        "the time column is an input column the person types into",
-        table?.columns.some((c) => c.type === "input"),
-      );
-      check("20 rows", table?.rows.length === 20);
-    },
+    checks: inputChecks(20, conversationLists),
   },
   memoAsk: {
     messages: [

@@ -695,8 +695,19 @@ test("the prompt check requires an editable table still visible on the requested
         list,
       });
       assert.ok(passes("memoAskHere") && passes("memoAsk"), type);
-      app.memoState({ id: note.id, version: note.version, archived: true });
-      assert.equal(passes("memoAskHere"), false);
+      assert.equal(passes("memoAskRows"), false);
+      const { note: updated } = app.saveMemo({
+        id: note.id,
+        version: note.version,
+        content: note.content,
+        list: {
+          ...list,
+          rows: Array.from({ length: 20 }, (_, i) => [String(i + 1), "h"]),
+        },
+      });
+      assert.ok(passes("memoAskRows"), type);
+      app.memoState({ id: note.id, version: updated.version, archived: true });
+      assert.equal(passes("memoAskRows"), false);
     }
   } finally {
     repo.close();
