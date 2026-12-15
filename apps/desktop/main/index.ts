@@ -133,6 +133,15 @@ async function start() {
       return value;
     };
   };
+  const forCurrentWork = <T>(read: (work: string) => T) => {
+    let last: { work: string; get: () => T } | undefined;
+    return (data: Data) => {
+      const work = required(data, "work_id");
+      if (last?.work !== work)
+        last = { work, get: untilChange(() => read(work)) };
+      return last.get();
+    };
+  };
   if (repo.backup)
     await Promise.allSettled(
       staleBackups(dbPath).map((file) => shell.trashItem(file)),
@@ -328,7 +337,7 @@ async function start() {
       service.addReference(required(data, "work_id"), data.reference),
     work_reference_remove: (data) =>
       service.removeReference(required(data, "work_id"), data.reference),
-    task_list: (data) => ({ tasks: tasks.list(required(data, "work_id")) }),
+    task_list: forCurrentWork((work) => ({ tasks: tasks.list(work) })),
     task_linked: (data) => ({
       linked: tasks.linked(required(data, "work_id"), data.number),
     }),
@@ -470,7 +479,7 @@ async function start() {
         data.version,
       ),
     }),
-    document_list: (data) => documentList.forWork(data.work_id),
+    document_list: forCurrentWork((work) => documentList.forWork(work)),
     document_refs: (data) =>
       documents.setRefs(
         required(data, "work_id"),

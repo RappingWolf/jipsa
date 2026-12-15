@@ -15,6 +15,7 @@ const timer = setTimeout(() => {
 (async () => {
   const { SqliteRepository } = require("../dist/packages/persistence");
   const {
+    DocumentList,
     Workspace,
     WorkDocuments,
     WorkTasks,
@@ -189,6 +190,29 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
     win.webContents.once("did-finish-load", async () => {
       try {
         await ready();
+        const { mock } = require("node:test");
+        const cards = mock.method(WorkTasks.prototype, "list"),
+          documents = mock.method(DocumentList.prototype, "forWork");
+        try {
+          await js(`(async()=>{${wait}
+            for(const [work_id,count,doc] of ${JSON.stringify([
+              [w.id, 6, doc.document_id],
+              [other.id, 1, otherDoc.document_id],
+            ])}) {
+              for(let i=0;i<2;i++){
+                const [a,b]=await Promise.all([rpc('task_list',{work_id}),rpc('document_list',{work_id})]);
+                assert(a.tasks.length===count&&b.documents[0].document_id===doc,'lists follow the selected Work');
+              }
+            }
+          })()`);
+          check(
+            cards.mock.callCount() === 2 && documents.mock.callCount() === 2,
+            "refreshing an unchanged Work does not read the cards and document versions twice",
+          );
+        } finally {
+          cards.mock.restore();
+          documents.mock.restore();
+        }
         await js(`(async()=>{${wait}
           chooseWork(${JSON.stringify(w.id)}); await refreshTaskBoard();
           await refreshMyDecisions();
