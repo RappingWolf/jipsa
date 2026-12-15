@@ -191,6 +191,8 @@ export function seedMacroExamples(
       [title, description, instruction] = en ? english : ko,
       steps = kind ? saveSteps(kind, en) : "",
       saved = found && was?.includes(found.title) ? { ...found, title } : found;
+    if (!found && repo.listMacros().some((m) => m.instruction === instruction))
+      return;
     if (saved !== found) repo.saveMacro(saved!);
     if (saved && (!steps || saved.instruction.includes(steps))) return;
     repo.saveMacro(

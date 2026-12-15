@@ -498,6 +498,21 @@ test("the example macros go into the database once in the screen language, then 
       !ids().includes("daily"),
       "once seeded, a deleted one stays gone",
     );
+    repo.deleteMacro("git-status");
+    repo.saveMacro({
+      id: "custom:mine",
+      title: "git status",
+      description: "",
+      instruction: "!git status",
+      include_context: false,
+      created: 1,
+      updated: 1,
+    });
+    seedMacroExamples(repo, "ko", {});
+    assert.ok(
+      !ids().includes("git-status"),
+      "the built-in git status key is not added next to the person's own !git status command",
+    );
   } finally {
     repo.close();
     rmSync(dir, { recursive: true, force: true });
