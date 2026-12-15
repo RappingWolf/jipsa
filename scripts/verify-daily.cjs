@@ -373,7 +373,7 @@ const helpers = `
             "PROJ-2 12-10|h",
           );
           await js(`
-          q('#open-daily').click();
+          if(q('#glance').hidden||q('#glance').dataset.mode!=='daily')q('#open-daily').click();
           await refreshDaily(true);
           await wait(()=>note('#glance','hours')?.querySelectorAll('.daily-input').length===2,'an input column draws a box in each row');
           const box=()=>note('#glance','hours').querySelectorAll('.daily-input')[1],pass=()=>note('#glance','hours').querySelector('.daily-pass');
