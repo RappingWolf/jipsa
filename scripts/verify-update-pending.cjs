@@ -1,9 +1,5 @@
 require("./hidden-windows.cjs");
-const {
-  pendingBuild,
-  windows,
-  windowsBuilds,
-} = require("../dist/packages/platform");
+const { pendingBuild, windows } = require("../dist/packages/platform");
 const { app } = require("electron");
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
@@ -13,7 +9,6 @@ const {
   mkdtempSync,
   writeFileSync,
   unlinkSync,
-  copyFileSync,
 } = require("node:fs");
 const { join } = require("node:path");
 const { tmpdir } = require("node:os");
@@ -55,27 +50,6 @@ if (process.env.JIPSA_PENDING_CHILD) {
       });
   mkdirSync(dataDir);
   writeFileSync(join(dataDir, "language.json"), '"ko"');
-  if (windows) {
-    const versions = windowsBuilds({ JIPSA_APPS: apps });
-    mkdirSync(join(versions, "newer"), { recursive: true });
-    copyFileSync(
-      join(process.env.SystemRoot ?? "C:\\Windows", "System32", "where.exe"),
-      join(versions, "newer", "Jipsa.exe"),
-    );
-    writeFileSync(join(versions, "current"), "newer");
-    assert.equal(start("ready").status, 0);
-    assert.ok(
-      !existsSync(opened),
-      "a start of an older build opens the build named current instead of a window",
-    );
-    unlinkSync(join(versions, "current"));
-    assert.equal(start("ready").status, 2, "with no newer build the app opens");
-    console.log(
-      "An older build handed over to the build named current, and with none the app opened.",
-    );
-    app.exit(0);
-    return;
-  }
   mkdirSync(target);
   writeFileSync(join(target, "old"), "");
   const oldStage = join(

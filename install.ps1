@@ -75,7 +75,7 @@ try {
   }
   $next = Join-Path $tmp 'current'
   [IO.File]::WriteAllText($next, $built)
-  if (Test-Path -LiteralPath $current) { [IO.File]::Replace($next, $current, $null) } else { [IO.File]::Move($next, $current) }
+  if (Test-Path -LiteralPath $current) { [IO.File]::Replace($next, $current, [NullString]::Value) } else { [IO.File]::Move($next, $current) }
   if ($mode -eq 'prepare') {
     Write-Output "ready $built"
     return

@@ -42,15 +42,16 @@ if (windows) {
   } catch {
     throw Error("Quit Jipsa completely and run this again.");
   }
-  execFileSync(
-    "powershell.exe",
-    [
-      "-NoProfile",
-      "-Command",
-      "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Programs')+'\\Jipsa.lnk');$s.TargetPath=$env:JIPSA_TARGET;$s.Save()",
-    ],
-    { env: { ...process.env, JIPSA_TARGET: launcher } },
-  );
+  if (!process.env.JIPSA_APPS)
+    execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-Command",
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Programs')+'\\Jipsa.lnk');$s.TargetPath=$env:JIPSA_TARGET;$s.Save()",
+      ],
+      { env: { ...process.env, JIPSA_TARGET: launcher } },
+    );
   console.log("Installed: " + target);
   process.exit(0);
 }

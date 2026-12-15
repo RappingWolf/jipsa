@@ -624,7 +624,7 @@ function windowsWorld() {
     apps = join(dir, "apps"),
     release = join(dir, "release"),
     versions = windowsBuilds({ JIPSA_APPS: apps }),
-    env = { ...process.env, JIPSA_APPS: apps, JIPSA_RELEASE: release },
+    env = { ...installer.env(), JIPSA_APPS: apps, JIPSA_RELEASE: release },
     app = (folder: string, build: string) => {
       mkdirSync(join(folder, "resources/app"), { recursive: true });
       writeFileSync(
@@ -732,11 +732,21 @@ test(
         "the old build hands over to the new one when it starts or quits",
       );
       assert.equal(w.call("newerBuild", "new"), "null");
+      w.app(join(w.apps, "Downloads"), "zip");
+      assert.equal(
+        w.call("newerBuild", "../../Downloads"),
+        "null",
+        "a build opened by hand from elsewhere stays open",
+      );
       assert.equal(w.call("resumeUpdate", "new"), "false");
       assert.equal(
         readFileSync(join(home, "Jipsa.exe"), "utf8"),
         "launcher new",
         "the launcher in front of the versions comes from the running build",
+      );
+      assert.ok(
+        existsSync(join(w.versions, "old", "resources/app/package.json")),
+        "a build still in use is left whole",
       );
       assert.ok(!existsSync(join(home, "resources")));
       assert.ok(!existsSync(join(w.apps, ".Jipsa.previous")));

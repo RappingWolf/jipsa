@@ -45,9 +45,14 @@ function staged(build: string) {
 }
 
 export function newerBuild(root: string) {
-  const build = currentBuild(),
-    app = join(windowsBuilds(), build, "Jipsa.exe");
-  return build && build !== installedBuild(root) && existsSync(app)
+  const versions = windowsBuilds(),
+    folder = resolve(root, "../.."),
+    build = currentBuild(),
+    app = join(versions, build, "Jipsa.exe");
+  return (dirname(folder) === versions || folder === dirname(versions)) &&
+    build &&
+    build !== installedBuild(root) &&
+    existsSync(app)
     ? app
     : null;
 }
@@ -83,7 +88,12 @@ function dropOtherBuilds(root: string) {
   if (resolve(root, "../..") !== join(versions, own)) return;
   const keep = new Set(["current", currentBuild(), own]);
   for (const name of readdirSync(versions))
-    if (!name.startsWith(".") && !keep.has(name)) remove(join(versions, name));
+    if (!name.startsWith(".") && !keep.has(name))
+      try {
+        renameSync(join(versions, name), join(versions, ".old-" + name));
+      } catch {}
+  for (const name of readdirSync(versions))
+    if (name.startsWith(".old-")) remove(join(versions, name));
   const launcher = join(home, "Jipsa.exe"),
     fresh = join(versions, own, "jipsa-launcher.exe");
   if (!sameFile(launcher, fresh))
@@ -97,7 +107,9 @@ function dropOtherBuilds(root: string) {
     if (name !== "versions" && name !== "Jipsa.exe") remove(join(home, name));
   for (const name of readdirSync(dirname(home)))
     if (
-      /^\.Jipsa\.(ready|previous|update-failed|installing|replaced)/.test(name)
+      /^\.Jipsa\.(ready|previous|update-failed|installing|replaced)(\.\w+)?$/.test(
+        name,
+      )
     )
       remove(join(dirname(home), name));
 }
