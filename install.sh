@@ -24,6 +24,7 @@ replace() {
     mv "$replaced" "$previous"
   fi
   if [ "$mode" = install ] && [ -d "$pending" ]; then mv "$pending" "$tmp/older"; fi
+  if [ "$mode" = install ]; then for left in "$pending".[0-9]*; do [ ! -d "$left" ] || mv "$left" "$tmp/"; done; fi
   echo "Installed $target. The previous version, if any, is kept at $previous."
   launch
 }

@@ -29,6 +29,21 @@ function hasPendingBuild() {
   }
 }
 
+function claimedBuilds(apps: string, name: string) {
+  try {
+    return readdirSync(apps, { withFileTypes: true })
+      .filter(
+        (entry) =>
+          entry.isDirectory() &&
+          entry.name.startsWith(name) &&
+          /^\.\d+$/.test(entry.name.slice(name.length)),
+      )
+      .map((entry) => entry.name);
+  } catch {
+    return [];
+  }
+}
+
 export function resumeUpdate(root: string) {
   const failed = join(dirname(pendingBuild()), ".Jipsa.update-failed");
   if (existsSync(failed)) {
@@ -37,13 +52,11 @@ export function resumeUpdate(root: string) {
   }
   const pending = pendingBuild(),
     apps = dirname(pending),
-    left =
-      existsSync(apps) &&
-      readdirSync(apps).find(
-        (name) =>
-          name.startsWith(basename(pending)) &&
-          /^\.\d+$/.test(name.slice(basename(pending).length)),
-      );
+    claims = claimedBuilds(apps, basename(pending));
+  if (hasPendingBuild())
+    for (const name of claims)
+      rmSync(join(apps, name), { recursive: true, force: true });
+  const left = !hasPendingBuild() && claims[0];
   if (!hasPendingBuild() && !left) return false;
   const claim = process.pid,
     claimed = pending + "." + claim;

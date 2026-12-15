@@ -24,6 +24,7 @@ function Switch-Version($from) {
     Move-Item $replaced $previous
   }
   if ($mode -eq 'install' -and (Test-Path -LiteralPath $pending)) { [IO.Directory]::Move($pending, (Join-Path $tmp 'older')) }
+  if ($mode -eq 'install') { Get-ChildItem -LiteralPath $programs -Directory -Force | Where-Object { $_.Name -match '^\.Jipsa\.ready\.\d+$' } | ForEach-Object { [IO.Directory]::Move($_.FullName, (Join-Path $tmp $_.Name)) } }
   Write-Output "Installed $target. The previous version, if any, is kept at $previous."
   if (-not $env:JIPSA_APPS) {
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Programs') + '\Jipsa.lnk')

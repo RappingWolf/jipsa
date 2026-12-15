@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  renameSync,
   readFileSync,
   realpathSync,
   symlinkSync,
@@ -31,7 +32,9 @@ import { removeTemp } from "./temp";
 const script = join(__dirname, "../../../install.sh"),
   wait = async (done: () => boolean, what: string) => {
     for (let i = 0; i < 600; i++) {
-      if (done()) return;
+      try {
+        if (done()) return;
+      } catch {}
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     assert.fail(what);
@@ -129,6 +132,28 @@ test(
         try {
           if (child?.pid) process.kill(child === app ? -child.pid : child.pid);
         } catch {}
+      removeTemp(w.dir);
+    }
+  },
+);
+
+test(
+  "installing with the install command drops builds left under a finish's claimed name, so a later start cannot install an older one over it",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const w = world();
+    try {
+      assert.equal(w.sh("prepare", "old").stdout, "ready new\n");
+      renameSync(pendingBuild(w.env), pendingBuild(w.env) + ".111");
+      rmSync(join(w.dir, "built"), { recursive: true });
+      w.publish("newest");
+      assert.equal(w.sh().status, 0);
+      assert.equal(w.installed(), "newest");
+      assert.deepEqual(
+        readdirSync(w.apps).filter((name) => name.startsWith(".Jipsa.ready")),
+        [],
+      );
+    } finally {
       removeTemp(w.dir);
     }
   },
@@ -408,19 +433,24 @@ test("a start picks up a waiting build left under a finish's claimed name, as af
     join(__dirname, "../../..", installer.name),
     join(root, installer.name),
   );
-  try {
-    const starter = spawnSync(
+  const start = (folder: string) =>
+    spawnSync(
       process.execPath,
       [
         "-e",
         `process.stdout.write(String(require(${JSON.stringify(join(__dirname, "../../packages/application/update.js"))}).resumeUpdate(${JSON.stringify(root)})))`,
       ],
       {
-        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", JIPSA_APPS: apps },
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", JIPSA_APPS: folder },
         encoding: "utf8",
       },
     );
-    assert.equal(starter.stdout, "true", "the start hands over to the finish");
+  try {
+    assert.equal(
+      start(apps).stdout,
+      "true",
+      "the start hands over to the finish",
+    );
     await wait(
       () => readFileSync(join(apps, target, "build"), "utf8") === "new",
       "the left waiting build was not installed",
@@ -428,6 +458,34 @@ test("a start picks up a waiting build left under a finish's claimed name, as af
     assert.deepEqual(
       readdirSync(apps).filter((name) => name.startsWith(".Jipsa.ready")),
       [],
+    );
+    build(basename(pendingBuild({ JIPSA_APPS: apps })), "newer");
+    build(basename(pendingBuild({ JIPSA_APPS: apps })) + ".111", "older");
+    assert.equal(start(apps).stdout, "true");
+    await wait(
+      () => readFileSync(join(apps, target, "build"), "utf8") === "newer",
+      "the waiting build was not installed",
+    );
+    assert.deepEqual(
+      readdirSync(apps).filter((name) => name.startsWith(".Jipsa.ready")),
+      [],
+      "an older claimed build is dropped when a newer waiting build is installed, so a later start cannot install it over the newer one",
+    );
+    writeFileSync(
+      join(apps, basename(pendingBuild({ JIPSA_APPS: apps })) + ".222"),
+      "",
+    );
+    assert.equal(
+      start(apps).stdout,
+      "false",
+      "a file under a claimed name is not taken for a waiting build, so the start opens the app instead of quitting for nothing",
+    );
+    writeFileSync(join(dir, "file"), "");
+    const blocked = start(join(dir, "file"));
+    assert.equal(
+      blocked.status + " " + blocked.stdout,
+      "0 false",
+      "a folder of apps that cannot be listed does not stop the app from starting",
     );
   } finally {
     removeTemp(dir);
