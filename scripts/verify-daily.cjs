@@ -102,7 +102,7 @@ const helpers = `
         await js(`
           await wait(()=>build&&listing.works?.length===2,'the Works load');
           await wait(()=>q('#terminal-status').textContent,'the last open conversation is restored at start');
-          await wait(()=>!q('#alert').hidden&&q('#alert').classList.contains('notice')&&q('#alert').textContent.includes('업데이트를 적용하지 못했습니다'),'a start after an update that could not be applied tells the person, also when it restores the last conversation: '+q('#alert').textContent);
+          if (${process.platform !== "win32"}) await wait(()=>!q('#alert').hidden&&q('#alert').classList.contains('notice')&&q('#alert').textContent.includes('업데이트를 적용하지 못했습니다'),'a start after an update that could not be applied tells the person, also when it restores the last conversation: '+q('#alert').textContent);
           const rows=[...q('#quick').children].filter(n=>n.matches('button')).map(n=>n.id).join();
           assert(rows==='open-glance,open-daily'&&q('#open-daily').textContent==='당일 보고','"당일 보고" sits right under "주간 보고": '+rows);
           q('#open-daily').click();

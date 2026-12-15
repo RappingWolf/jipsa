@@ -77,7 +77,25 @@ process.chdir(join(__dirname, ".."));
     extendInfo: { NSHighResolutionCapable: true },
   });
   if (process.platform === "win32") {
-    for (const path of paths) console.log(join(path, "Jipsa.exe"));
+    for (const path of paths) {
+      const launcher = spawnSync(
+        join(
+          process.env.WINDIR ?? "C:\\Windows",
+          "Microsoft.NET/Framework64/v4.0.30319/csc.exe",
+        ),
+        [
+          "/nologo",
+          "/target:winexe",
+          "/out:" + join(path, "jipsa-launcher.exe"),
+          "/win32icon:" + resolve("apps/desktop/icon.ico"),
+          "/r:System.Windows.Forms.dll",
+          resolve("apps/desktop/windows-launcher.cs"),
+        ],
+        { stdio: "inherit" },
+      );
+      if (launcher.status !== 0) process.exit(launcher.status ?? 1);
+      console.log(join(path, "Jipsa.exe"));
+    }
     return;
   }
   if (existsSync(password))

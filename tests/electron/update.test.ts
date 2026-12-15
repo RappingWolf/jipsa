@@ -24,7 +24,12 @@ import {
 } from "node:child_process";
 import { english, updateReady } from "../../packages/contracts";
 import { SqliteRepository } from "../../packages/persistence";
-import { pendingBuild, installer, windows } from "../../packages/platform";
+import {
+  pendingBuild,
+  installer,
+  windowsBuilds,
+} from "../../packages/platform";
+import { createHash } from "node:crypto";
 import { update, resumeUpdate } from "../../packages/application";
 import { within } from "./deadline";
 import { removeTemp } from "./temp";
@@ -373,259 +378,116 @@ test(
   },
 );
 test(
-  "on Windows the update finish outlives the process that started it and installs the waiting build, even from PowerShell 7",
-  { skip: process.platform !== "win32" },
+  "a start picks up a waiting build left under a finish's claimed name, as after a restart or a start right after quitting, and installs it instead of opening the old build",
+  { skip: process.platform !== "darwin" },
   async () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "jipsa-update-"))),
       apps = join(dir, "apps"),
       root = join(dir, "root"),
+      target = "Jipsa.app",
       build = (name: string, value: string) => {
         mkdirSync(join(apps, name), { recursive: true });
         writeFileSync(join(apps, name, "build"), value);
       };
-    build("Jipsa", "old");
-    build(basename(pendingBuild({ JIPSA_APPS: apps })), "new");
+    build(target, "old");
+    build(basename(pendingBuild({ JIPSA_APPS: apps })) + ".4242", "new");
     mkdirSync(root);
     copyFileSync(
-      join(__dirname, "../../../install.ps1"),
-      join(root, "install.ps1"),
+      join(__dirname, "../../..", installer.name),
+      join(root, installer.name),
     );
-    try {
-      const starter = spawnSync(
+    const start = (folder: string) =>
+      spawnSync(
         process.execPath,
         [
           "-e",
-          `require(${JSON.stringify(join(__dirname, "../../packages/application/update.js"))}).finishUpdate(${JSON.stringify(root)})`,
+          `process.stdout.write(String(require(${JSON.stringify(join(__dirname, "../../packages/application/update.js"))}).resumeUpdate(${JSON.stringify(root)})))`,
         ],
         {
           env: {
             ...process.env,
-            JIPSA_APPS: apps,
-            PSModulePath: join(dir, "powershell-7-modules"),
+            ELECTRON_RUN_AS_NODE: "1",
+            JIPSA_APPS: folder,
           },
-          stdio: "ignore",
+          encoding: "utf8",
         },
       );
-      assert.equal(starter.status, 0);
-      await wait(
-        () => readFileSync(join(apps, "Jipsa", "build"), "utf8") === "new",
-        "the waiting build was not installed after the process that started the finish ended",
-      );
-    } finally {
-      removeTemp(dir);
-    }
-  },
-);
-
-test("a start picks up a waiting build left under a finish's claimed name, as after a restart or a start right after quitting, and installs it instead of opening the old build", async () => {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "jipsa-update-"))),
-    apps = join(dir, "apps"),
-    root = join(dir, "root"),
-    target = windows ? "Jipsa" : "Jipsa.app",
-    build = (name: string, value: string) => {
-      mkdirSync(join(apps, name), { recursive: true });
-      writeFileSync(join(apps, name, "build"), value);
-    };
-  build(target, "old");
-  build(basename(pendingBuild({ JIPSA_APPS: apps })) + ".4242", "new");
-  mkdirSync(root);
-  copyFileSync(
-    join(__dirname, "../../..", installer.name),
-    join(root, installer.name),
-  );
-  const start = (folder: string) =>
-    spawnSync(
-      process.execPath,
-      [
-        "-e",
-        `process.stdout.write(String(require(${JSON.stringify(join(__dirname, "../../packages/application/update.js"))}).resumeUpdate(${JSON.stringify(root)})))`,
-      ],
-      {
-        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", JIPSA_APPS: folder },
-        encoding: "utf8",
-      },
-    );
-  try {
-    assert.equal(
-      start(apps).stdout,
-      "true",
-      "the start hands over to the finish",
-    );
-    await wait(
-      () => readFileSync(join(apps, target, "build"), "utf8") === "new",
-      "the left waiting build was not installed",
-    );
-    assert.deepEqual(
-      readdirSync(apps).filter((name) => name.startsWith(".Jipsa.ready")),
-      [],
-    );
-    build(basename(pendingBuild({ JIPSA_APPS: apps })), "newer");
-    build(basename(pendingBuild({ JIPSA_APPS: apps })) + ".111", "older");
-    assert.equal(start(apps).stdout, "true");
-    await wait(
-      () => readFileSync(join(apps, target, "build"), "utf8") === "newer",
-      "the waiting build was not installed",
-    );
-    assert.deepEqual(
-      readdirSync(apps).filter((name) => name.startsWith(".Jipsa.ready")),
-      [],
-      "an older claimed build is dropped when a newer waiting build is installed, so a later start cannot install it over the newer one",
-    );
-    writeFileSync(
-      join(apps, basename(pendingBuild({ JIPSA_APPS: apps })) + ".222"),
-      "",
-    );
-    assert.equal(
-      start(apps).stdout,
-      "false",
-      "a file under a claimed name is not taken for a waiting build, so the start opens the app instead of quitting for nothing",
-    );
-    writeFileSync(join(dir, "file"), "");
-    const blocked = start(join(dir, "file"));
-    assert.equal(
-      blocked.status + " " + blocked.stdout,
-      "0 false",
-      "a folder of apps that cannot be listed does not stop the app from starting",
-    );
-  } finally {
-    removeTemp(dir);
-  }
-});
-
-test("only an explicit ready result with a staged directory schedules an update", () => {
-  const root = mkdtempSync(join(tmpdir(), "jipsa-receipt-")),
-    savedApps = process.env.JIPSA_APPS;
-  process.env.JIPSA_APPS = root;
-  try {
-    writeFileSync(
-      join(root, "package.json"),
-      JSON.stringify({ jipsaBuild: "old" }),
-    );
-    const rejected = (result: string) => {
-      writeFileSync(
-        join(root, installer.name),
-        windows ? `Write-Output '${result}'` : `echo '${result}'`,
-      );
-      assert.throws(() => update(root), { code: "UPDATE_FAILED" }, result);
-    };
-    rejected("ready new");
-    writeFileSync(pendingBuild(), "not a directory");
-    rejected("ready new");
-    assert.equal(resumeUpdate(root), false);
-    rmSync(pendingBuild());
-    mkdirSync(pendingBuild());
-    rejected("skipped");
-    rejected("");
-  } finally {
-    if (savedApps === undefined) delete process.env.JIPSA_APPS;
-    else process.env.JIPSA_APPS = savedApps;
-    removeTemp(root);
-  }
-});
-
-test(
-  "on Windows an update that cannot move the app keeps the older kept build and waits again for the next start",
-  { skip: process.platform !== "win32" },
-  async () => {
-    const dir = realpathSync(mkdtempSync(join(tmpdir(), "jipsa-update-"))),
-      apps = join(dir, "apps"),
-      pending = basename(pendingBuild({ JIPSA_APPS: apps })),
-      build = (name: string, value: string) => {
-        mkdirSync(join(apps, name), { recursive: true });
-        writeFileSync(join(apps, name, "build"), value);
-      },
-      read = (name: string) =>
-        existsSync(join(apps, name, "build"))
-          ? readFileSync(join(apps, name, "build"), "utf8")
-          : null;
-    build("Jipsa", "old");
-    build(".Jipsa.previous", "older");
-    build(pending, "new");
-    const holder = spawn(
-      process.execPath,
-      ["-e", "setTimeout(() => {}, 60000)"],
-      {
-        cwd: join(apps, "Jipsa"),
-        stdio: "ignore",
-      },
-    );
     try {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      const finish = spawnSync(
-        "powershell.exe",
-        [
-          "-NoProfile",
-          "-ExecutionPolicy",
-          "Bypass",
-          "-File",
-          join(__dirname, "../../../install.ps1"),
-          "finish",
-        ],
-        { env: { ...process.env, JIPSA_APPS: apps }, encoding: "utf8" },
+      assert.equal(
+        start(apps).stdout,
+        "true",
+        "the start hands over to the finish",
       );
-      assert.notEqual(finish.status, 0);
-      assert.deepEqual(
-        [read("Jipsa"), read(".Jipsa.previous"), read(pending)],
-        ["old", "older", "new"],
-      );
-      assert.ok(
-        existsSync(join(apps, ".Jipsa.update-failed")),
-        "the failed finish leaves a mark so the next start opens the current app",
+      await wait(
+        () => readFileSync(join(apps, target, "build"), "utf8") === "new",
+        "the left waiting build was not installed",
       );
       assert.deepEqual(
-        readdirSync(apps).filter((name) => name.startsWith(pending + ".")),
+        readdirSync(apps).filter((name) => name.startsWith(".Jipsa.ready")),
         [],
       );
+      build(basename(pendingBuild({ JIPSA_APPS: apps })), "newer");
+      build(basename(pendingBuild({ JIPSA_APPS: apps })) + ".111", "older");
+      assert.equal(start(apps).stdout, "true");
+      await wait(
+        () => readFileSync(join(apps, target, "build"), "utf8") === "newer",
+        "the waiting build was not installed",
+      );
+      assert.deepEqual(
+        readdirSync(apps).filter((name) => name.startsWith(".Jipsa.ready")),
+        [],
+        "an older claimed build is dropped when a newer waiting build is installed, so a later start cannot install it over the newer one",
+      );
+      writeFileSync(
+        join(apps, basename(pendingBuild({ JIPSA_APPS: apps })) + ".222"),
+        "",
+      );
+      assert.equal(
+        start(apps).stdout,
+        "false",
+        "a file under a claimed name is not taken for a waiting build, so the start opens the app instead of quitting for nothing",
+      );
+      writeFileSync(join(dir, "file"), "");
+      const blocked = start(join(dir, "file"));
+      assert.equal(
+        blocked.status + " " + blocked.stdout,
+        "0 false",
+        "a folder of apps that cannot be listed does not stop the app from starting",
+      );
     } finally {
-      holder.kill();
       removeTemp(dir);
     }
   },
 );
 
 test(
-  "on Windows an update that fails after the new build is in place still leaves the failure mark instead of stopping on the missing waiting build",
-  { skip: process.platform !== "win32" },
-  async () => {
-    const dir = realpathSync(mkdtempSync(join(tmpdir(), "jipsa-update-"))),
-      apps = join(dir, "apps"),
-      pending = basename(pendingBuild({ JIPSA_APPS: apps })),
-      build = (name: string, value: string) => {
-        mkdirSync(join(apps, name), { recursive: true });
-        writeFileSync(join(apps, name, "build"), value);
-      },
-      read = (name: string) =>
-        existsSync(join(apps, name, "build"))
-          ? readFileSync(join(apps, name, "build"), "utf8")
-          : null;
-    build("Jipsa", "old");
-    build(".Jipsa.previous", "older");
-    build(pending, "new");
-    const holder = spawn(
-      process.execPath,
-      ["-e", "setTimeout(() => {}, 60000)"],
-      { cwd: join(apps, ".Jipsa.previous"), stdio: "ignore" },
-    );
+  "only an explicit ready result with a staged directory schedules an update",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const root = mkdtempSync(join(tmpdir(), "jipsa-receipt-")),
+      savedApps = process.env.JIPSA_APPS;
+    process.env.JIPSA_APPS = root;
     try {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      const finish = spawnSync(
-        "powershell.exe",
-        [
-          "-NoProfile",
-          "-ExecutionPolicy",
-          "Bypass",
-          "-File",
-          join(__dirname, "../../../install.ps1"),
-          "finish",
-        ],
-        { env: { ...process.env, JIPSA_APPS: apps }, encoding: "utf8" },
+      writeFileSync(
+        join(root, "package.json"),
+        JSON.stringify({ jipsaBuild: "old" }),
       );
-      assert.notEqual(finish.status, 0);
-      assert.equal(read("Jipsa"), "new");
-      assert.ok(existsSync(join(apps, ".Jipsa.update-failed")), finish.stderr);
+      const rejected = (result: string) => {
+        writeFileSync(join(root, installer.name), `echo '${result}'`);
+        assert.throws(() => update(root), { code: "UPDATE_FAILED" }, result);
+      };
+      rejected("ready new");
+      writeFileSync(pendingBuild(), "not a directory");
+      rejected("ready new");
+      assert.equal(resumeUpdate(root), false);
+      rmSync(pendingBuild());
+      mkdirSync(pendingBuild());
+      rejected("skipped");
+      rejected("");
     } finally {
-      holder.kill();
-      removeTemp(dir);
+      if (savedApps === undefined) delete process.env.JIPSA_APPS;
+      else process.env.JIPSA_APPS = savedApps;
+      removeTemp(root);
     }
   },
 );
@@ -671,47 +533,21 @@ test(
   },
 );
 
-test("both installers publish the complete directory at the exact location checked on startup", () => {
-  const root = join(__dirname, "../../.."),
-    apps = join(tmpdir(), "apps");
-  for (const win of [false, true]) {
-    const file = win ? "install.ps1" : "install.sh",
-      script = readFileSync(join(root, file), "utf8"),
-      pending = pendingBuild({ JIPSA_APPS: apps }, win),
-      assigned = win
-        ? /^\$pending = Join-Path \$programs '([^']+)'$/m
-        : /^pending="\$apps\/([^"]+)"$/m;
-    assert.equal(dirname(pending), apps);
-    assert.equal(assigned.exec(script)?.[1], basename(pending), file);
-    assert.ok(
-      script.includes(
-        win
-          ? "[IO.Directory]::Move($stage, $pending)"
-          : 'mv "$tmp/app/Jipsa.app" "$pending"',
-      ),
-      file,
-    );
-    assert.ok(
-      script.includes(
-        win
-          ? "Start-Process (Join-Path $target 'Jipsa.exe')"
-          : 'open "$target"',
-      ),
-      file + " must reopen the new build after quitting",
-    );
-    if (win)
-      for (const key of ["JIPSA_DATA_DIR", "ELECTRON_RUN_AS_NODE"]) {
-        const clear = script.indexOf("$env:" + key + " = $null");
-        assert.ok(
-          clear >= 0 && clear < script.indexOf("Start-Process (Join-Path"),
-          file + " must not relaunch with " + key,
-        );
-      }
-    assert.doesNotMatch(
-      script,
-      /Expand-Archive .*\$pending|ditto .*"\$pending"/,
-    );
-  }
+test("the Mac installer publishes the complete app at the exact location checked on startup", () => {
+  const script = readFileSync(join(__dirname, "../../../install.sh"), "utf8"),
+    apps = join(tmpdir(), "apps"),
+    pending = pendingBuild({ JIPSA_APPS: apps });
+  assert.equal(dirname(pending), apps);
+  assert.equal(
+    /^pending="\$apps\/([^"]+)"$/m.exec(script)?.[1],
+    basename(pending),
+  );
+  assert.ok(script.includes('mv "$tmp/app/Jipsa.app" "$pending"'));
+  assert.ok(
+    script.includes('open "$target"'),
+    "install.sh must reopen the new build after quitting",
+  );
+  assert.doesNotMatch(script, /ditto .*"\$pending"/);
 });
 
 test(
@@ -779,6 +615,196 @@ test(
       else process.env.JIPSA_APPS = savedApps;
       spawnSync("/usr/bin/chflags", ["nouchg", join(w.apps, "Jipsa.app")]);
       removeTemp(w.dir);
+    }
+  },
+);
+
+function windowsWorld() {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "jipsa-update-"))),
+    apps = join(dir, "apps"),
+    release = join(dir, "release"),
+    versions = windowsBuilds({ JIPSA_APPS: apps }),
+    env = { ...process.env, JIPSA_APPS: apps, JIPSA_RELEASE: release },
+    app = (folder: string, build: string) => {
+      mkdirSync(join(folder, "resources/app"), { recursive: true });
+      writeFileSync(
+        join(folder, "resources/app/package.json"),
+        JSON.stringify({ jipsaBuild: build }),
+      );
+      copyFileSync(
+        join(process.env.SystemRoot ?? "C:\\Windows", "System32", "where.exe"),
+        join(folder, "Jipsa.exe"),
+      );
+      writeFileSync(join(folder, "jipsa-launcher.exe"), "launcher " + build);
+    };
+  app(join(dir, "built"), "new");
+  mkdirSync(release);
+  const zipped = spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-Command",
+      "Compress-Archive -Path (Join-Path $env:BUILT '*') -DestinationPath $env:ZIP",
+    ],
+    {
+      env: {
+        ...process.env,
+        BUILT: join(dir, "built"),
+        ZIP: join(release, "Jipsa-windows.zip"),
+      },
+      encoding: "utf8",
+    },
+  );
+  assert.equal(zipped.status, 0, zipped.stderr);
+  writeFileSync(
+    join(release, "SHA256SUMS"),
+    createHash("sha256")
+      .update(readFileSync(join(release, "Jipsa-windows.zip")))
+      .digest("hex") + "  Jipsa-windows.zip\n",
+  );
+  writeFileSync(join(release, "Jipsa-build.txt"), "new\n");
+  return {
+    dir,
+    apps,
+    versions,
+    env,
+    app,
+    run: (...args: string[]) =>
+      spawnSync(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          join(__dirname, "../../../install.ps1"),
+          ...args,
+        ],
+        { env, encoding: "utf8" },
+      ),
+    call: (name: string, build: string) =>
+      spawnSync(
+        process.execPath,
+        [
+          "-e",
+          `process.stdout.write(String(require(${JSON.stringify(join(__dirname, "../../packages/application/update.js"))}).${name}(${JSON.stringify(join(versions, build, "resources/app"))})))`,
+        ],
+        { env: { ...env, ELECTRON_RUN_AS_NODE: "1" }, encoding: "utf8" },
+      ).stdout,
+  };
+}
+
+test(
+  "on Windows an update is unpacked next to the running build even while other programs hold the app folders, and the new build's start clears the rest",
+  { skip: process.platform !== "win32" },
+  async () => {
+    const w = windowsWorld(),
+      home = dirname(w.versions);
+    w.app(join(w.versions, "old"), "old");
+    writeFileSync(join(w.versions, "current"), "old");
+    mkdirSync(join(home, "resources"));
+    writeFileSync(join(home, "resources", "legacy"), "");
+    mkdirSync(join(w.apps, ".Jipsa.previous"));
+    const holders = [join(w.versions, "old"), home].map((cwd) =>
+      spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], {
+        cwd,
+        stdio: "ignore",
+      }),
+    );
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      assert.equal(w.run("prepare", "new").stdout.trim(), "latest");
+      const ready = w.run("prepare", "old");
+      assert.equal(ready.stdout.trim(), "ready new", ready.stderr);
+      assert.equal(readFileSync(join(w.versions, "current"), "utf8"), "new");
+      assert.ok(existsSync(join(w.versions, "new", "Jipsa.exe")));
+      assert.ok(
+        existsSync(join(w.versions, "old", "Jipsa.exe")),
+        "the running build is left in place",
+      );
+      assert.deepEqual(
+        readdirSync(w.versions).filter((name) => name.startsWith(".")),
+        [],
+      );
+      assert.equal(
+        w.call("newerBuild", "old"),
+        join(w.versions, "new", "Jipsa.exe"),
+        "the old build hands over to the new one when it starts or quits",
+      );
+      assert.equal(w.call("newerBuild", "new"), "null");
+      assert.equal(w.call("resumeUpdate", "new"), "false");
+      assert.equal(
+        readFileSync(join(home, "Jipsa.exe"), "utf8"),
+        "launcher new",
+        "the launcher in front of the versions comes from the running build",
+      );
+      assert.ok(!existsSync(join(home, "resources")));
+      assert.ok(!existsSync(join(w.apps, ".Jipsa.previous")));
+      for (const holder of holders) holder.kill();
+      await wait(() => {
+        w.call("resumeUpdate", "new");
+        return !existsSync(join(w.versions, "old"));
+      }, "the old build is removed once nothing holds it");
+      assert.ok(existsSync(join(w.versions, "new", "Jipsa.exe")));
+    } finally {
+      for (const holder of holders) holder.kill();
+      removeTemp(w.dir);
+    }
+  },
+);
+
+test(
+  "on Windows the install command sets up the launcher and the build even while an older Jipsa build runs",
+  { skip: process.platform !== "win32" },
+  () => {
+    const w = windowsWorld(),
+      home = dirname(w.versions);
+    try {
+      const installed = w.run();
+      assert.equal(installed.status, 0, installed.stderr);
+      assert.equal(
+        readFileSync(join(home, "Jipsa.exe"), "utf8"),
+        "launcher new",
+      );
+      assert.equal(readFileSync(join(w.versions, "current"), "utf8"), "new");
+      assert.equal(w.run("prepare", "new").stdout.trim(), "latest");
+      writeFileSync(join(w.dir, "release", "Jipsa-build.txt"), "newer\n");
+      const wrong = w.run("prepare", "new");
+      assert.notEqual(wrong.status, 0);
+      assert.match(wrong.stderr, /not Jipsa build newer/);
+      assert.equal(readFileSync(join(w.versions, "current"), "utf8"), "new");
+    } finally {
+      removeTemp(w.dir);
+    }
+  },
+);
+
+test(
+  "on Windows jipsa update reports ready only when the new build is in place and named current",
+  { skip: process.platform !== "win32" },
+  () => {
+    const root = mkdtempSync(join(tmpdir(), "jipsa-receipt-")),
+      versions = windowsBuilds({ JIPSA_APPS: root }),
+      savedApps = process.env.JIPSA_APPS;
+    process.env.JIPSA_APPS = root;
+    try {
+      writeFileSync(
+        join(root, "package.json"),
+        JSON.stringify({ jipsaBuild: "old" }),
+      );
+      writeFileSync(join(root, installer.name), "Write-Output 'ready new'");
+      assert.throws(() => update(root), { code: "UPDATE_FAILED" });
+      mkdirSync(join(versions, "new"), { recursive: true });
+      writeFileSync(join(versions, "new", "Jipsa.exe"), "");
+      assert.throws(() => update(root), { code: "UPDATE_FAILED" });
+      writeFileSync(join(versions, "current"), "new");
+      assert.equal(update(root).update, "ready");
+      writeFileSync(join(root, installer.name), "Write-Output 'skipped'");
+      assert.throws(() => update(root), { code: "UPDATE_FAILED" });
+    } finally {
+      if (savedApps === undefined) delete process.env.JIPSA_APPS;
+      else process.env.JIPSA_APPS = savedApps;
+      removeTemp(root);
     }
   },
 );

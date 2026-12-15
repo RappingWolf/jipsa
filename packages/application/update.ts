@@ -10,8 +10,8 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
-import { installer, pendingBuild, windows } from "../platform";
+import { basename, dirname, join, resolve } from "node:path";
+import { installer, pendingBuild, windows, windowsBuilds } from "../platform";
 import { english, fail, updateReady } from "../contracts";
 
 export function installedBuild(root: string): string {
@@ -27,6 +27,79 @@ function hasPendingBuild() {
   } catch {
     return false;
   }
+}
+
+function currentBuild() {
+  try {
+    return readFileSync(join(windowsBuilds(), "current"), "utf8").trim();
+  } catch {
+    return "";
+  }
+}
+
+function staged(build: string) {
+  return windows
+    ? currentBuild() === build &&
+        existsSync(join(windowsBuilds(), build, "Jipsa.exe"))
+    : hasPendingBuild();
+}
+
+export function newerBuild(root: string) {
+  const build = currentBuild(),
+    app = join(windowsBuilds(), build, "Jipsa.exe");
+  return build && build !== installedBuild(root) && existsSync(app)
+    ? app
+    : null;
+}
+
+export function openNewerBuild(root: string) {
+  const app = newerBuild(root);
+  if (!app) return false;
+  spawn(app, process.argv.slice(1), {
+    detached: true,
+    stdio: "ignore",
+  }).unref();
+  return true;
+}
+
+function remove(path: string) {
+  try {
+    rmSync(path, { recursive: true, force: true });
+  } catch {}
+}
+
+function sameFile(a: string, b: string) {
+  try {
+    return readFileSync(a).equals(readFileSync(b));
+  } catch {
+    return false;
+  }
+}
+
+function dropOtherBuilds(root: string) {
+  const versions = windowsBuilds(),
+    home = dirname(versions),
+    own = installedBuild(root);
+  if (resolve(root, "../..") !== join(versions, own)) return;
+  const keep = new Set(["current", currentBuild(), own]);
+  for (const name of readdirSync(versions))
+    if (!name.startsWith(".") && !keep.has(name)) remove(join(versions, name));
+  const launcher = join(home, "Jipsa.exe"),
+    fresh = join(versions, own, "jipsa-launcher.exe");
+  if (!sameFile(launcher, fresh))
+    try {
+      copyFileSync(fresh, launcher + ".new");
+      renameSync(launcher + ".new", launcher);
+    } catch {
+      return;
+    }
+  for (const name of readdirSync(home))
+    if (name !== "versions" && name !== "Jipsa.exe") remove(join(home, name));
+  for (const name of readdirSync(dirname(home)))
+    if (
+      /^\.Jipsa\.(ready|previous|update-failed|installing|replaced)/.test(name)
+    )
+      remove(join(dirname(home), name));
 }
 
 function claimedBuilds(apps: string, name: string) {
@@ -45,6 +118,12 @@ function claimedBuilds(apps: string, name: string) {
 }
 
 export function resumeUpdate(root: string) {
+  if (windows) {
+    try {
+      dropOtherBuilds(root);
+    } catch {}
+    return false;
+  }
   const failed = join(dirname(pendingBuild()), ".Jipsa.update-failed");
   if (existsSync(failed)) {
     if (!hasPendingBuild()) rmSync(failed, { force: true });
@@ -91,24 +170,17 @@ export function finishUpdate(root: string, claim?: number) {
     installer.name,
   );
   copyFileSync(join(root, installer.name), script);
-  const [command, ...args] = installer.finish(script, claim),
-    options = { cwd: tmpdir(), env: installer.env(), windowsHide: true };
-  if (windows) {
-    const started = spawnSync(command, args, { ...options, stdio: "ignore" });
-    if (started.status !== 0)
-      throw started.error ?? Error("Could not start the update");
-  } else {
-    const child = spawn(command, args, {
-      ...options,
-      detached: true,
-      stdio: "ignore",
-    });
-    if (!child.pid) {
-      child.once("error", () => {});
-      throw Error("Could not start the update");
-    }
-    child.unref();
+  const child = spawn("/bin/sh", [script, "finish", String(claim ?? "")], {
+    cwd: tmpdir(),
+    env: installer.env(),
+    detached: true,
+    stdio: "ignore",
+  });
+  if (!child.pid) {
+    child.once("error", () => {});
+    throw Error("Could not start the update");
   }
+  child.unref();
 }
 export function update(root: string) {
   const source = join(root, installer.name),
@@ -123,7 +195,7 @@ export function update(root: string) {
     reason = prepared.stderr?.trim().split(/\r?\n/)[0];
   if (
     prepared.status !== 0 ||
-    (result !== "latest" && (!ready || !hasPendingBuild()))
+    (result !== "latest" && (!ready || !staged(ready[1])))
   )
     fail(
       reason
@@ -137,7 +209,7 @@ export function update(root: string) {
       build: installed,
       next: "Already the latest build. Tell the person so.",
     };
-  finishUpdate(root);
+  if (!windows) finishUpdate(root);
   return {
     update: "ready",
     installed,

@@ -73,7 +73,13 @@ export {
 export { DocumentStatus } from "./document-status";
 export { DocumentList } from "./document-list";
 export { sendDocument } from "./document-send";
-export { resumeUpdate, installedBuild, update } from "./update";
+export {
+  resumeUpdate,
+  installedBuild,
+  update,
+  newerBuild,
+  openNewerBuild,
+} from "./update";
 export { DailyReport } from "./daily";
 export { parseList } from "./report-list";
 export { continueInWork } from "./continue";

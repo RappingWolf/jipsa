@@ -48,9 +48,11 @@ import {
   dataPaths,
   installedBuild,
   resumeUpdate,
+  newerBuild,
+  openNewerBuild,
 } from "../../../packages/application";
 import { AgentRuntime } from "./runtime";
-import { mac } from "../../../packages/platform";
+import { mac, windows, windowsBuilds } from "../../../packages/platform";
 import {
   codexHistory,
   executable,
@@ -101,16 +103,45 @@ function savedLanguage() {
   return app.getLocale().startsWith("ko") ? "ko" : "en";
 }
 async function start() {
+  const installed = app.isPackaged || !!process.env.JIPSA_APPS;
+  if (windows && installed && openNewerBuild(join(root, ".."))) {
+    app.exit(0);
+    return;
+  }
   if (!app.requestSingleInstanceLock()) {
     app.quit();
     return;
   }
-  const resumed =
-    (app.isPackaged || !!process.env.JIPSA_APPS) &&
-    resumeUpdate(join(root, ".."));
+  const resumed = installed && resumeUpdate(join(root, ".."));
   if (resumed === true) {
     app.exit(0);
     return;
+  }
+  if (windows && installed) {
+    app.setAppUserModelId("Jipsa");
+    app.on("will-quit", () => {
+      const next = newerBuild(join(root, ".."));
+      if (next) app.relaunch({ execPath: next, args: process.argv.slice(1) });
+    });
+    const launcher = join(windowsBuilds(), "..", "Jipsa.exe");
+    if (
+      app.isPackaged &&
+      !process.env.JIPSA_APPS &&
+      resolve(process.execPath, "../..") === windowsBuilds() &&
+      existsSync(launcher)
+    )
+      shell.writeShortcutLink(
+        join(
+          app.getPath("appData"),
+          "Microsoft/Windows/Start Menu/Programs/Jipsa.lnk",
+        ),
+        {
+          target: launcher,
+          icon: launcher,
+          iconIndex: 0,
+          appUserModelId: "Jipsa",
+        },
+      );
   }
   await app.whenReady();
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
