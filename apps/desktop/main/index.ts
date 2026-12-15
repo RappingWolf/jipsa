@@ -378,7 +378,9 @@ async function start() {
     task_recent: (data) => ({ tasks: tasks.recent(data.since, data.until) }),
     task_find: (data) => tasks.find(data.query),
     said_list: () => ({ said: activity.said(repo.rows("sessions")) }),
-    document_favorites: () => ({ documents: documentList.favorites() }),
+    document_favorites: untilChange(() => ({
+      documents: documentList.favorites(),
+    })),
     task_image: (data) => ({ url: taskImageFiles(dataDir).url(data.file) }),
     deploy_list: untilChange(() => ({
       deploys: deploys.all(),
@@ -468,10 +470,7 @@ async function start() {
         data.version,
       ),
     }),
-    document_list: (data) => ({
-      documents: documentList.documents(data.work_id),
-      moved: documentList.moved(data.work_id),
-    }),
+    document_list: (data) => documentList.forWork(data.work_id),
     document_refs: (data) =>
       documents.setRefs(
         required(data, "work_id"),

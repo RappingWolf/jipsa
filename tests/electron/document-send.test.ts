@@ -58,8 +58,9 @@ test("a document sent to another Work arrives as a copy of its latest version or
     );
     assert.equal(docs.read(there, copy.document_id).content, "# v2");
     assert.deepEqual(
-      list.documents(there).find((d) => d.document_id === copy.document_id)
-        ?.from,
+      list
+        .forWork(there)
+        .documents.find((d) => d.document_id === copy.document_id)?.from,
       {
         kind: "copy",
         work_id: here,
@@ -69,7 +70,7 @@ test("a document sent to another Work arrives as a copy of its latest version or
       },
     );
     assert.deepEqual(
-      list.documents(here).find((d) => d.document_id === plan)?.sent,
+      list.forWork(here).documents.find((d) => d.document_id === plan)?.sent,
       [{ work_id: there, work: "저기", document_id: copy.document_id }],
     );
     assert.equal(docs.list(here).length, 2);
@@ -103,7 +104,7 @@ test("a document sent to another Work arrives as a copy of its latest version or
     assert.equal(progress.list(there, plan)[0].status, "review");
     assert.equal(docs.locate(plan), there);
     assert.deepEqual(
-      list.documents(there).find((d) => d.document_id === plan)?.from,
+      list.forWork(there).documents.find((d) => d.document_id === plan)?.from,
       {
         kind: "move",
         work_id: here,
@@ -113,7 +114,7 @@ test("a document sent to another Work arrives as a copy of its latest version or
       },
     );
     assert.deepEqual(
-      list.moved(here).map(({ sent_at, ...row }) => row),
+      list.forWork(here).moved.map(({ sent_at, ...row }) => row),
       [{ document_id: plan, name: "plan.md", work_id: there, work: "저기" }],
     );
     assert.deepEqual(tasks.read(here, card).record.refs, [
@@ -131,7 +132,7 @@ test("a document sent to another Work arrives as a copy of its latest version or
     }
     docs.setRefs(here, note, [{ kind: "doc", value: plan, title: "" }]);
     assert.deepEqual(
-      list.documents(here).find((d) => d.document_id === note)?.refs,
+      list.forWork(here).documents.find((d) => d.document_id === note)?.refs,
       [{ kind: "doc", value: plan, title: "", name: "plan.md" }],
     );
 

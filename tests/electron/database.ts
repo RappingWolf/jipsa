@@ -1,4 +1,5 @@
 const undo: [number, string][] = [
+  [53, "DROP INDEX work_document_list;"],
   [52, "ALTER TABLE memos DROP COLUMN list_json;"],
   [
     51,

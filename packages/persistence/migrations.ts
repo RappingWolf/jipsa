@@ -586,4 +586,11 @@ export const migrations: [number, (db: DatabaseSync) => void][] = [
   ],
   [51, (db) => db.exec("ALTER TABLE works DROP COLUMN kind;")],
   [52, (db) => db.exec("ALTER TABLE memos ADD COLUMN list_json TEXT;")],
+  [
+    53,
+    (db) =>
+      db.exec(
+        "CREATE INDEX work_document_list ON work_documents (work_id, kind, document_id, version DESC, name, sha256, bases, created);",
+      ),
+  ],
 ];
