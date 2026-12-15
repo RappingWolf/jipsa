@@ -1274,7 +1274,7 @@ test("a merge written on a card shows as a deploy candidate across Works until a
         references: [],
       }),
       original = tasks.add(other.id, { title: "원래 카드", criteria: "c" });
-    spawnSync(
+    const merged = spawnSync(
       process.execPath,
       [
         cli,
@@ -1288,6 +1288,8 @@ test("a merge written on a card shows as a deploy candidate across Works until a
       ],
       { encoding: "utf8" },
     );
+    assert.equal(merged.status, 0, merged.stdout + merged.stderr);
+    assert.equal(deploys.candidates().length, 1);
     const copy = tasks.add(work.id, { title: "복사본", criteria: "c" }).number;
     run("task", "note", String(copy), "--merged", "api@d4e5f6a");
     run("deploy", "add", "11-24 배포", String(copy), "--service", "api");

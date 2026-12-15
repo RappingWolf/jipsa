@@ -192,7 +192,7 @@ module.exports = {
       check(
         "one command macro: a ! line without context",
         mine.length === 1 &&
-          /^!\s*git log --oneline -5$/.test(mine[0].instruction) &&
+          /^![ \t]*git log --oneline -5$/.test(mine[0].instruction) &&
           !mine[0].include_context,
       );
     },

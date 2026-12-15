@@ -2494,14 +2494,26 @@ test("the Work CLI tells the AI to close a card once its record is complete, and
     run("task", "move", "4", "cancelled", "--evidence", "중복");
     run("task", "add", "답을 기다리는 일", "--criteria", "c", "--why", "w");
     run("task", "flag", "6", "어느 쪽으로 갈까요?");
+    const flagged = record("6");
+    assert.ok(!flagged.error, JSON.stringify(flagged.error));
     assert.doesNotMatch(
-      record("6").next ?? "",
+      flagged.next ?? "",
       /task move 6 done/,
       "a card waiting on the person's answer is not closed without asking",
     );
     run("task", "move", "6", "cancelled", "--evidence", "중복");
+    const noCriteria = run(
+      "task",
+      "note",
+      "5",
+      "--did",
+      "한 일",
+      "--see",
+      "보드",
+    );
+    assert.ok(!noCriteria.error, JSON.stringify(noCriteria.error));
     assert.doesNotMatch(
-      run("task", "note", "5", "--did", "한 일", "--see", "보드").next ?? "",
+      noCriteria.next ?? "",
       /task move 5 done/,
       "a card without acceptance criteria cannot be closed, so the AI is not told to close it",
     );
