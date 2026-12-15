@@ -296,6 +296,16 @@ const helpers = `
           await rpc('memo_delete',{id:other.id});
           await wait(()=>box()?.hasAttribute('data-saved')&&!table().querySelector('.daily-pass').disabled,'Enter saves what the person typed and pass on becomes available');
           assert((await saved('시간을 적어')).list.entered[2].value==='1.5','the typed value is kept on the memo');
+          {const first=()=>table().querySelectorAll('.daily-input')[0],pass=()=>table().querySelector('.daily-pass');
+            first().focus();first().value='이건 다른';first().dispatchEvent(new Event('input',{bubbles:true}));
+            assert(!pass().disabled&&/2$/.test(pass().textContent),'what the person typed counts for pass on before Enter: '+pass().textContent);
+            assert(!pass().dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true})),'pressing pass on does not take the focus away first');
+            const realRpc=window.rpc,held=[];window.rpc=(action,data)=>{if(action.startsWith('memo_'))return realRpc(action,data);held.push(action);return Promise.reject(Error('held for the check'))};
+            pass().click();
+            await wait(async()=>(await saved('시간을 적어')).list.entered[1]?.value==='이건 다른'&&held.length,'pass on saves a value typed without Enter before it passes on');
+            window.rpc=realRpc;$('alert').hidden=true;
+            first().focus();first().value='2';first().dispatchEvent(new Event('input',{bubbles:true}));first().blur();
+            await wait(async()=>(await saved('시간을 적어')).list.entered[1]?.value==='2','leaving the box saves what was typed without Enter');}
           table().querySelector('.daily-check').click();
           await wait(async()=>(await saved('시간을 적어')).list.done[1],'checking a row is kept on the memo');
           table().querySelector('.conversation-memo-foot button:last-child').click();

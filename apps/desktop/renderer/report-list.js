@@ -46,33 +46,61 @@ function inputCell(note, number, hint, place) {
   box.placeholder = hint;
   box.defaultValue = saved;
   box.ariaLabel = note.columns.find(({ type }) => type === "input").name;
+  box.dataset.row = String(number);
   if (saved) box.dataset.saved = "";
+  box.oninput = () =>
+    box.closest(".daily-list")?.dispatchEvent(new Event("typed"));
+  let sent = saved;
+  const save = () => {
+    if (box.value === sent) return;
+    sent = box.value;
+    place.enter(number, box.value).catch(error);
+  };
+  box.onblur = save;
   box.onkeydown = (event) => {
     if (event.isComposing) return;
     if (event.key === "Escape") box.value = saved;
     if (event.key !== "Enter") return;
     event.preventDefault();
     box.blur();
-    place.enter(number, box.value).catch(error);
+    save();
   };
   node.append(box);
   return node;
 }
-function passOn(note, place) {
-  const entered = Object.keys(note.entered).length,
+function passOn(note, place, body) {
+  const boxes = () => [...body.querySelectorAll(".daily-input")],
+    count = () =>
+      boxes().reduce(
+        (sum, box) =>
+          sum + Number(!!box.value.trim()) - Number(!!box.defaultValue.trim()),
+        Object.keys(note.entered).length,
+      ),
     session = listing.sessions.find((s) => s.id === place.session),
+    label = () => t("넘기기") + " · " + t("입력한") + " " + count(),
     send = button(
-      t("넘기기") + " · " + t("입력한") + " " + entered,
-      () =>
-        insertIntoConversation(
+      label(),
+      async () => {
+        await Promise.all(
+          boxes()
+            .filter((box) => box.value !== box.defaultValue)
+            .map((box) => place.enter(Number(box.dataset.row), box.value)),
+        );
+        await insertIntoConversation(
           session.work_id || null,
           session.id,
           session.runtime === "running",
           place.pass,
-        ).catch(error),
+        );
+      },
       "daily-pass",
     );
-  send.disabled = !entered || !session;
+  send.onmousedown = (event) => event.preventDefault();
+  send.disabled = !count() || !session;
+  body.addEventListener("typed", () => {
+    send.textContent = label();
+    send.disabled = !count() || !session;
+  });
   const foot = element("div", undefined, "daily-pass-row");
   foot.append(
     send,
@@ -157,6 +185,6 @@ export function reportListBody(note, side, place) {
   );
   if (place.more) body.append(place.more);
   if (note.columns.some(({ type }) => type === "input"))
-    body.append(passOn(note, place));
+    body.append(passOn(note, place, body));
   return body;
 }
