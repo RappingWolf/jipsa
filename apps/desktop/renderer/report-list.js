@@ -9,16 +9,15 @@ import {
   reportStates,
 } from "./packages/contracts/shared.js";
 
+const stateValue = (value) =>
+  new RegExp(`^(?:(${reportStates.join("|")}):)?(.*)$`, "s").exec(value);
 function cell(value, type, session) {
   const node = element("span", undefined, "daily-cell");
   node.dataset.type = type;
   const { display, digits } = reportCellRules[type];
   if (digits) node.dataset.digits = digits;
   if (display === "state") {
-    const [, mark, text] = new RegExp(
-      `^(?:(${reportStates.join("|")}):)?(.*)$`,
-      "s",
-    ).exec(value);
+    const [, mark, text] = stateValue(value);
     if (text) {
       const pill = element("span", text, "daily-state");
       if (mark) pill.dataset.state = mark;
@@ -70,6 +69,11 @@ function inputCell(note, number, hint, place) {
 }
 export function rowQuestion(about, note, cells) {
   const shown = cells
+    .map((value, index) =>
+      reportCellRules[note.columns[index].type].display === "state"
+        ? stateValue(value)[2]
+        : value,
+    )
     .filter((value, index) => value && note.columns[index].type !== "input")
     .join(" · ");
   return languageText(
@@ -77,20 +81,18 @@ export function rowQuestion(about, note, cells) {
     `Explain what this row of ${about} is: ${shown}`,
   );
 }
+function insertInto(id, value) {
+  const session = listing.sessions.find((s) => s.id === id);
+  return insertIntoConversation(
+    session?.work_id || null,
+    id,
+    session?.runtime === "running",
+    value,
+  );
+}
 function askButton(label, place, question) {
-  const session = listing.sessions.find((s) => s.id === place.session);
-  return session
-    ? button(
-        label,
-        () =>
-          insertIntoConversation(
-            session.work_id || null,
-            session.id,
-            session.runtime === "running",
-            question,
-          ),
-        "daily-ask",
-      )
+  return listing.sessions.some((s) => s.id === place.session)
+    ? button(label, () => insertInto(place.session, question), "daily-ask")
     : null;
 }
 function passOn(note, place, body) {
@@ -111,12 +113,7 @@ function passOn(note, place, body) {
             .filter((box) => box.value !== box.defaultValue)
             .map((box) => place.enter(Number(box.dataset.row), box.value)),
         );
-        await insertIntoConversation(
-          session.work_id || null,
-          session.id,
-          session.runtime === "running",
-          place.pass,
-        );
+        await insertInto(session.id, place.pass);
       },
       "daily-pass",
     );
