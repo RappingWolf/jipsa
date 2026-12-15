@@ -11,6 +11,7 @@ import {
   reportBoardMaxColumns,
   reportKinds,
   ReportList,
+  ReportRow,
 } from "../contracts";
 import { Repository } from "./ports";
 import {
@@ -335,11 +336,11 @@ export class DailyReport {
       return { id, rows: body.rows.length };
     });
   }
-  check(id: string, number: unknown, done: boolean) {
-    return this.writeList(id, (body) => checkRow(body, number, done));
+  check(id: string, row: ReportRow, done: boolean) {
+    return this.writeList(id, (body) => checkRow(body, row, done));
   }
-  enter(id: string, number: unknown, value: unknown) {
-    return this.writeList(id, (body) => enterRow(body, number, value));
+  enter(id: string, row: ReportRow, value: unknown) {
+    return this.writeList(id, (body) => enterRow(body, row, value));
   }
   private writeList(id: string, change: (body: ListBody) => ListBody) {
     return this.repo.transaction(() => {

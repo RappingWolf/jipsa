@@ -7,6 +7,10 @@ import { execFileSync } from "node:child_process";
 import { SqliteRepository } from "../../packages/persistence";
 import { DailyReport, WorkTasks, Workspace } from "../../packages/application";
 import { removeTemp } from "./temp";
+import { reportRow } from "../../packages/contracts";
+
+const rowOf = (daily: DailyReport, number: number) =>
+  reportRow(daily.read().notes[0], number);
 
 test("the daily report holds post-its of three kinds in the order written, the AI changes rows and places by ID, the person orders the page and the side panel separately, and a new report keeps the places of reused IDs", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-daily-")),
@@ -367,7 +371,7 @@ test("a title marker can follow its paper or keep its own colour across edits an
     write({ color: "sky" });
     assert.equal(read().marker, undefined);
     daily.move("todo", {}, { marker: "pink" });
-    const checked = daily.check("todo", 1, true).notes[0].done;
+    const checked = daily.check("todo", rowOf(daily, 1), true).notes[0].done;
     daily.row("todo", { add: ["Deploy"] });
     assert.equal(read().marker, "pink");
     write({ color: "green" });
@@ -415,9 +419,9 @@ test("a list check belongs to one row: identical rows check apart, removing a ro
       },
       {},
     );
-    const at = daily.check("todo", 2, true).notes[0].done[2];
+    const at = daily.check("todo", rowOf(daily, 2), true).notes[0].done[2];
     assert.deepEqual(done(), { 2: at }, "only the checked copy is checked");
-    daily.check("todo", 3, true);
+    daily.check("todo", rowOf(daily, 3), true);
     daily.row("todo", { remove: ["1"] });
     assert.deepEqual(Object.keys(done()), ["1", "2"]);
     assert.equal(done()[1], at);
@@ -439,7 +443,7 @@ test("a list check belongs to one row: identical rows check apart, removing a ro
       { 2: at },
       "a check saved by row text still shows",
     );
-    daily.check("todo", 1, true);
+    daily.check("todo", rowOf(daily, 1), true);
     assert.equal(done()[2], at, "and survives the next check");
   } finally {
     repo.close();
@@ -468,7 +472,7 @@ test("the person checks a list row off with its time, the check survives reading
     list(["PR #41 review|GitHub", "PROJ-12 deploy|Jira"]);
     assert.deepEqual(done(), {});
     const before = Date.now() / 1000,
-      at = daily.check("todo", 2, true).notes[0].done[2];
+      at = daily.check("todo", rowOf(daily, 2), true).notes[0].done[2];
     assert.ok(at >= before && at <= Date.now() / 1000);
     assert.deepEqual(new DailyReport(repo).read().notes[0].done, { 2: at });
     assert.deepEqual(
@@ -490,14 +494,14 @@ test("the person checks a list row off with its time, the check survives reading
     );
     daily.row("todo", { set: ["1", "PROJ-12 deploy|Jira, approved"] });
     assert.deepEqual(done(), { 1: at }, "editing a row keeps its check");
-    daily.check("todo", 2, true);
-    daily.check("todo", 1, false);
+    daily.check("todo", rowOf(daily, 2), true);
+    daily.check("todo", rowOf(daily, 1), false);
     assert.deepEqual(Object.keys(done()), ["2"], "undo clears only that row");
     daily.start("claude");
     list(["PROJ-12 deploy|Jira", "Payment alert|Slack"]);
     assert.deepEqual(done(), {}, "a new report starts unchecked");
     assert.throws(
-      () => daily.check("todo", 3, true),
+      () => daily.check("todo", rowOf(daily, 3), true),
       /그 번호의 줄이 없습니다/,
     );
   } finally {
@@ -527,7 +531,8 @@ test("the person types a value into a list row's input column, the value keeps i
     list(["PROJ-1 12-10|h", "PROJ-2 12-10|h", "PROJ-3 12-11|h"]);
     assert.deepEqual(entered(), {});
     const before = Date.now() / 1000,
-      typed = daily.enter("hours", 2, " 1.5 ").notes[0].entered[2];
+      typed = daily.enter("hours", rowOf(daily, 2), " 1.5 ").notes[0]
+        .entered[2];
     assert.equal(typed.value, "1.5");
     assert.ok(typed.at >= before && typed.at <= Date.now() / 1000);
     assert.deepEqual(
@@ -547,7 +552,7 @@ test("the person types a value into a list row's input column, the value keeps i
       { 1: typed },
       "rewriting the list keeps the value on the row whose text stayed",
     );
-    daily.enter("hours", 2, "2");
+    daily.enter("hours", rowOf(daily, 2), "2");
     daily.row("hours", { remove: ["1"] });
     assert.equal(
       entered()[1].value,
@@ -555,16 +560,16 @@ test("the person types a value into a list row's input column, the value keeps i
       "removing a row takes its value with it and moves the rest up",
     );
     assert.deepEqual(Object.keys(entered()), ["1"]);
-    daily.enter("hours", 1, "");
+    daily.enter("hours", rowOf(daily, 1), "");
     assert.deepEqual(entered(), {}, "an empty entry clears the value");
-    daily.enter("hours", 1, "3");
+    daily.enter("hours", rowOf(daily, 1), "3");
     list(["PROJ-4 12-11|h"], ["Ticket:text", "Cost:input"]);
     assert.deepEqual(
       entered(),
       {},
       "the same hint in a different input column is a new question",
     );
-    daily.enter("hours", 1, "5");
+    daily.enter("hours", rowOf(daily, 1), "5");
     list(["PROJ-4 12-11|h"], ["Ticket:text", "Cost:text"]);
     assert.deepEqual(entered(), {}, "a list with no input has no answers");
     list(["PROJ-4 12-11|h"], ["Ticket:text", "Cost:input"]);
@@ -575,11 +580,55 @@ test("the person types a value into a list row's input column, the value keeps i
     );
     list(["PROJ-1|done"], ["Ticket:text", "State:text"]);
     assert.throws(
-      () => daily.enter("hours", 1, "1"),
+      () => daily.enter("hours", rowOf(daily, 1), "1"),
       /입력 칸이 있는 그 번호의 줄이 없습니다/,
     );
   } finally {
     repo.close();
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a delayed list action follows a unique row, but cannot pick between duplicates or answer a renamed question", () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-row-change-")),
+    repo = new SqliteRepository(join(dir, "work.db")),
+    daily = new DailyReport(repo);
+  const list = (rows: string[], input = "Hours") =>
+    daily.put(
+      "codex",
+      "list",
+      "time",
+      {
+        title: "Time",
+        body: daily.list(
+          ["Task:text", input + ":input"],
+          rows,
+          undefined,
+          null,
+        ),
+      },
+      {},
+    );
+  try {
+    list(["A|h", "B|h"]);
+    const old = rowOf(daily, 2);
+    list(["B|h", "A|h"]);
+    daily.check("time", old, true);
+    assert.deepEqual(Object.keys(daily.read().notes[0].done), ["1"]);
+    list(["B|h", "B|h"]);
+    assert.throws(() => daily.enter("time", old, "2"), { code: "CONFLICT" });
+    const second = rowOf(daily, 2);
+    daily.enter("time", second, "3");
+    assert.deepEqual(Object.keys(daily.read().notes[0].entered), ["2"]);
+    list(["B|h"]);
+    assert.throws(() => daily.check("time", second, false), {
+      code: "CONFLICT",
+    });
+    list(["B|h"], "Fee");
+    assert.throws(() => daily.enter("time", old, "1"), { code: "CONFLICT" });
+    assert.deepEqual(daily.read().notes[0].entered, {});
+  } finally {
+    repo.close();
+    removeTemp(dir);
   }
 });

@@ -6,6 +6,7 @@ import { memoText } from "./memos/index.js";
 import {
   reportCellRules,
   reportInputColumn,
+  reportRow,
   reportLinkIcon,
   reportStates,
 } from "./packages/contracts/shared.js";
@@ -48,13 +49,25 @@ function inputCell(note, number, hint, place) {
   box.defaultValue = saved;
   box.ariaLabel = note.columns.find(reportInputColumn).name;
   if (saved) box.dataset.saved = "";
-  box.onkeydown = (event) => {
-    if (event.isComposing) return;
-    if (event.key === "Escape") box.value = saved;
+  box.onkeydown = async (event) => {
+    if (event.isComposing || box.readOnly) return;
+    if (event.key === "Escape") {
+      box.value = saved;
+      box.blur();
+      return;
+    }
     if (event.key !== "Enter") return;
     event.preventDefault();
-    box.blur();
-    place.enter(number, box.value).catch(error);
+    box.readOnly = true;
+    try {
+      const updated = await place.enter(reportRow(note, number), box.value);
+      box.blur();
+      place.show(updated);
+    } catch (e) {
+      error(e);
+    } finally {
+      box.readOnly = false;
+    }
   };
   node.append(box);
   return node;
@@ -114,7 +127,8 @@ export function reportListBody(note, side, place) {
             : cell(value, note.columns[index].type, place.session),
         ),
         at = note.done[number + 1],
-        toggle = () => place.check(number + 1, !at).catch(error);
+        toggle = () =>
+          place.check(reportRow(note, number + 1), !at).then(place.show);
       nodes[0].prepend(button(at ? "✓" : "", toggle, "daily-check"));
       if (at) {
         const by = element(

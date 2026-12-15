@@ -395,6 +395,33 @@ const helpers = `
               .value !== "1.5"
           )
             throw Error("jipsa daily should show the AI what the person typed");
+          await js(`
+            const input=note('#glance','hours').querySelector('.daily-input');
+            input.focus();input.value='3';
+          `);
+          jipsa(
+            alone,
+            "daily",
+            "list",
+            "hours",
+            "--title",
+            "시간",
+            "--column",
+            "티켓:text",
+            "--column",
+            "시간:" + kind,
+            "--row",
+            "PROJ-2 12-10|h",
+            "--row",
+            "PROJ-1 12-10|h",
+          );
+          await js(`
+            await refreshDaily(true);
+            const box=document.activeElement,inputs=()=>note('#glance','hours').querySelectorAll('.daily-input');
+            assert(box===inputs()[0]&&box.closest('.daily-row').textContent.includes('PROJ-1'),'the original row stays visible while typing');
+            box.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+            await wait(()=>inputs()[1]?.value==='3'&&inputs()[0]?.value==='1.5','the typed answer follows its ticket, preserving the other answer');
+          `);
           jipsa(
             alone,
             "daily",
@@ -410,8 +437,8 @@ const helpers = `
           );
           if (
             left.rows.length !== 1 ||
-            left.rows[0][0] !== "PROJ-2 12-10" ||
-            left.entered[1]?.value !== "1.5"
+            left.rows[0][0] !== "PROJ-1 12-10" ||
+            left.entered[1]?.value !== "3"
           )
             throw Error(
               "a repeated removal names one row, and leaves the next answer intact",

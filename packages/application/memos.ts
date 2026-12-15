@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { Data, required, fail, expectVersion, noteColors } from "../contracts";
+import {
+  Data,
+  required,
+  fail,
+  expectVersion,
+  noteColors,
+  ReportRow,
+} from "../contracts";
 import {
   memoBlank,
   memoInput,
@@ -149,11 +156,11 @@ export class Memos extends Conversations {
       return { note: withList({ ...note, ...patch } as Memo) };
     });
   }
-  checkMemoRow(id: string, number: unknown, done: boolean) {
-    return this.writeMemoList(id, (list) => checkRow(list, number, done));
+  checkMemoRow(id: string, row: ReportRow, done: boolean) {
+    return this.writeMemoList(id, (list) => checkRow(list, row, done));
   }
-  enterMemoRow(id: string, number: unknown, value: unknown) {
-    return this.writeMemoList(id, (list) => enterRow(list, number, value));
+  enterMemoRow(id: string, row: ReportRow, value: unknown) {
+    return this.writeMemoList(id, (list) => enterRow(list, row, value));
   }
   private writeMemoList(id: string, change: (list: ListBody) => ListBody) {
     return this.repo.transaction(() => {
