@@ -22,7 +22,7 @@ Windows (PowerShell):
 irm https://raw.githubusercontent.com/RappingWolf/jipsa/main/install.ps1 | iex
 ```
 
-The install command checks the download against the Release's `SHA256SUMS`, installs Jipsa (`~/Applications` on macOS, `%LOCALAPPDATA%\Programs\Jipsa` on Windows) and opens it. The previous version stays next to it for rollback. To update, quit Jipsa and run the command again, or press **Check for updates** in Settings › Getting started. After you quit Jipsa, it reopens on the new build automatically. You can also reopen it yourself.
+The install command checks the download against the Release's `SHA256SUMS`, installs Jipsa (`~/Applications` on macOS, `%LOCALAPPDATA%\Programs\Jipsa` on Windows) and opens it. The previous version stays next to it for rollback. To update, quit Jipsa and run the command again, or press **Check for updates** in Settings › Getting started. Settings and `jipsa update` only queue a release newer than both the installed build and any waiting update. After you quit Jipsa, it reopens on the new build automatically. You can also reopen it yourself.
 
 To start, press **＋ New work**, give it a title and a request, and start a conversation in it.
 

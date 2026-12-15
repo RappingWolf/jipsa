@@ -91,12 +91,34 @@ function Get-ReleaseFile($name) {
     return $false
   }
 }
+function Get-BuildTime([string]$Build) {
+  if ($Build -cmatch '^([0-9]{4}\.[0-9]{2}\.[0-9]{2}(?:\.[0-9]{6})?)-[0-9a-f]{7,40}$') {
+    return [long]($Matches[1].Replace('.', '').PadRight(14, '0'))
+  }
+}
+function Get-BundleBuild($Folder) {
+  (Get-Content -LiteralPath (Join-Path $Folder 'resources\app\package.json') -Raw | ConvertFrom-Json).jipsaBuild
+}
+function Test-NewerBuild($Current) {
+  $currentTime = Get-BuildTime $Current
+  if ($currentTime -and -not $releaseTime) { throw 'Could not verify the version in Jipsa-build.txt.' }
+  return $latest -ne $Current -and (-not $currentTime -or $releaseTime -gt $currentTime)
+}
+function Test-CanReplaceWaitingBuild {
+  if (-not (Test-Path -LiteralPath $pending)) { return $true }
+  $waiting = Get-BundleBuild $pending
+  if (-not $waiting) { throw 'Could not verify the waiting build.' }
+  return Test-NewerBuild $waiting
+}
 try {
   $latest = 'unknown'
   if (Get-ReleaseFile 'Jipsa-build.txt') { $latest = (Get-Content (Join-Path $tmp 'Jipsa-build.txt') -Raw).Trim() }
-  if ($mode -eq 'prepare' -and $latest -eq $installed) {
-    Write-Output 'latest'
-    return
+  if ($mode -eq 'prepare') {
+    $releaseTime = Get-BuildTime $latest
+    if (-not (Test-NewerBuild $installed) -or -not (Test-CanReplaceWaitingBuild)) {
+      Write-Output 'latest'
+      return
+    }
   }
   foreach ($name in @($file, 'SHA256SUMS')) {
     if (-not (Get-ReleaseFile $name)) {
@@ -114,6 +136,11 @@ try {
   Get-ChildItem -Recurse -File -LiteralPath $stage | Unblock-File
   if (-not (Test-Path -LiteralPath (Join-Path $stage 'Jipsa.exe') -PathType Leaf)) { throw 'The download contains no Jipsa executable.' }
   if ($mode -eq 'prepare') {
+    if ($releaseTime -and (Get-BundleBuild $stage) -ne $latest) { throw 'The downloaded build does not match Jipsa-build.txt.' }
+    if (-not (Test-CanReplaceWaitingBuild)) {
+      Write-Output 'latest'
+      return
+    }
     $older = Join-Path $tmp 'older'
     if (Test-Path -LiteralPath $pending) { [IO.Directory]::Move($pending, $older) }
     try { [IO.Directory]::Move($stage, $pending) } catch {

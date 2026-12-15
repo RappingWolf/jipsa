@@ -53,7 +53,7 @@ jobs:
       - if: runner.os == 'macOS'
         run: |
           ditto -c -k --keepParent build/.electron-stage/Jipsa-darwin-arm64/Jipsa.app Jipsa-mac.zip
-          git log -1 --format=%cd-%h --date=format:%Y.%m.%d > Jipsa-build.txt
+          node -p "require('./build/.electron-source/package.json').jipsaBuild" > Jipsa-build.txt
       - if: runner.os == 'Windows'
         run: Compress-Archive -Path build/.electron-stage/Jipsa-win32-x64/* -DestinationPath Jipsa-windows.zip
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
