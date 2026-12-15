@@ -259,6 +259,8 @@ async function start() {
   const progress = new DocumentStatus(repo);
   const documentList = new DocumentList(repo);
   const tasks = new WorkTasks(repo);
+  const allTasks = untilChange(() => tasks.allTasks());
+  const activeTasks = untilChange(() => tasks.activeTasks(allTasks()));
   const deploys = new WorkDeploys(repo);
   const local: Record<
     Exclude<Request, WorkspaceRequest>,
@@ -368,9 +370,11 @@ async function start() {
       pictures.remove(memo(required(data, "id")).id, data.file);
       return {};
     },
-    task_attention: untilChange(() => ({ tasks: tasks.attention() })),
-    task_due: untilChange(() => ({ tasks: tasks.due() })),
-    task_backlog: untilChange(() => ({ tasks: tasks.backlog() })),
+    task_attention: untilChange(() => ({
+      tasks: tasks.attention(activeTasks()),
+    })),
+    task_due: untilChange(() => ({ tasks: tasks.due(activeTasks()) })),
+    task_backlog: untilChange(() => ({ tasks: tasks.backlog(activeTasks()) })),
     pr_progress: untilChange(() => ({
       tasks: deploys.progress(),
       states: deploys.prStates(),

@@ -262,6 +262,11 @@ export class SqliteRepository
       .all(...this.values(filter))
       .map((r) => ({ ...r }));
   }
+  taskStates(work: string) {
+    return this.db
+      .prepare("SELECT status, kind FROM work_tasks WHERE work_id=?")
+      .all(work) as ReturnType<Repository["taskStates"]>;
+  }
   insert(table: Table, row: Data) {
     this.check(table, row);
     const keys = Object.keys(row);

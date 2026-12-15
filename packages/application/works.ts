@@ -327,12 +327,7 @@ export class Works {
       .map((w) => ({
         ...w,
         tickets: workTickets(JSON.parse(w.references_json)),
-        tasks: taskCount(
-          this.repo.rows("work_tasks", { work_id: w.id }) as Pick<
-            WorkTask,
-            "status" | "kind"
-          >[],
-        ),
+        tasks: taskCount(this.repo.taskStates(w.id)),
       }));
   }
 }
