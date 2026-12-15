@@ -605,7 +605,12 @@ export class WorkDeploys {
           (merge_commit === merge.commit ||
             (item.work_id === task.work_id && item.number === task.story)),
       );
-      const found = matches.find((m) => !m.deployed) ?? matches.at(-1);
+      const own = matches.filter(
+        ({ item }) =>
+          item.work_id === task.work_id && item.number === task.number,
+      );
+      const linked = own.length ? own : matches;
+      const found = linked.find((m) => !m.deployed) ?? linked.at(-1);
       return (
         found && { deploy_id: found.item.deploy_id, deployed: found.deployed }
       );

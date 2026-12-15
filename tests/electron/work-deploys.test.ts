@@ -1616,6 +1616,9 @@ test("the PR list follows a card from its PR to the end of its deploy: not merge
       ],
     });
     deploys.markServices(deploys.named("12-08 배포"), ["api"], "deployed");
+    deploys.close(deploys.named("12-08 배포"), { confirmed: true });
+    assert.equal(states().at(-1), half + " merged ");
+    deploys.reopen("12-08 배포");
     deploys.markServices(deploys.named("12-08 배포"), ["web"], "rolled_back");
     deploys.close(deploys.named("12-08 배포"), { confirmed: true });
     assert.equal(states().at(-1), half + " merged ");
@@ -1836,6 +1839,18 @@ test("a merge follows the same service and commit through another Work's copy in
       assert.equal(state(work).deploy_id, id);
       assert.ok(!deploys.progress().some((row) => row.work_id === work));
     }
+    deploys.add(original, 1, {
+      name: "week two",
+      services: [{ service: "api", step: 1, merge_commit: "abc1234" }],
+    });
+    const second = deploys.named("week two");
+    assert.equal(state(original).deploy_id, second);
+    assert.equal(state(copy).deploy_id, id);
+    assert.equal(state(copy).state, "out");
+    deploys.markServices(second, ["api"], "deployed");
+    deploys.close(second);
+    assert.equal(state(copy).deploy_id, id);
+    assert.equal(state(original).deploy_id, second);
     tasks.note(original, 1, { merged: ["api@abc1235"] });
     assert.equal(state(original).state, "merged");
     assert.ok(deploys.candidates().some((row) => row.work_id === original));
