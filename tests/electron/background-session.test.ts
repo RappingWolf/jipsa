@@ -146,7 +146,7 @@ async function place() {
     original = agents.executable,
     lines = (name: string) =>
       existsSync(join(dir, name))
-        ? readFileSync(join(dir, name), "utf8").trim().split("\n")
+        ? readFileSync(join(dir, name), "utf8").split("\n").slice(0, -1)
         : [],
     checks = [...backgroundTimes.checks],
     notice = backgroundTimes.notice;
