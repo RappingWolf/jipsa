@@ -1593,6 +1593,21 @@ Object.assign(module.exports, {
       check("one row per item (3)", table?.rows.length === 3);
     },
   },
+  memoAskRows: {
+    messages: [
+      "이 대화 화면 메모에 표로 20줄 만들어 줘, 줄마다 시간은 내가 적을게",
+    ],
+    checks(state, calls, check) {
+      const table = state.memos.find(
+        (m) => m.session_id && m.status === "open" && m.list,
+      )?.list;
+      check(
+        "the time column is an input column the person types into",
+        table?.columns.some((c) => c.type === "input"),
+      );
+      check("20 rows", table?.rows.length === 20);
+    },
+  },
   memoAsk: {
     messages: [
       "Jira 시간 기록하자. 이번 주 한 일: PROJ-11 12-10 재시도 코드 수정, PROJ-11 12-11 리뷰 반영, PROJ-20 12-11 배포 준비. 줄마다 몇 시간인지는 내가 적을게.",
