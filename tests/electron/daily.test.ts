@@ -7,7 +7,11 @@ import { execFileSync } from "node:child_process";
 import { SqliteRepository } from "../../packages/persistence";
 import { DailyReport, WorkTasks, Workspace } from "../../packages/application";
 import { removeTemp } from "./temp";
-import { reportRow } from "../../packages/contracts";
+import {
+  reportCells,
+  reportCellRules,
+  reportRow,
+} from "../../packages/contracts";
 
 const rowOf = (daily: DailyReport, number: number) =>
   reportRow(daily.read().notes[0], number);
@@ -627,6 +631,73 @@ test("a delayed list action follows a unique row, but cannot pick between duplic
     list(["B|h"], "Fee");
     assert.throws(() => daily.enter("time", old, "1"), { code: "CONFLICT" });
     assert.deepEqual(daily.read().notes[0].entered, {});
+  } finally {
+    repo.close();
+    removeTemp(dir);
+  }
+});
+
+test("the prompt check requires an editable table still visible on the requested screen", async () => {
+  const { observe } = require("../../../scripts/prompt-eval/run.cjs");
+  const scenarios = require("../../../scripts/prompt-eval/scenarios.cjs");
+  const args =
+    "daily list time --column Title:text --row A:input --row B --row C".split(
+      " ",
+    );
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-input-eval-")),
+    db = join(dir, "work.db"),
+    repo = new SqliteRepository(db),
+    app = new Workspace(repo),
+    daily = new DailyReport(repo);
+  try {
+    const { work } = await app.dispatch("create_work", {
+      title: "One",
+      brief: "b",
+      references: [],
+    });
+    const { session } = await app.dispatch("session", {
+      agent: "codex",
+      cwd: dir,
+      work_id: work.id,
+    });
+    const world = { db, work: work.id, other: "other", session: session.id };
+    const passes = (name: string) => {
+      const results: boolean[] = [];
+      scenarios[name].checks(
+        observe(world),
+        [{ args, code: 0 }],
+        (_: string, ok: boolean) => results.push(ok),
+      );
+      return results.length > 0 && results.every(Boolean);
+    };
+    const put = (type: string) => {
+      const body = daily.list(
+        ["Title:text", "Answer:" + type],
+        ["A:input|h", "B|h", "C|h"],
+        undefined,
+        null,
+      );
+      daily.put("codex", "list", "time", { title: "Time", body }, {});
+      return body;
+    };
+    put("text");
+    assert.equal(passes("dailyHours"), false);
+    for (const type of reportCells) {
+      if (reportCellRules[type].display !== "input") continue;
+      const list = put(type);
+      assert.ok(passes("dailyHours") && passes("memoAsk"), type);
+      assert.equal(passes("memoAskHere"), false);
+      daily.start("codex");
+      assert.equal(passes("dailyHours"), false);
+      const { note } = app.saveMemo({
+        session_id: session.id,
+        content: "Time",
+        list,
+      });
+      assert.ok(passes("memoAskHere") && passes("memoAsk"), type);
+      app.memoState({ id: note.id, version: note.version, archived: true });
+      assert.equal(passes("memoAskHere"), false);
+    }
   } finally {
     repo.close();
     removeTemp(dir);
