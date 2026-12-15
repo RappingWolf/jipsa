@@ -715,9 +715,9 @@ test("both installers publish the complete directory at the exact location check
 });
 
 test(
-  "when the app cannot be replaced, the update finish reopens the current app, and that start skips the waiting update once",
+  "when the app cannot be replaced, the update finish reopens the current app, and that start waits again so the next quit installs it",
   { skip: process.platform !== "darwin" },
-  () => {
+  async () => {
     const w = world(),
       home = w.dir,
       target = join(home, "Applications/Jipsa.app");
@@ -750,14 +750,30 @@ test(
         target + "\n",
         "the current app opens again instead of nothing",
       );
-      process.env.JIPSA_APPS = w.apps;
-      assert.equal(resumeUpdate(w.dir), "failed");
-      assert.equal(
-        w.staged(),
-        "new",
-        "the waiting update stays for a later start",
+      rmSync(join(home, "opened"));
+      const again = spawnSync("/bin/sh", ["-c", shell, script, "finish"], {
+        env: {
+          ...w.env,
+          HOME: home,
+          PATH: home + ":" + process.env.PATH,
+          JIPSA_APPS: undefined,
+        },
+      });
+      assert.notEqual(again.status, 0);
+      assert.ok(
+        !existsSync(join(home, "opened")),
+        "a second failure in a row does not reopen the app, so the person can still quit while the folder stays locked",
       );
-      assert.ok(!existsSync(join(w.apps, ".Jipsa.update-failed")));
+      process.env.JIPSA_APPS = w.apps;
+      copyFileSync(script, join(w.dir, installer.name));
+      execFileSync("/usr/bin/chflags", ["nouchg", join(w.apps, "Jipsa.app")]);
+      assert.equal(resumeUpdate(w.dir), "failed");
+      await wait(
+        () =>
+          w.installed() === "new" &&
+          !existsSync(join(w.apps, ".Jipsa.update-failed")),
+        "the start after a failed update waits again, so quitting once the app folder is free installs the waiting build",
+      );
     } finally {
       if (savedApps === undefined) delete process.env.JIPSA_APPS;
       else process.env.JIPSA_APPS = savedApps;

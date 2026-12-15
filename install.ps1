@@ -25,6 +25,7 @@ function Switch-Version($from) {
   }
   if ($mode -eq 'install' -and (Test-Path -LiteralPath $pending)) { [IO.Directory]::Move($pending, (Join-Path $tmp 'older')) }
   if ($mode -eq 'install') { Get-ChildItem -LiteralPath $programs -Directory -Force | Where-Object { $_.Name -match '^\.Jipsa\.ready\.\d+$' } | ForEach-Object { [IO.Directory]::Move($_.FullName, (Join-Path $tmp $_.Name)) } }
+  Remove-Item -LiteralPath $failed -Force -ErrorAction SilentlyContinue
   Write-Output "Installed $target. The previous version, if any, is kept at $previous."
   if (-not $env:JIPSA_APPS) {
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Programs') + '\Jipsa.lnk')
@@ -56,8 +57,10 @@ if ($mode -eq 'finish') {
   if (-not (Test-Path -LiteralPath $claimed -PathType Container)) { throw 'Waiting build is missing.' }
   try { Switch-Version $claimed } catch {
     if ((Test-Path -LiteralPath $claimed) -and -not (Test-Path -LiteralPath $pending)) { [IO.Directory]::Move($claimed, $pending) }
-    New-Item -ItemType File -Force -Path $failed | Out-Null
-    Start-Jipsa
+    if (-not (Test-Path -LiteralPath $failed)) {
+      New-Item -ItemType File -Force -Path $failed | Out-Null
+      Start-Jipsa
+    }
     throw
   }
   return

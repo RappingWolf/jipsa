@@ -47,7 +47,11 @@ function claimedBuilds(apps: string, name: string) {
 export function resumeUpdate(root: string) {
   const failed = join(dirname(pendingBuild()), ".Jipsa.update-failed");
   if (existsSync(failed)) {
-    rmSync(failed, { force: true });
+    if (!hasPendingBuild()) rmSync(failed, { force: true });
+    else
+      try {
+        finishUpdate(root);
+      } catch {}
     return "failed";
   }
   const pending = pendingBuild(),

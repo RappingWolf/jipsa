@@ -25,6 +25,7 @@ replace() {
   fi
   if [ "$mode" = install ] && [ -d "$pending" ]; then mv "$pending" "$tmp/older"; fi
   if [ "$mode" = install ]; then for left in "$pending".[0-9]*; do [ ! -d "$left" ] || mv "$left" "$tmp/"; done; fi
+  rm -f "$failed"
   echo "Installed $target. The previous version, if any, is kept at $previous."
   launch
 }
@@ -45,8 +46,10 @@ if [ "$mode" = finish ]; then
   [ -d "$claimed" ] || exit 1
   if ! replace "$claimed"; then
     [ -e "$pending" ] || [ ! -d "$claimed" ] || mv "$claimed" "$pending"
-    : > "$failed"
-    launch
+    if [ ! -e "$failed" ]; then
+      : > "$failed"
+      launch
+    fi
     exit 1
   fi
   exit 0
