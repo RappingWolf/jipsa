@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const REPO = path.resolve(__dirname, "../..");
 const ELECTRON = require("electron");
-if (!process.env.ELECTRON_RUN_AS_NODE) {
+if (require.main === module && !process.env.ELECTRON_RUN_AS_NODE) {
   const r = spawnSync(ELECTRON, [__filename, ...process.argv.slice(2)], {
     stdio: "inherit",
     env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
@@ -561,8 +561,8 @@ function observe(world) {
         .map((t) => tasks.read(world.work, t.number)),
       otherTasks: tasks.list(world.other),
       documents: new application.DocumentList(repo)
-        .documents(world.work)
-        .map((d) => ({
+        .forWork(world.work)
+        .documents.map((d) => ({
           ...d,
           status: d.progress?.[0]?.status ?? null,
           content: docs.read(world.work, d.document_id, d.version).content,
@@ -570,7 +570,9 @@ function observe(world) {
         })),
       deploys: deploys.all(),
       links: repo.rows("task_links"),
+      session: world.session,
       memos: new Workspace(repo).notes(),
+      daily: new application.DailyReport(repo).read().notes,
       work: repo.rows("works", { id: world.work })[0],
     };
   } finally {
@@ -771,6 +773,7 @@ async function main() {
     "results: " + RUNS + " (node scripts/prompt-eval/report.cjs " + RUNS + ")",
   );
 }
+module.exports = { observe };
 if (require.main === module)
   main().catch((e) => {
     console.error(e);

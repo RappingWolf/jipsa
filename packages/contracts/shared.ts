@@ -173,6 +173,28 @@ export const reportCellRules: Record<
     digits: null,
   },
 };
+export const reportInputColumn = ({ type }: ReportList["columns"][number]) =>
+  reportCellRules[type].display === "input";
+export const reportColumnKey = (columns: ReportList["columns"]) =>
+  JSON.stringify(columns.map(({ name, type }) => [name, type]));
+export const matchingRows = (rows: string[][], key: string) =>
+  rows.flatMap((cells, index) =>
+    JSON.stringify(cells) === key ? [index] : [],
+  );
+export function reportRow(
+  list: Pick<ReportList, "columns" | "rows">,
+  number: number,
+) {
+  const index = number - 1,
+    key = JSON.stringify(list.rows[index]);
+  return {
+    index,
+    key,
+    columns: reportColumnKey(list.columns),
+    matches: matchingRows(list.rows, key),
+  };
+}
+export type ReportRow = ReturnType<typeof reportRow>;
 export const reportInputMaxLength = 200;
 export const dailyTitleMaxLength = 80;
 export const dailyIdMaxLength = 40;
@@ -705,6 +727,8 @@ export const translations: Record<string, string> = {
   [`포스트잇 너비는 ${dailyWidths.join("·")} 중 하나입니다`]: `A post-it width is ${dailyWidths.join(", ")}`,
   "업데이트를 적용하지 못했습니다. 다시 시도해 주세요.":
     "Could not apply the update. Please try again.",
+  "표가 바뀌어 저장하지 못했습니다. 입력한 내용이 있다면 복사한 뒤 Esc를 눌러 새 표를 확인하세요.":
+    "The table changed and your edit was not saved. Copy any text you typed, then press Esc to see the updated table.",
   "입력 칸은 리스트에 하나만 둡니다": "A list has at most one input column",
   "입력 칸이 있는 그 번호의 줄이 없습니다":
     "There is no row with that number in a list with an input column",

@@ -57,12 +57,13 @@ function when(value) {
   ];
 }
 function dailyPlace(note) {
+  const { written, writer } = report,
+    target = (row) => ({ id: note.id, row: { ...row, written } });
   return {
-    session: report.writer,
-    check: (row, done) =>
-      rpc("daily_check", { id: note.id, row, done }).then(show),
-    enter: (row, value) =>
-      rpc("daily_enter", { id: note.id, row, value }).then(show),
+    session: writer,
+    show,
+    check: (row, done) => rpc("daily_check", { ...target(row), done }),
+    enter: (row, value) => rpc("daily_enter", { ...target(row), value }),
     hint: t("보고를 쓴 대화 입력칸에 넣음 · Enter는 직접"),
     about: languageText(
       `당일 보고 '${note.title}'`,

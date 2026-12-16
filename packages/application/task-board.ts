@@ -46,15 +46,15 @@ export class TaskBoard {
       )
       .sort(boardOrder);
   }
-  private activeTasks() {
-    const away = awayWorks(this.repo);
-    return this.repo
-      .rows("work_tasks")
-      .map(task)
-      .filter((t) => !away.has(t.work_id));
+  allTasks() {
+    return this.repo.rows("work_tasks").map(task);
   }
-  attention() {
-    return this.activeTasks()
+  activeTasks(tasks = this.allTasks()) {
+    const away = awayWorks(this.repo);
+    return tasks.filter((t) => !away.has(t.work_id));
+  }
+  attention(active = this.activeTasks()) {
+    return active
       .filter(needsPerson)
       .sort((a, b) => a.updated - b.updated)
       .map(
@@ -84,8 +84,8 @@ export class TaskBoard {
         }),
       );
   }
-  due() {
-    return this.activeTasks()
+  due(active = this.activeTasks()) {
+    return active
       .filter((t) => t.record.due && !taskClosed(t))
       .sort((a, b) => a.record.due.localeCompare(b.record.due))
       .map(({ work_id, number, kind, title, record }) => ({
@@ -96,10 +96,9 @@ export class TaskBoard {
         due: record.due,
       }));
   }
-  backlog() {
-    const all = this.activeTasks(),
-      storyOf = storiesOf(all);
-    return all
+  backlog(active = this.activeTasks()) {
+    const storyOf = storiesOf(active);
+    return active
       .filter((t) => t.status === "backlog" && t.kind !== "story")
       .sort((a, b) => b.updated - a.updated)
       .map(({ work_id, number, kind, story, title, status, updated }) => ({

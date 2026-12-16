@@ -17,6 +17,7 @@ import { loadRendererModule } from "./renderer-module";
 import * as terminalShared from "../../packages/terminal/shared";
 import {
   documentLinkPattern,
+  isHtmlDocument,
   linkEnd,
   linkInText,
 } from "../../packages/documents/shared";
@@ -47,7 +48,7 @@ function linksModule() {
     "../common.js": { exposeToScripts: () => {} },
     "../links.js": routerModule(),
     "../packages/terminal/shared.js": terminalShared,
-    "../packages/documents/shared.js": { linkEnd },
+    "../packages/documents/shared.js": { isHtmlDocument, linkEnd },
     "../packages/contracts/shared.js": contractsShared,
     "../i18n.js": {},
     "../menu-at.js": {},
@@ -92,7 +93,20 @@ test("terminal links accept web URLs and local files with source locations", () 
       reveal: true,
     });
     assert.deepEqual(terminalLinkTarget(dir), { path: dir, reveal: true });
-    assert.throws(() => terminalLinkTarget(join(dir, "missing.md:1")));
+    const missing = join(dir, "missing.md:1");
+    assert.throws(() => terminalLinkTarget(missing));
+    assert.deepEqual(terminalLinkTarget(missing, dir, path), {
+      path,
+      reveal: false,
+    });
+    assert.deepEqual(terminalLinkTarget(path, dir, missing), {
+      path,
+      reveal: false,
+    });
+    assert.throws(() =>
+      terminalLinkTarget(missing, dir, "//server/share/x.md"),
+    );
+    assert.throws(() => terminalLinkTarget("//server/share/x.md", dir, path));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

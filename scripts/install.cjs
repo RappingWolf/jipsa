@@ -9,13 +9,14 @@ const {
   rmSync,
   writeFileSync,
 } = require("node:fs");
-const { join, resolve } = require("node:path");
+const { basename, join, resolve } = require("node:path");
 const { homedir } = require("node:os");
 const { execFileSync } = require("node:child_process");
 const {
   windows,
   pendingBuild,
   windowsBuilds,
+  claimedBuilds,
 } = require("../dist/packages/platform");
 
 if (windows) {
@@ -101,6 +102,8 @@ try {
   }
   const pending = pendingBuild({ JIPSA_APPS: programs });
   if (existsSync(pending)) renameSync(pending, join(tmp, "older"));
+  for (const claim of claimedBuilds(pending))
+    renameSync(claim, join(tmp, basename(claim)));
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

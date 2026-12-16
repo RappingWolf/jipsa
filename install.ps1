@@ -41,12 +41,31 @@ function Get-ReleaseFile($name) {
     return $false
   }
 }
+function Get-BuildTime([string]$Build) {
+  if ($Build -cmatch '^([0-9]{4}\.[0-9]{2}\.[0-9]{2}(?:\.[0-9]{6})?)-[0-9a-f]{7,40}$') {
+    return [long]($Matches[1].Replace('.', '').PadRight(14, '0'))
+  }
+}
+function Test-NewerBuild($Current) {
+  $currentTime = Get-BuildTime $Current
+  if ($currentTime -and -not $releaseTime) { throw 'Could not verify the version in Jipsa-build.txt.' }
+  return $latest -ne $Current -and (-not $currentTime -or $releaseTime -gt $currentTime)
+}
+function Test-CanReplaceWaitingBuild {
+  if (-not (Test-Path -LiteralPath $current)) { return $true }
+  $waiting = (Get-Content -Raw -LiteralPath $current).Trim()
+  if (-not $waiting -or $waiting -eq $installed) { return $true }
+  return Test-NewerBuild $waiting
+}
 try {
   $latest = 'unknown'
   if (Get-ReleaseFile 'Jipsa-build.txt') { $latest = (Get-Content (Join-Path $tmp 'Jipsa-build.txt') -Raw).Trim() }
-  if ($mode -eq 'prepare' -and $latest -eq $installed) {
-    Write-Output 'latest'
-    return
+  if ($mode -eq 'prepare') {
+    $releaseTime = Get-BuildTime $latest
+    if (-not (Test-NewerBuild $installed) -or -not (Test-CanReplaceWaitingBuild)) {
+      Write-Output 'latest'
+      return
+    }
   }
   foreach ($name in @($file, 'SHA256SUMS')) {
     if (-not (Get-ReleaseFile $name)) {

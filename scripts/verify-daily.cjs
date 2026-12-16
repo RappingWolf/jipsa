@@ -33,7 +33,11 @@ const helpers = `
 (async () => {
   const { SqliteRepository } = require("../dist/packages/persistence");
   const { Workspace, WorkTasks } = require("../dist/packages/application");
-  const { dailyMarkers } = require("../dist/packages/contracts");
+  const {
+    dailyMarkers,
+    reportCellRules,
+    reportCells,
+  } = require("../dist/packages/contracts");
   const repo = new SqliteRepository(join(dataDir, "work.db"));
   const space = new Workspace(repo);
   const make = async (title) =>
@@ -349,24 +353,27 @@ const helpers = `
           throw Error(
             "daily new should list the previous IDs in page order: " + before,
           );
-        jipsa(
-          alone,
-          "daily",
-          "list",
-          "hours",
-          "--title",
-          "시간",
-          "--column",
-          "티켓:text",
-          "--column",
-          "시간:input",
-          "--row",
-          "PROJ-1 12-10|h",
-          "--row",
-          "PROJ-2 12-10|h",
-        );
-        await js(`
-          q('#open-daily').click();
+        for (const kind of reportCells.filter(
+          (k) => reportCellRules[k].display === "input",
+        )) {
+          jipsa(
+            alone,
+            "daily",
+            "list",
+            "hours",
+            "--title",
+            "시간",
+            "--column",
+            "티켓:text",
+            "--column",
+            "시간:" + kind,
+            "--row",
+            "PROJ-1 12-10|h",
+            "--row",
+            "PROJ-2 12-10|h",
+          );
+          await js(`
+          if(q('#glance').hidden||q('#glance').dataset.mode!=='daily')q('#open-daily').click();
           await refreshDaily(true);
           await wait(()=>note('#glance','hours')?.querySelectorAll('.daily-input').length===2,'an input column draws a box in each row');
           assert(note('#glance','hours').querySelectorAll('.daily-row:not(.daily-columns) .daily-ask').length===2,'each row of a daily list can be asked about');
@@ -384,12 +391,62 @@ const helpers = `
           assert(!pass().disabled&&/1$/.test(pass().textContent),'pass on counts the typed row: '+pass().textContent);
           assert(new XMLSerializer().serializeToString(note('#glance','hours')).includes('value="1.5"'),'the picture the AI takes of the daily report carries the typed value, not only the hint');
         `);
-        if (
-          jipsa(alone, "daily").notes.find((n) => n.id === "hours").entered[2]
-            .value !== "1.5"
-        )
-          throw Error("jipsa daily should show the AI what the person typed");
-        jipsa(alone, "daily", "remove", "hours");
+          if (
+            jipsa(alone, "daily").notes.find((n) => n.id === "hours").entered[2]
+              .value !== "1.5"
+          )
+            throw Error("jipsa daily should show the AI what the person typed");
+          await js(`
+            const input=note('#glance','hours').querySelector('.daily-input');
+            input.focus();input.value='3';
+          `);
+          jipsa(
+            alone,
+            "daily",
+            "list",
+            "hours",
+            "--title",
+            "시간",
+            "--column",
+            "티켓:text",
+            "--column",
+            "시간:" + kind,
+            "--row",
+            "PROJ-2 12-10|h",
+            "--row",
+            "PROJ-1 12-10|h",
+          );
+          await js(`
+            await refreshDaily(true);
+            const box=document.activeElement,inputs=()=>note('#glance','hours').querySelectorAll('.daily-input');
+            assert(box===inputs()[0]&&box.closest('.daily-row').textContent.includes('PROJ-1'),'the original row stays visible while typing');
+            box.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+            await wait(()=>inputs()[1]?.value==='3'&&inputs()[0]?.value==='1.5','the typed answer follows its ticket, preserving the other answer');
+          `);
+          jipsa(
+            alone,
+            "daily",
+            "row",
+            "hours",
+            "--remove",
+            "1",
+            "--remove",
+            "1",
+          );
+          const left = jipsa(alone, "daily").notes.find(
+            (n) => n.id === "hours",
+          );
+          if (
+            left.rows.length !== 1 ||
+            left.rows[0][0] !== "PROJ-1 12-10" ||
+            left.entered[1]?.value !== "3"
+          )
+            throw Error(
+              "a repeated removal names one row, and leaves the next answer intact",
+            );
+          jipsa(alone, "daily", "remove", "hours");
+        }
+
         jipsa(
           session,
           "daily",
@@ -713,6 +770,57 @@ const helpers = `
             "jipsa daily picture should hand the AI a PNG of the report as the person sees it: " +
               [png.readUInt32BE(16), png.readUInt32BE(20), png.length],
           );
+        const replaceReport = (from, title) => {
+          jipsa(from, "daily", "new");
+          jipsa(
+            from,
+            "daily",
+            "list",
+            "same",
+            "--title",
+            title,
+            "--column",
+            "티켓:text",
+            "--column",
+            "시간:input",
+            "--row",
+            "PROJ-1|h",
+            "--row",
+            "PROJ-2|h",
+          );
+        };
+        win.webContents.debugger.attach("1.3");
+        await win.webContents.debugger.sendCommand(
+          "Emulation.setFocusEmulationEnabled",
+          { enabled: true },
+        );
+        replaceReport(session, "이전 보고");
+        await js(`
+          q('#open-daily').click();
+          await refreshDaily(true);
+          const input=note('#glance','same').querySelector('.daily-input');
+          input.focus(); input.value='1.5'; input.dispatchEvent(new Event('input',{bubbles:true}));
+        `);
+        replaceReport(alone, "새 보고");
+        await js(`
+          await refreshDaily(true);
+          const draft=document.activeElement;
+          draft.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+          await wait(()=>!q('#alert').hidden&&q('#alert').textContent.includes('표가 바뀌어'),'saving across reports warns of a conflict');
+          assert(document.activeElement===draft&&draft.value==='1.5'&&!draft.readOnly,'the old answer stays available to copy');
+          draft.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+          await refreshDaily(true);
+          const latest=note('#glance','same');
+          assert(latest.textContent.includes('새 보고')&&latest.querySelector('.daily-input').value==='','Escape shows the new report without the previous answer');
+          const first=latest.querySelector('.daily-input'),check=latest.querySelectorAll('.daily-check')[1];
+          first.focus();first.value='2';first.dispatchEvent(new Event('input',{bubbles:true}));
+          check.focus();
+          await wait(()=>first.defaultValue==='2'&&!first.readOnly,'leaving the input saves the answer');
+          await refreshDaily(true);
+          assert(check.isConnected&&document.activeElement===check,'a save between press and release or after Tab must keep the focused control');
+          check.click();
+          await wait(()=>note('#glance','same').querySelectorAll('.daily-check')[1].textContent==='✓','one click checks the next row');
+        `);
         console.log(
           JSON.stringify({
             result: "pass",

@@ -12,6 +12,13 @@ running() {
   processes=$(/bin/ps -axo comm=) || return 0
   printf '%s\n' "$processes" | grep -F -e "$target/Contents/" -e "$previous/Contents/" >/dev/null
 }
+retire_claims() {
+  for left in "$pending".[0-9]*; do
+    case "${left#"$pending".}" in *[!0-9]*) continue ;; esac
+    [ -d "$left" ] && [ ! -L "$left" ] || continue
+    mv "$left" "$tmp/" || return 1
+  done
+}
 replace() {
   replaced="$apps/.Jipsa.replaced.$$.app"
   if [ -d "$target" ] && ! mv "$target" "$replaced"; then return 1; fi
@@ -24,7 +31,7 @@ replace() {
     mv "$replaced" "$previous"
   fi
   if [ "$mode" = install ] && [ -d "$pending" ]; then mv "$pending" "$tmp/older"; fi
-  if [ "$mode" = install ]; then for left in "$pending".[0-9]*; do [ ! -d "$left" ] || mv "$left" "$tmp/"; done; fi
+  if [ "$mode" = install ]; then retire_claims || return 1; fi
   rm -f "$failed"
   echo "Installed $target. The previous version, if any, is kept at $previous."
   launch
@@ -80,9 +87,35 @@ download() {
 }
 latest=unknown
 if fetch Jipsa-build.txt; then latest=$(cat "$tmp/Jipsa-build.txt"); fi
-if [ "$mode" = prepare ] && [ "$latest" = "${2:-}" ]; then
-  echo latest
-  exit 0
+build_time() {
+  stamp=$(printf '%s\n' "$1" | sed -En 's/^([0-9]{4})\.([0-9]{2})\.([0-9]{2})(\.([0-9]{6}))?-[0-9a-f]{7,40}$/\1\2\3\5/p')
+  if [ "${#stamp}" = 8 ]; then stamp="${stamp}000000"; fi
+  printf '%s' "$stamp"
+}
+check_build() {
+  current_time=$(build_time "$1")
+  if [ -n "$current_time" ] && [ -z "$release_time" ]; then
+    echo "Could not verify the version in Jipsa-build.txt." >&2
+    exit 1
+  fi
+  if [ "$latest" = "$1" ] || { [ -n "$current_time" ] && [ "$release_time" -le "$current_time" ]; }; then
+    echo latest
+    exit 0
+  fi
+}
+bundle_build() {
+  /usr/bin/plutil -extract jipsaBuild raw "$1/Contents/Resources/app/package.json"
+}
+check_pending() {
+  if [ -d "$pending" ]; then
+    waiting=$(bundle_build "$pending") || exit 1
+    check_build "$waiting"
+  fi
+}
+if [ "$mode" = prepare ]; then
+  release_time=$(build_time "$latest")
+  check_build "${2:-}"
+  check_pending
 fi
 download "$file"
 download SHA256SUMS
@@ -99,11 +132,17 @@ if [ ! -x "$tmp/app/Jipsa.app/Contents/MacOS/Jipsa" ]; then
   exit 1
 fi
 if [ "$mode" = prepare ]; then
+  if [ -n "$release_time" ] && [ "$(bundle_build "$tmp/app/Jipsa.app")" != "$latest" ]; then
+    echo "The downloaded build does not match Jipsa-build.txt." >&2
+    exit 1
+  fi
+  check_pending
   if [ -d "$pending" ]; then mv "$pending" "$tmp/older"; fi
   if ! mv "$tmp/app/Jipsa.app" "$pending"; then
     if [ -d "$tmp/older" ] && [ ! -e "$pending" ]; then mv "$tmp/older" "$pending"; fi
     exit 1
   fi
+  retire_claims
   echo "ready $latest"
   exit 0
 fi

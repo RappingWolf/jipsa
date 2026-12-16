@@ -45,12 +45,10 @@ function memoPlace(note) {
         .split("\n")[0]
         .replace(/[*_`#]/g, "")
         .trim(),
-    write = (call, data) =>
-      rpc(call, { id: note.id, ...data }).then((result) =>
-        setMemoNotes(result.notes),
-      );
+    write = (call, data) => rpc(call, { id: note.id, ...data });
   return {
     session: note.session_id,
+    show: (result) => setMemoNotes(result.notes),
     check: (row, done) => write("memo_check", { row, done }),
     enter: (row, value) => write("memo_enter", { row, value }),
     hint: t("이 대화 입력칸에 넣음 · Enter는 직접"),

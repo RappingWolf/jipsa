@@ -182,6 +182,15 @@ async function start() {
       return value;
     };
   };
+  const forCurrentWork = <T>(read: (work: string) => T) => {
+    let last: { work: string; get: () => T } | undefined;
+    return (data: Data) => {
+      const work = required(data, "work_id");
+      if (last?.work !== work)
+        last = { work, get: untilChange(() => read(work)) };
+      return last.get();
+    };
+  };
   if (repo.backup)
     await Promise.allSettled(
       staleBackups(dbPath).map((file) => shell.trashItem(file)),
@@ -216,11 +225,7 @@ async function start() {
   } catch {}
   const lastOpen = new LastOpen(
     join(dataDir, "last-open.json"),
-    () =>
-      repo
-        .rows("sessions")
-        .filter((s) => runtime.status(s.id) === "running")
-        .map((s) => s.id),
+    () => runtime.runningSessions(),
     10000,
   );
   const runtime = new AgentRuntime(
@@ -308,6 +313,8 @@ async function start() {
   const progress = new DocumentStatus(repo);
   const documentList = new DocumentList(repo);
   const tasks = new WorkTasks(repo);
+  const allTasks = untilChange(() => tasks.allTasks());
+  const activeTasks = untilChange(() => tasks.activeTasks(allTasks()));
   const deploys = new WorkDeploys(repo);
   const local: Record<
     Exclude<Request, WorkspaceRequest>,
@@ -379,7 +386,7 @@ async function start() {
       service.addReference(required(data, "work_id"), data.reference),
     work_reference_remove: (data) =>
       service.removeReference(required(data, "work_id"), data.reference),
-    task_list: (data) => ({ tasks: tasks.list(required(data, "work_id")) }),
+    task_list: forCurrentWork((work) => ({ tasks: tasks.list(work) })),
     task_linked: (data) => ({
       linked: tasks.linked(required(data, "work_id"), data.number),
     }),
@@ -417,23 +424,27 @@ async function start() {
       pictures.remove(memo(required(data, "id")).id, data.file);
       return {};
     },
-    task_attention: untilChange(() => ({ tasks: tasks.attention() })),
-    task_due: untilChange(() => ({ tasks: tasks.due() })),
-    task_backlog: untilChange(() => ({ tasks: tasks.backlog() })),
-    pr_progress: untilChange(() => ({
-      tasks: deploys.progress(),
-      states: deploys.prStates(),
+    task_attention: untilChange(() => ({
+      tasks: tasks.attention(activeTasks()),
     })),
+    task_due: untilChange(() => ({ tasks: tasks.due(activeTasks()) })),
+    task_backlog: untilChange(() => ({ tasks: tasks.backlog(activeTasks()) })),
+    pr_progress: untilChange(() => {
+      const states = deploys.prStates(allTasks());
+      return { tasks: deploys.progress(states), states };
+    }),
     task_recent: (data) => ({
       tasks: tasks.recent(data.since, data.until, data.wide),
     }),
     task_find: (data) => tasks.find(data.query),
     said_list: () => ({ said: activity.said(repo.rows("sessions")) }),
-    document_favorites: () => ({ documents: documentList.favorites() }),
+    document_favorites: untilChange(() => ({
+      documents: documentList.favorites(),
+    })),
     task_image: (data) => ({ url: taskImageFiles(dataDir).url(data.file) }),
     deploy_list: untilChange(() => ({
-      deploys: deploys.all(),
-      candidates: deploys.candidates(),
+      deploys: deploys.all(allTasks()),
+      candidates: deploys.candidates(allTasks()),
     })),
     deploy_mark: (data) =>
       data.all
@@ -519,10 +530,7 @@ async function start() {
         data.version,
       ),
     }),
-    document_list: (data) => ({
-      documents: documentList.documents(data.work_id),
-      moved: documentList.moved(data.work_id),
-    }),
+    document_list: forCurrentWork((work) => documentList.forWork(work)),
     document_refs: (data) =>
       documents.setRefs(
         required(data, "work_id"),
@@ -837,16 +845,20 @@ async function start() {
       return { path: saveAttachment(sid, image.toPNG(), "png") };
     },
   );
-  ipcMain.handle("jipsa:link-target", (event, uri: string, sid?: string) => {
-    valid(event);
-    const target = terminalLinkTarget(
-      uri,
-      sid ? service.session(sid).cwd : undefined,
-    );
-    return "url" in target
-      ? target
-      : { path: target.path, folder: statSync(target.path).isDirectory() };
-  });
+  ipcMain.handle(
+    "jipsa:link-target",
+    (event, uri: string, sid?: string, fragment?: string) => {
+      valid(event);
+      const target = terminalLinkTarget(
+        uri,
+        sid ? service.session(sid).cwd : undefined,
+        fragment,
+      );
+      return "url" in target
+        ? target
+        : { path: target.path, folder: statSync(target.path).isDirectory() };
+    },
+  );
   ipcMain.handle(
     "jipsa:open",
     async (event, uri: string, sid?: string, reveal?: boolean) => {
@@ -938,7 +950,7 @@ async function start() {
     window?.focus();
   });
   const coordinator = new CloseCoordinator(
-    () => runtime.count(),
+    () => runtime.runningSessions().length,
     async (count) => {
       const result = await dialog.showMessageBox(window!, {
         type: "question",

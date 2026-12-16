@@ -92,6 +92,11 @@ async function checkThemes(workId) {
     for (const [theme] of themes.options) {
       selectTheme(theme);
       check(theme, "board " + state, badge);
+      check(
+        theme,
+        "sidebar " + state,
+        document.querySelector(".work-meta .work-state." + state),
+      );
     }
   }
   if (failures.length)

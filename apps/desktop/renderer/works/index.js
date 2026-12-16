@@ -235,26 +235,29 @@ export function drawWorks() {
       row.append(
         element("span", "●".repeat(Math.min(3, live.length)), "work-live"),
       );
-    const meta = element("div", undefined, "work-meta");
-    if (work.tickets.length)
-      meta.append(element("span", work.tickets.join(" · "), "work-tickets"));
-    if (work.tasks.total) {
-      const count = element(
+    const meta = element("div", undefined, "work-meta"),
+      count = element(
         "span",
-        t("완료") + " " + work.tasks.done + "/" + work.tasks.total,
+        work.tasks.total
+          ? t("완료") + " " + work.tasks.done + "/" + work.tasks.total
+          : t("카드") + " 0",
         "work-task-count",
       );
-      count.title = t("완료 Task / 전체 Task(백로그·취소 제외)");
-      meta.append(count);
+    count.title = t("완료 Task / 전체 Task(백로그·취소 제외)");
+    meta.append(status.more, count);
+    if (expanded) {
+      const used = Math.max(
+        0,
+        ...sessions.map((s) => s.last_used_at || s.launched_at || s.created),
+      );
+      if (used) {
+        const recent = element("span", "· " + ago(used), "work-recent");
+        recent.title = date(used);
+        meta.append(recent);
+      }
+      if (work.tickets.length)
+        meta.append(element("span", work.tickets.join(" · "), "work-tickets"));
     }
-    const used = Math.max(
-      0,
-      ...sessions.map((s) => s.last_used_at || s.launched_at || s.created),
-    );
-    const recent = element("span", "· " + ago(used), "work-recent");
-    recent.title = date(used);
-    meta.append(status.more);
-    if (used) meta.append(recent);
     row.append(meta, status.menu, add, more, menu);
     row.dataset.work = work.id;
     if (!query)

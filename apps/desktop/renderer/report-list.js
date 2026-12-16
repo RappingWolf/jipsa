@@ -5,6 +5,8 @@ import { insertIntoConversation } from "./macros/index.js";
 import { memoText } from "./memos/index.js";
 import {
   reportCellRules,
+  reportInputColumn,
+  reportRow,
   reportLinkIcon,
   reportStates,
 } from "./packages/contracts/shared.js";
@@ -35,34 +37,68 @@ function cell(value, type, session) {
   } else memoText(node, value, session);
   return node;
 }
+// A blur save can finish between mousedown and click, or just after Tab.
+const nextControls = new WeakSet();
+let saving = 0;
 export const typingInList = () =>
+  saving > 0 ||
+  nextControls.has(document.activeElement) ||
   !!document.activeElement?.classList.contains("daily-input");
-function inputCell(note, number, hint, place) {
+function inputCell(note, number, hint, place, saves) {
   const node = element("span", undefined, "daily-cell"),
     box = element("input", undefined, "daily-input"),
     saved = note.entered[number]?.value ?? "";
   node.dataset.type = "input";
   box.placeholder = hint;
   box.defaultValue = saved;
-  box.ariaLabel = note.columns.find(({ type }) => type === "input").name;
-  box.dataset.row = String(number);
+  box.ariaLabel = note.columns.find(reportInputColumn).name;
   if (saved) box.dataset.saved = "";
   box.oninput = () =>
     box.closest(".daily-list")?.dispatchEvent(new Event("typed"));
-  let sent = saved;
+  let pending;
   const save = () => {
-    if (box.value === sent) return;
-    sent = box.value;
-    place.enter(number, box.value).catch(error);
+    if (pending || box.value === box.defaultValue) return pending;
+    box.readOnly = true;
+    saving++;
+    pending = place
+      .enter(reportRow(note, number), box.value)
+      .finally(() => {
+        saving--;
+        pending = undefined;
+        box.readOnly = false;
+      })
+      .then(
+        (updated) => {
+          box.defaultValue = box.value = box.value.trim();
+          box.toggleAttribute("data-saved", !!box.value);
+          box.blur();
+          place.show(updated);
+        },
+        (cause) => {
+          box.focus();
+          throw cause;
+        },
+      );
+    return pending;
   };
-  box.onblur = save;
+  saves.push(save);
+  box.onblur = ({ relatedTarget }) => {
+    if (relatedTarget?.closest?.(".daily-list button"))
+      nextControls.add(relatedTarget);
+    save()?.catch(error);
+  };
   box.onkeydown = (event) => {
-    if (event.isComposing) return;
-    if (event.key === "Escape") box.value = saved;
+    if (event.isComposing || box.readOnly) return;
+    if (event.key === "Escape") {
+      box.value = box.defaultValue;
+      box.oninput();
+      box.blur();
+      return;
+    }
     if (event.key !== "Enter") return;
     event.preventDefault();
-    box.blur();
-    save();
+    if (box.value === box.defaultValue) box.blur();
+    else save().catch(error);
   };
   node.append(box);
   return node;
@@ -74,7 +110,7 @@ export function rowQuestion(about, note, cells) {
         ? stateValue(value)[2]
         : value,
     )
-    .filter((value, index) => value && note.columns[index].type !== "input")
+    .filter((value, index) => value && !reportInputColumn(note.columns[index]))
     .join(" · ");
   return languageText(
     `${about}의 이 줄이 무엇인지 설명해 주세요: ${shown}`,
@@ -95,24 +131,18 @@ function askButton(label, place, question) {
     ? button(label, () => insertInto(place.session, question), "daily-ask")
     : null;
 }
-function passOn(note, place, body) {
-  const boxes = () => [...body.querySelectorAll(".daily-input")],
-    count = () =>
-      boxes().reduce(
-        (sum, box) =>
-          sum + Number(!!box.value.trim()) - Number(!!box.defaultValue.trim()),
-        Object.keys(note.entered).length,
-      ),
+function passOn(note, place, body, saves) {
+  const boxes = [...body.querySelectorAll(".daily-input")],
+    hidden = Object.keys(note.entered).filter(
+      (row) => Number(row) > boxes.length,
+    ).length,
+    count = () => hidden + boxes.filter((box) => box.value.trim()).length,
     session = listing.sessions.find((s) => s.id === place.session),
     label = () => t("넘기기") + " · " + t("입력한") + " " + count(),
     send = button(
       label(),
       async () => {
-        await Promise.all(
-          boxes()
-            .filter((box) => box.value !== box.defaultValue)
-            .map((box) => place.enter(Number(box.dataset.row), box.value)),
-        );
+        await Promise.all(saves.map((save) => save()));
         await insertInto(session.id, place.pass);
       },
       "daily-pass",
@@ -132,7 +162,16 @@ function passOn(note, place, body) {
 }
 /** @param {import("./packages/contracts/shared.js").ReportList & {done:Record<number,number>,entered:Record<number,{value:string,at:number}>}} note @param {boolean} side */
 export function reportListBody(note, side, place) {
-  const body = element("div", undefined, "daily-list");
+  const body = element("div", undefined, "daily-list"),
+    saves = [];
+  body.addEventListener("focusout", (event) =>
+    nextControls.delete(event.target),
+  );
+  body.addEventListener(
+    "click",
+    () => nextControls.delete(document.activeElement),
+    true,
+  );
   body.style.setProperty(
     "--columns",
     note.columns
@@ -158,12 +197,13 @@ export function reportListBody(note, side, place) {
     ...(place.rows ?? note.rows).map((cells, number) => {
       const row = element("div", undefined, "daily-row"),
         nodes = cells.map((value, index) =>
-          note.columns[index].type === "input"
-            ? inputCell(note, number + 1, value, place)
+          reportInputColumn(note.columns[index])
+            ? inputCell(note, number + 1, value, place, saves)
             : cell(value, note.columns[index].type, place.session),
         ),
         at = note.done[number + 1],
-        toggle = () => place.check(number + 1, !at).catch(error),
+        toggle = () =>
+          place.check(reportRow(note, number + 1), !at).then(place.show),
         asked = askButton(
           t("묻기"),
           place,
@@ -213,7 +253,7 @@ export function reportListBody(note, side, place) {
     }),
   );
   if (place.more) body.append(place.more);
-  if (note.columns.some(({ type }) => type === "input"))
-    body.append(passOn(note, place, body));
+  if (note.columns.some(reportInputColumn))
+    body.append(passOn(note, place, body, saves));
   return body;
 }

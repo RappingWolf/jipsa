@@ -11,6 +11,7 @@ import {
   reportBoardMaxColumns,
   reportKinds,
   ReportList,
+  ReportRow,
 } from "../contracts";
 import { Repository } from "./ports";
 import {
@@ -23,11 +24,13 @@ import {
   ListBody,
   listView,
   parseList,
+  reportConflict,
   withChecks,
 } from "./report-list";
 import { namedWork } from "./works";
 
 type Kind = (typeof reportKinds)[number];
+type DailyRow = ReportRow & { written: number };
 type Place = { after?: string; first?: boolean };
 
 const reportTime = String.raw`(?:[01]\d|2[0-3]):[0-5]\d`;
@@ -110,13 +113,14 @@ export class DailyReport {
     };
   }
   private stamp(agent: string, writer: string | null) {
-    if (!this.repo.rows("daily_reports").length)
-      this.repo.insert("daily_reports", {
-        id: 1,
+    const previous = this.repo.rows("daily_reports")[0],
+      head = {
         agent,
-        written: Date.now() / 1000,
+        written: Math.max(Date.now() / 1000, (previous?.written ?? 0) + 0.001),
         writer,
-      });
+      };
+    if (previous) this.repo.update("daily_reports", { id: 1 }, head);
+    else this.repo.insert("daily_reports", { id: 1, ...head });
   }
   start(agent: string, writer: string | null = null) {
     return this.repo.transaction(() => {
@@ -126,7 +130,6 @@ export class DailyReport {
         title,
       }));
       this.repo.update("daily_notes", { shown: 1 }, { shown: 0 });
-      this.repo.delete("daily_reports", { id: 1 });
       this.stamp(agent, writer);
       return { started: true, previous };
     });
@@ -160,7 +163,7 @@ export class DailyReport {
       fail(`포스트잇 제목은 ${dailyTitleMaxLength}자 이내로 쓰세요`);
     checkLook(input);
     return this.repo.transaction(() => {
-      this.stamp(agent, writer);
+      if (!this.repo.rows("daily_reports").length) this.stamp(agent, writer);
       const old = this.repo.rows("daily_notes", { id })[0],
         previous = old && JSON.parse(old.body_json),
         last = (key: string) =>
@@ -313,7 +316,8 @@ export class DailyReport {
           change.set![i + 1],
           body.columns.length,
         );
-      for (const index of (change.remove ?? []).map(at).sort((a, b) => b - a)) {
+      const removed = new Set((change.remove ?? []).map(at));
+      for (const index of [...removed].sort((a, b) => b - a)) {
         body.rows.splice(index, 1);
         checked.splice(index, 1);
         entered.splice(index, 1);
@@ -334,14 +338,20 @@ export class DailyReport {
       return { id, rows: body.rows.length };
     });
   }
-  check(id: string, number: unknown, done: boolean) {
-    return this.writeList(id, (body) => checkRow(body, number, done));
+  check(id: string, row: DailyRow, done: boolean) {
+    return this.writeList(id, row, (body) => checkRow(body, row, done));
   }
-  enter(id: string, number: unknown, value: unknown) {
-    return this.writeList(id, (body) => enterRow(body, number, value));
+  enter(id: string, row: DailyRow, value: unknown) {
+    return this.writeList(id, row, (body) => enterRow(body, row, value));
   }
-  private writeList(id: string, change: (body: ListBody) => ListBody) {
+  private writeList(
+    id: string,
+    row: DailyRow,
+    change: (body: ListBody) => ListBody,
+  ) {
     return this.repo.transaction(() => {
+      const head = this.repo.rows("daily_reports")[0];
+      if (!head || head.written !== row?.written) reportConflict();
       const note = this.note(id);
       if (note.kind !== "list")
         fail("그 번호의 줄이 없습니다. 줄 번호는 1부터 셉니다");

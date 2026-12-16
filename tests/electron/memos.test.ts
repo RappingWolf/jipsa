@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { reportRow } from "../../packages/contracts";
 import { loadRendererModule } from "./renderer-module";
 import * as memoRules from "../../packages/memos/shared";
 import assert from "node:assert/strict";
@@ -917,11 +918,19 @@ test("the AI puts a table on a conversation memo for the person to check and typ
       ["PROJ-2", "h"],
     ]);
     const typed = (
-      await app.dispatch("memo_enter", { id: added.id, row: 2, value: "1.5" })
+      await app.dispatch("memo_enter", {
+        id: added.id,
+        row: reportRow(added.list, 2),
+        value: "1.5",
+      })
     ).notes.find((note: { id: string }) => note.id === added.id).list
       .entered[2];
     assert.equal(typed.value, "1.5");
-    await app.dispatch("memo_check", { id: added.id, row: 1, done: true });
+    await app.dispatch("memo_check", {
+      id: added.id,
+      row: reportRow(added.list, 1),
+      done: true,
+    });
     const listed = run("list").find(
       (memo: { id: string }) => memo.id === added.id,
     );

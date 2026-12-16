@@ -27,6 +27,7 @@ import { SqliteRepository } from "../../packages/persistence";
 import {
   pendingBuild,
   installer,
+  windows,
   windowsBuilds,
 } from "../../packages/platform";
 import { createHash } from "node:crypto";
@@ -39,7 +40,9 @@ const script = join(__dirname, "../../../install.sh"),
     for (let i = 0; i < 600; i++) {
       try {
         if (done()) return;
-      } catch {}
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     assert.fail(what);
@@ -52,11 +55,17 @@ function world() {
       const app = join(root, "Jipsa.app/Contents");
       mkdirSync(join(app, "MacOS"), { recursive: true });
       writeFileSync(join(app, "build"), build);
+      mkdirSync(join(app, "Resources/app"), { recursive: true });
+      writeFileSync(
+        join(app, "Resources/app/package.json"),
+        JSON.stringify({ jipsaBuild: build }),
+      );
       symlinkSync("/bin/sleep", join(app, "MacOS/Jipsa"));
     },
     publish = (build: string) => {
       rmSync(release, { recursive: true, force: true });
       mkdirSync(release, { recursive: true });
+      rmSync(join(dir, "built"), { recursive: true, force: true });
       bundle(join(dir, "built"), build);
       execFileSync("/usr/bin/ditto", [
         "-c",
@@ -93,6 +102,83 @@ function world() {
       spawnSync("/bin/sh", [script, ...args], { env, encoding: "utf8" }),
   };
 }
+
+test("checking for updates keeps the installed and waiting builds when the release is older or tied, even on the same day", () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "jipsa-update-"))),
+    env = {
+      ...installer.env(),
+      JIPSA_APPS: join(dir, "apps"),
+      JIPSA_RELEASE: dir,
+    },
+    [shell, ...args] = installer.run(
+      join(__dirname, "../../..", installer.name),
+    ),
+    prepare = (installed: string, latest: string) => {
+      writeFileSync(join(dir, "Jipsa-build.txt"), latest + "\n");
+      return spawnSync(shell, [...args, "prepare", installed], {
+        env,
+        encoding: "utf8",
+      });
+    },
+    legacy = "2026.01.05-0000001",
+    waiting = "2026.01.05.154001-0000002",
+    older = "2026.01.05.154000-fffffff",
+    manifest = windows
+      ? join(windowsBuilds(env), "current")
+      : join(pendingBuild(env), "Contents/Resources/app", "package.json");
+  try {
+    for (const [installed, latest] of [
+      [legacy, "2026.01.05-fffffff"],
+      [legacy, "2026.01.04.235959-fffffff"],
+      [waiting, legacy],
+      [waiting, older],
+      [waiting, "2026.01.05.154001-fffffff"],
+    ]) {
+      const result = prepare(installed, latest);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout.trim(), "latest");
+    }
+    mkdirSync(dirname(manifest), { recursive: true });
+    const original = windows
+      ? waiting
+      : JSON.stringify({ jipsaBuild: waiting });
+    writeFileSync(manifest, original);
+    for (const latest of [older, waiting]) {
+      const result = prepare(legacy, latest);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout.trim(), "latest");
+    }
+    const invalid = prepare(legacy, "unknown");
+    assert.notEqual(invalid.status, 0);
+    assert.match(invalid.stderr, /Jipsa-build\.txt/);
+    assert.equal(readFileSync(manifest, "utf8"), original);
+  } finally {
+    removeTemp(dir);
+  }
+});
+
+test(
+  "only a matching download can replace a waiting update with a later build from the same day",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const w = world(),
+      installed = "2026.01.05-0000001",
+      first = "2026.01.05.154000-fffffff",
+      later = "2026.01.05.154001-0000002";
+    try {
+      w.publish(first);
+      assert.equal(w.sh("prepare", installed).stdout, "ready " + first + "\n");
+      writeFileSync(join(w.release, "Jipsa-build.txt"), later + "\n");
+      assert.notEqual(w.sh("prepare", installed).status, 0);
+      assert.equal(w.staged(), first);
+      w.publish(later);
+      assert.equal(w.sh("prepare", installed).stdout, "ready " + later + "\n");
+      assert.equal(w.staged(), later);
+    } finally {
+      removeTemp(w.dir);
+    }
+  },
+);
 
 test(
   "an update is downloaded and checked while Jipsa runs, and replaces the app only after it quits, keeping the version before",
@@ -150,13 +236,43 @@ test(
     try {
       assert.equal(w.sh("prepare", "old").stdout, "ready new\n");
       renameSync(pendingBuild(w.env), pendingBuild(w.env) + ".111");
-      rmSync(join(w.dir, "built"), { recursive: true });
       w.publish("newest");
+      const unrelated = pendingBuild(w.env) + ".123.backup";
+      mkdirSync(unrelated);
       assert.equal(w.sh().status, 0);
       assert.equal(w.installed(), "newest");
+      assert.ok(
+        existsSync(unrelated),
+        "a similar name with a nonnumeric suffix is not an update",
+      );
+      rmSync(unrelated, { recursive: true });
       assert.deepEqual(
         readdirSync(w.apps).filter((name) => name.startsWith(".Jipsa.ready")),
         [],
+      );
+    } finally {
+      removeTemp(w.dir);
+    }
+  },
+);
+
+test(
+  "a new download retires abandoned claims before a normal finish can relaunch into an older build",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const w = world();
+    try {
+      assert.equal(w.sh("prepare", "old").status, 0);
+      const older = pendingBuild(w.env) + ".4242";
+      renameSync(pendingBuild(w.env), older);
+      w.publish("newest");
+      assert.equal(w.sh("prepare", "old").stdout, "ready newest\n");
+      assert.equal(w.sh("finish").status, 0);
+      assert.equal(w.installed(), "newest");
+      assert.equal(w.kept(), "old");
+      assert.ok(
+        !existsSync(older),
+        "the next start has no older claim left to pick up",
       );
     } finally {
       removeTemp(w.dir);
@@ -447,6 +563,14 @@ test(
         "false",
         "a file under a claimed name is not taken for a waiting build, so the start opens the app instead of quitting for nothing",
       );
+      build(basename(pendingBuild({ JIPSA_APPS: apps })) + ".333", "older");
+      build(basename(pendingBuild({ JIPSA_APPS: apps })) + ".444", "oldest");
+      assert.equal(
+        start(apps).stdout,
+        "failed",
+        "a start cannot tell which abandoned build is newer from process IDs",
+      );
+      assert.equal(readFileSync(join(apps, target, "build"), "utf8"), "newer");
       writeFileSync(join(dir, "file"), "");
       const blocked = start(join(dir, "file"));
       assert.equal(

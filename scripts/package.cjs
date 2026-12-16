@@ -26,8 +26,13 @@ process.chdir(join(__dirname, ".."));
       jipsaBuild:
         spawnSync(
           "git",
-          ["log", "-1", "--format=%cd-%h", "--date=format:%Y.%m.%d"],
-          { encoding: "utf8" },
+          [
+            "log",
+            "-1",
+            "--format=%cd-%h",
+            "--date=format-local:%Y.%m.%d.%H%M%S",
+          ],
+          { encoding: "utf8", env: { ...process.env, TZ: "UTC" } },
         ).stdout?.trim() || undefined,
       main: source.main,
       dependencies: source.dependencies,

@@ -1,7 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 import { cliName, fail, launcherArgumentsVariable } from "../contracts";
 
 export const windows = process.platform === "win32",
@@ -290,4 +296,16 @@ export function windowsBuilds(env: NodeJS.ProcessEnv = process.env) {
     "Jipsa",
     "versions",
   );
+}
+export function claimedBuilds(pending: string) {
+  const apps = dirname(pending),
+    name = basename(pending);
+  return readdirSync(apps, { withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        entry.name.startsWith(name) &&
+        /^\.\d+$/.test(entry.name.slice(name.length)),
+    )
+    .map((entry) => join(apps, entry.name));
 }

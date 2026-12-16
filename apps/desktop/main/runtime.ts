@@ -147,12 +147,11 @@ export class AgentRuntime implements Runtime {
       [...this.terminals.values()].find((entry) => entry.session === id)
     );
   }
-  count() {
-    return (
-      [...this.terminals.values()].filter(
-        (e) => e.terminal && !e.terminal.exited,
-      ).length + this.launching.size
-    );
+  runningSessions() {
+    const ids = new Set(this.launching);
+    for (const { session, terminal } of this.terminals.values())
+      if (terminal && !terminal.exited) ids.add(session);
+    return [...ids];
   }
   status(id: string) {
     if (this.launching.has(id)) return "running";

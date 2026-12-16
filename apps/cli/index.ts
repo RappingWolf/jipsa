@@ -345,7 +345,8 @@ try {
         references: JSON.parse(workData.references_json),
         ...(moved.length ? { moved } : {}),
       };
-    } else if (id === "list") result = new DocumentList(repo).documents(work);
+    } else if (id === "list")
+      result = new DocumentList(repo).forWork(work).documents;
     else if (id === "status") {
       const doc = docs.read(
         work,

@@ -1618,6 +1618,10 @@ test("the PR list follows a card from its PR to the end of its deploy: not merge
     deploys.markServices(deploys.named("12-08 배포"), ["api"], "deployed");
     deploys.close(deploys.named("12-08 배포"), { confirmed: true });
     assert.equal(states().at(-1), half + " merged ");
+    deploys.reopen("12-08 배포");
+    deploys.markServices(deploys.named("12-08 배포"), ["web"], "rolled_back");
+    deploys.close(deploys.named("12-08 배포"), { confirmed: true });
+    assert.equal(states().at(-1), half + " merged ");
     assert.deepEqual(list(), [half + " merged"]);
     assert.deepEqual(
       deploys
@@ -1783,5 +1787,75 @@ test("a review card shows apart as a review, as Open until every PR on it is app
   } finally {
     repo.close();
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a merge follows the same service and commit through another Work's copy in both PR status and candidates", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-merge-copy-"));
+  const repo = new SqliteRepository(join(dir, "work.db"));
+  try {
+    const ws = new Workspace(repo),
+      tasks = new WorkTasks(repo),
+      deploys = new WorkDeploys(repo);
+    const make = async (title: string, merge: string) => {
+      const { work } = await ws.dispatch("create_work", {
+        title,
+        brief: "b",
+        references: [],
+      });
+      const card = tasks.add(work.id, { title, criteria: "c" }),
+        url = "https://github.com/acme/api/pull/7";
+      tasks.note(work.id, card.number, {
+        prs: [url],
+        pr_states: [[url, "merged"]],
+        merged: [merge],
+      });
+      return work.id;
+    };
+    const original = await make("original", "api@abc1234"),
+      copy = await make("copy", "api@abc1234"),
+      other = await make("different commit", "api@abc1235"),
+      web = await make("different service", "web@abc1234");
+    const name = "week one",
+      state = (id: string) =>
+        deploys.prStates().find((row) => row.work_id === id)!;
+    deploys.add(copy, 1, {
+      name,
+      services: [{ service: "api", step: 1, merge_commit: "abc1234" }],
+    });
+    const id = deploys.named(name);
+    assert.equal(state(original).state, "waiting");
+    assert.equal(state(original).deploy_id, id);
+    assert.equal(state(other).state, "merged");
+    assert.equal(state(web).state, "merged");
+    assert.deepEqual(
+      new Set(deploys.candidates().map((row) => row.work_id)),
+      new Set([other, web]),
+    );
+    deploys.markServices(id, ["api"], "deployed");
+    deploys.close(id);
+    for (const work of [original, copy]) {
+      assert.equal(state(work).state, "out");
+      assert.equal(state(work).deploy_id, id);
+      assert.ok(!deploys.progress().some((row) => row.work_id === work));
+    }
+    deploys.add(original, 1, {
+      name: "week two",
+      services: [{ service: "api", step: 1, merge_commit: "abc1234" }],
+    });
+    const second = deploys.named("week two");
+    assert.equal(state(original).deploy_id, second);
+    assert.equal(state(copy).deploy_id, id);
+    assert.equal(state(copy).state, "out");
+    deploys.markServices(second, ["api"], "deployed");
+    deploys.close(second);
+    assert.equal(state(copy).deploy_id, id);
+    assert.equal(state(original).deploy_id, second);
+    tasks.note(original, 1, { merged: ["api@abc1235"] });
+    assert.equal(state(original).state, "merged");
+    assert.ok(deploys.candidates().some((row) => row.work_id === original));
+  } finally {
+    repo.close();
+    removeTemp(dir);
   }
 });

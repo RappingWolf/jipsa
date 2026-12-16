@@ -322,6 +322,68 @@ async function finish(error) {
         }
         result.wrapped_link_copy = true;
 
+        const quoted = path.join(dir, "docs", "report0194", "plan.md");
+        fs.mkdirSync(path.dirname(quoted));
+        fs.writeFileSync(quoted, "# plan\n");
+        const pairs = await js(
+          'return (await import("./links.js")).linkQuotePairs',
+        );
+        for (const [open, close] of [...pairs, ["", ""]]) {
+          const rows = [
+            `  open ${open}docs/report0194/plan.md${close}`,
+            `  open ${open}docs/report019`,
+            `    4/plan.md${close}`,
+          ];
+          await js(
+            `await new Promise(done => terminal.write(${JSON.stringify("\x1b[2J\x1b[H" + rows.join("\r\n"))}, done))`,
+          );
+          for (const row of rows) {
+            const at = await js(`return spot(${JSON.stringify(row)}, 10)`);
+            const before = opened.length;
+            await press(at, "left", ["meta"]);
+            check(opened[before] === quoted, "open the whole file", row);
+            const count = await js("return copied.length");
+            await press(at);
+            await choose("경로 복사");
+            check(
+              (await js(`return copied[${count}]`)) === quoted,
+              "copy the complete path without quotes",
+              row,
+            );
+          }
+        }
+        for (const [tail, expected] of [
+          ["/plan.md", [quoted, quoted]],
+          [file, [path.dirname(quoted), file]],
+        ]) {
+          const rows = ["  open docs/report0194", "  " + tail];
+          await js(
+            `await new Promise(done => terminal.write(${JSON.stringify("\x1b[2J\x1b[H" + rows.join("\r\n"))}, done))`,
+          );
+          for (const [i, row] of rows.entries()) {
+            const at = await js(`return spot(${JSON.stringify(row)}, 10)`);
+            const actions =
+              expected[i] === path.dirname(quoted) ? revealed : opened;
+            const before = actions.length;
+            await press(at, "left", ["meta"]);
+            check(
+              actions[before] === expected[i],
+              "open the same path as copy",
+              { row, tail, last: actions.at(-1), expected: expected[i] },
+            );
+            const count = await js("return copied.length");
+            await press(at);
+            await choose("경로 복사");
+            check(
+              (await js(`return copied[${count}]`)) === expected[i],
+              "a slash can continue a file or begin a separate absolute path",
+              row,
+            );
+          }
+        }
+        result.quoted_path = true;
+        result.quote_pairs = pairs.length;
+
         await js('await rpc("stop")');
         await cdp.sendCommand("Emulation.setUserAgentOverride", {
           userAgent: await js("return navigator.userAgent"),
