@@ -13,6 +13,7 @@ import { homedir } from "node:os";
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -129,7 +130,7 @@ async function start() {
       !process.env.JIPSA_APPS &&
       resolve(process.execPath, "../..") === windowsBuilds() &&
       existsSync(launcher)
-    )
+    ) {
       shell.writeShortcutLink(
         join(
           app.getPath("appData"),
@@ -142,6 +143,23 @@ async function start() {
           appUserModelId: "Jipsa",
         },
       );
+      const pinned = join(
+        app.getPath("appData"),
+        "Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar",
+      );
+      for (const name of existsSync(pinned) ? readdirSync(pinned) : [])
+        try {
+          const link = shell.readShortcutLink(join(pinned, name));
+          if (
+            link.target.toLowerCase() === launcher.toLowerCase() &&
+            link.appUserModelId !== "Jipsa"
+          )
+            shell.writeShortcutLink(join(pinned, name), "update", {
+              ...link,
+              appUserModelId: "Jipsa",
+            });
+        } catch {}
+    }
   }
   await app.whenReady();
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
