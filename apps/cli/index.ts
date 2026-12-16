@@ -517,7 +517,12 @@ try {
       ]);
     } else if (id === "folder")
       result = docs.moveToFolder(work, args[0], args[1]);
-    else if (id === "purpose") result = docs.setPurpose(work, args[0], args[1]);
+    else if (id === "favorite") {
+      if (args[1] !== "on" && args[1] !== "off")
+        fail("Write on or off after the document ID", "INVALID_INPUT");
+      result = docs.favorite(work, args[0], args[1] === "on");
+    } else if (id === "purpose")
+      result = docs.setPurpose(work, args[0], args[1]);
     else if (id === "send")
       result = sendDocument(
         repo,

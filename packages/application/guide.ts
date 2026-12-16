@@ -39,7 +39,7 @@ export function workGuide() {
 Commands (${cliName} <command> --help shows how to use each):
 Work: work · work list|status|brief|rename · ticket · ref
 Board and cards: board · task N · task add|move|note|flag|link|send|find|copy · story add (review only for ★)
-Documents: list · save · read · diff · status · notes · note reply
+Documents: list · save · read · diff · status · notes · note reply · favorite
 Deploys: deploy list|add|mark|remove
 Memos (one per purpose; edit, not add): memo add (this conversation's to-do list; --to N: card; --to work: reference) · memo list|edit|done
 Other: conversation rename|move|leave · continue · agent list|done · tag add · macro (only when asked) · daily · guide · update · notify

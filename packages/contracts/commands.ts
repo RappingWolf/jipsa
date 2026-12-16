@@ -452,6 +452,13 @@ export const commands = {
     args: ["DOCUMENT_ID", "NAME"],
     options: {},
   },
+  favorite: {
+    words: ["favorite"],
+    about:
+      "Stars a document (on) or takes its star off (off), the same as the star beside it on the screen. Starred documents gather under the person's favorites.",
+    args: ["DOCUMENT_ID", "ON_OFF"],
+    options: {},
+  },
   related: {
     words: ["related"],
     about:
@@ -1159,6 +1166,7 @@ export const groups = {
       "diff",
       "purpose",
       "folder",
+      "favorite",
       "related",
       "notes",
       "note",

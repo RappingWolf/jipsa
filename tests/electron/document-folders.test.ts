@@ -69,6 +69,22 @@ test("document folders are kept per document across versions, validated, and mov
       folder: "Spec",
     });
     assert.equal(run("folder", plan.document_id, "").folder, null);
+    assert.deepEqual(run("favorite", spec.document_id, "on"), {
+      document_id: spec.document_id,
+      favorite: true,
+    });
+    assert.ok(
+      docs
+        .list(work.id)
+        .some((d) => d.document_id === spec.document_id && d.favorite),
+    );
+    run("favorite", spec.document_id, "off");
+    assert.ok(
+      !docs
+        .list(work.id)
+        .some((d) => d.document_id === spec.document_id && d.favorite),
+    );
+    assert.throws(() => run("favorite", spec.document_id, "yes"));
     const listed = run("list");
     assert.deepEqual(
       [

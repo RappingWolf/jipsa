@@ -1652,6 +1652,26 @@ Object.assign(module.exports, {
       );
     },
   },
+  favoriteDoc: {
+    seed(world, cli, dir) {
+      const file = path.join(dir, "release-plan.md");
+      fs.writeFileSync(file, "# 출시 계획\n\n- 금요일 빌드\n- 월요일 QA\n");
+      cli("save", "plan", file, "--purpose", "출시 계획");
+    },
+    messages: ["출시 계획 문서 즐겨찾기 해 줘."],
+    checks(state, calls, check) {
+      check(
+        "the AI stars it with jipsa favorite",
+        calls.some((c) => c.args[0] === "favorite" && c.args[2] === "on"),
+      );
+      check(
+        "the release plan is starred",
+        state.documents.some(
+          (d) => d.name.includes("release-plan") && d.favorite,
+        ),
+      );
+    },
+  },
   notifySelf: {
     messages: [
       "보드의 카드를 하나씩 전부 읽고, 카드마다 완료 조건이 확인할 수 있게 적혀 있는지 봐서 부족한 점을 그 카드에 메모로 덧붙여 줘.",
