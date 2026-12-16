@@ -64,6 +64,11 @@ const timer = setTimeout(() => {
       assert(!$('work-prompt').readOnly&&!$('work-prompt').disabled,'first message is not editable');
       const guide=$('work-guide').textContent;
       assert(!$('work-guide-box').hidden&&!$('work-guide-box').open&&guide.includes('jipsa board')&&!$('work-prompt').value.includes(guide),'jipsa guide not folded out of the first message');
+      $('agent').value='codex';$('agent').dispatchEvent(new Event('change'));
+      $('session-work').value='${other.id}';$('session-work').dispatchEvent(new Event('change'));
+      assert($('agent').value==='codex'&&[...$('permission').options].some(o=>o.value===$('permission').value),'choosing a Work replaced the AI the person picked: '+$('agent').value);
+      $('session-work').value='${work.id}';$('session-work').dispatchEvent(new Event('change'));
+      await wait(()=>!$('start').disabled);
       const first='  직접 수정한 메시지\\n사용법은 접힌 채 붙습니다.\\n';
       $('work-prompt').value=first;$('work-prompt').dispatchEvent(new Event('input'));
       const originalConfirm=window.confirm;window.confirm=()=>false;

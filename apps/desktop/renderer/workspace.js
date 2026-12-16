@@ -84,7 +84,8 @@ import {
 } from "./conversations/first-message.js";
 import { date, elapsed, shortTime } from "./time.js";
 export let defaultCwd, homeDirectory;
-let agentModels = {};
+let agentModels = {},
+  agentPicked = false;
 export let current = null,
   generation = 0;
 let signature = "";
@@ -561,6 +562,7 @@ function sessionAgents(s) {
 }
 export function openNew(workId = "", place = "center") {
   configureSessionHandoff(null);
+  agentPicked = false;
   $("new-form").elements["new-place"].value = place;
   chooseSessionWork(workId);
   applySessionDefaults(workId);
@@ -597,8 +599,10 @@ export function startFolder(workId) {
 export function applySessionDefaults(workId) {
   const recent = recentConversation(workId);
   $("cwd").value = startFolder(workId);
-  $("agent").value = recent?.agent || defaultAgent;
+  const before = $("agent").value;
+  if (!agentPicked) $("agent").value = recent?.agent || defaultAgent;
   updateModels(recent?.model, recent?.effort);
+  if ($("agent").value !== before) newPermission();
 }
 export function updateModels(model = "", effort = "") {
   $("model").replaceChildren(new Option(t("CLI 설정 따름"), ""));
@@ -623,7 +627,10 @@ $("new-session-title").placeholder = t("비워 두면 자동으로 붙습니다"
 $("new-session-title").maxLength = $("session-title").maxLength =
   conversationTitleMaxLength;
 $("agent").replaceChildren(...agentOptions());
-$("agent").onchange = () => updateModels();
+$("agent").onchange = () => {
+  agentPicked = true;
+  updateModels();
+};
 const newPermission = () =>
   fillPermissions(
     $("permission"),
