@@ -8060,7 +8060,6 @@ dialog p {
 #glance > header p {
   margin: 10px 0 0;
 }
-.glance-head > h3,
 .glance-favorites > h3 {
   margin: 0;
   font-size: 21px;
@@ -8170,13 +8169,6 @@ dialog p {
   border-bottom: 0;
   padding-bottom: 8px;
 }
-.glance-tray-row {
-  border-bottom: 1px solid var(--line);
-  padding: 0 20px 16px 128px;
-}
-.glance-tray-row:last-child {
-  border-bottom: 0;
-}
 .glance-tray {
   display: flex;
   flex-direction: column;
@@ -8223,7 +8215,7 @@ dialog p {
 .glance-tray-line time {
   text-align: right;
 }
-.glance-tray-line > span:not(.glance-tray-pr) {
+.glance-tray-line > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -8466,19 +8458,10 @@ dialog p {
   font-size: 12px;
   font-weight: 400;
 }
-.glance-recent,
 .glance-favorites {
   margin-top: 28px;
 }
 .glance-favorites > h3 {
-  margin-bottom: 14px;
-}
-.glance-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   margin-bottom: 14px;
 }
 .glance-view {
@@ -8488,10 +8471,6 @@ dialog p {
   border-radius: 10px;
   padding: 4px;
   background: var(--rail);
-}
-.glance-kind {
-  flex-wrap: wrap;
-  flex-shrink: 1;
 }
 .glance-view button {
   border: 0;
@@ -8520,31 +8499,10 @@ dialog p {
   margin-left: auto;
   font-size: 12px;
 }
-.glance-head > h3 {
-  margin-right: auto;
-}
 .glance-sub {
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-.glance-work {
-  align-self: flex-start;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.glance-work:hover {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.glance-story {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .glance-title .task-type {
   margin: 0 2px 0 4px;
@@ -8553,32 +8511,6 @@ dialog p {
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.5;
-}
-.glance-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 12px;
-}
-.glance-tabs button {
-  border: 0;
-  border-radius: 999px;
-  padding: 5px 11px;
-  background: none;
-  box-shadow: none;
-  color: var(--muted);
-  font-size: 13.5px;
-}
-.glance-tabs button[aria-selected="true"] {
-  background: var(--surface);
-  box-shadow:
-    0 0 0 1px var(--line),
-    0 1px 2px var(--shadow);
-  color: var(--ink);
-}
-.glance-tabs small {
-  margin-left: 3px;
-  font-size: 12px;
 }
 .glance-list {
   overflow: hidden;
@@ -8605,26 +8537,6 @@ dialog p {
 }
 .glance-row:hover {
   background: var(--soft);
-}
-.glance-group {
-  margin: 12px 12px 14px;
-  border-radius: 16px;
-  padding: 2px 0 8px;
-  background: color-mix(in srgb, var(--paper) 46%, var(--surface));
-}
-.glance-group > .glance-row {
-  border-bottom: 0;
-}
-.glance-group > .glance-row:first-child .task-type.story {
-  background: color-mix(in srgb, var(--surface) 72%, transparent);
-}
-.glance-group > .glance-row + .glance-row {
-  box-sizing: border-box;
-  width: calc(100% - 16px);
-  margin: 6px 8px 0;
-  border-radius: 11px;
-  background: var(--surface);
-  box-shadow: 0 1px 2px var(--shadow);
 }
 .glance-status {
   justify-self: start;
@@ -8671,9 +8583,6 @@ dialog p {
 .glance-row > .glance-sub > * {
   max-width: 100%;
 }
-.glance-row > .glance-sub > .glance-work {
-  align-self: flex-end;
-}
 .glance-documents {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -8697,6 +8606,223 @@ dialog p {
 .glance-document-name {
   font-size: 14.5px;
 }
+.glance-now,
+.glance-crumb {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.glance-crumb {
+  margin: 0 0 6px;
+}
+.glance-back,
+.glance-big,
+.fold-detail {
+  color: var(--progress);
+  cursor: pointer;
+}
+.glance-big {
+  margin-left: auto;
+  border-radius: 6px;
+  padding: 0 6px;
+  font-size: 14px;
+}
+.glance-big:hover {
+  background: var(--progress-soft);
+}
+.fold-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 4px 0 18px;
+}
+.fold-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 4px 10px 6px;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+}
+.fold-stat[aria-pressed="true"] {
+  border-color: var(--line);
+  background: var(--surface);
+  box-shadow: 0 1px 2px var(--shadow);
+}
+.fold-stat b {
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.fold-stat span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.fold-list {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.fold-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) 150px 96px;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 12px 16px;
+  cursor: pointer;
+}
+.fold-list > .fold-row:first-child {
+  border-top: 0;
+}
+.fold-row.story {
+  grid-template-columns: 14px minmax(0, 1fr) auto 150px 96px;
+  margin: 0 16px 0 42px;
+  border-top-color: var(--soft);
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.fold-row:hover {
+  background: color-mix(in srgb, var(--progress-soft) 60%, var(--surface));
+}
+.fold-row.story:hover {
+  border-radius: 6px;
+}
+.fold-tri {
+  color: var(--muted);
+  font-size: 10px;
+}
+.fold-name {
+  min-width: 0;
+}
+.fold-row.work .fold-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+.fold-sub {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fold-detail {
+  border: 1px solid var(--progress-line);
+  border-radius: 6px;
+  padding: 1px 8px;
+  font-size: 12px;
+  opacity: 0.55;
+}
+.fold-row:hover .fold-detail {
+  opacity: 1;
+}
+.fold-bar {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--soft);
+}
+.fold-row.story .fold-bar {
+  height: 4px;
+}
+.fold-bar i + i {
+  border-left: 2px solid var(--surface);
+}
+.fold-bar i[data-status="done"] {
+  background-color: var(--run);
+}
+.fold-bar i[data-status="review"] {
+  background-color: var(--attention-mark);
+}
+.fold-bar i[data-status="doing"] {
+  background-color: var(--progress);
+}
+.fold-bar i[data-status="left"] {
+  background-color: var(--soft-line);
+}
+.fold-num {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.fold-num b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.fold-num small {
+  display: block;
+  font-size: 11.5px;
+}
+.fold-row.work:not(:has(.fold-bar)) {
+  grid-template-columns: 14px minmax(0, 1fr) 96px;
+}
+.fold-row.story:not(:has(.fold-bar)) {
+  grid-template-columns: 14px minmax(0, 1fr) auto 96px;
+}
+.fold-cards {
+  margin: 0 16px 6px 78px;
+}
+.fold-card {
+  display: grid;
+  grid-template-columns: 16px 52px minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.fold-card:hover .fold-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fold-card small,
+.fold-card time {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.fold-card.cancelled .fold-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.fold-mark {
+  color: var(--muted);
+  text-align: center;
+}
+.fold-mark[data-status="done"] {
+  color: var(--run);
+}
+.fold-mark[data-status="review"] {
+  color: var(--attention-mark);
+}
+.fold-mark[data-status="doing"] {
+  color: var(--progress);
+}
+.fold-mark[data-status="ask"] {
+  color: var(--danger);
+  font-weight: 700;
+}
+.fold-idle {
+  margin-left: 6px;
+  border-radius: 999px;
+  padding: 1px 8px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.fold-more {
+  display: inline-block;
+  padding: 2px 0 6px 84px;
+  color: var(--progress);
+  font-size: 13px;
+  cursor: pointer;
+}
 @container (max-width: 900px) {
   .glance-columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -8708,9 +8834,6 @@ dialog p {
     grid-column: 2;
     align-items: flex-start;
     text-align: left;
-  }
-  .glance-row > .glance-sub > .glance-work {
-    align-self: flex-start;
   }
 }
 #open-prs > summary::before {

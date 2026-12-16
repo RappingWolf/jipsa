@@ -182,7 +182,6 @@ export type RecentTask = Pick<
   Pick<TaskRecord, "why" | "note" | "type" | "prs" | "merged"> & {
     memo: boolean;
     story_title: string | null;
-    cards?: Pick<WorkTask, "number" | "title" | "status" | "updated">[];
   };
 
 export function taskTitle(value: unknown, label = "요약"): string {

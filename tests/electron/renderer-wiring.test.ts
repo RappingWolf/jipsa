@@ -319,7 +319,7 @@ test("every label a screen table or setting hands to t() has an English translat
   for (const label of [
     ...labels("notices.js", "choices", "names"),
     ...labels("quick.js", "rows"),
-    ...labels("glance.js", "filters", "sorts"),
+    ...labels("glance.js", "picks", "sorts"),
     ...labels("settings/menu.js", "guide"),
     ...settingsSections,
     ...viewChoices.flatMap(

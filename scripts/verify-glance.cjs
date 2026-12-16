@@ -40,7 +40,8 @@ const day = (offset) => {
     (await space.dispatch("create_work", { title, brief: "b", references: [] }))
       .work.id;
   const pay = await make("결제 알림"),
-    settle = await make("정산");
+    settle = await make("정산"),
+    keep = await make("보관");
   tasks.add(pay, {
     title: "재시도 설정",
     criteria: "c",
@@ -53,6 +54,13 @@ const day = (offset) => {
   tasks.add(settle, { title: "정산 파일", criteria: "c", important: true });
   tasks.move(pay, 1, "doing", "시작", "cli");
   tasks.move(pay, 5, "cancelled", "안 함", "user");
+  tasks.flag(settle, 1, "어느 은행으로 보낼까요?");
+  tasks.add(keep, { title: "언젠가 할 일", criteria: "c" });
+  repo.update(
+    "work_tasks",
+    { work_id: keep, number: 1 },
+    { status: "backlog", updated: Date.now() / 1000 - 20 * 86400 },
+  );
   repo.update(
     "work_tasks",
     { work_id: pay, number: 2 },
@@ -80,7 +88,7 @@ const day = (offset) => {
             `(async () => {${helpers}${code}})()`,
           );
         await js(`
-          await wait(()=>build&&listing.works?.length===2,'the Works load');
+          await wait(()=>build&&listing.works?.length===3,'the Works load');
           await refreshMemos();
           await wait(()=>reminders().length===2,'memos with a date show under reminders');
           assert(!q('#reminders').hidden&&q('#reminders-count').textContent==='2','the reminders section counts them');
@@ -133,48 +141,65 @@ const day = (offset) => {
 
           const page=q('#glance');
           assert(page.hidden,'the glance page starts closed');
+          localStorage.removeItem('jipsa.glance.show');
           q('#open-glance').click();
-          await wait(()=>!page.hidden&&page.querySelector('.glance-columns .task-card'),'the glance entry opens the page with a board');
+          await wait(()=>!page.hidden&&page.querySelector('#glance .fold-row.work'),'the glance entry opens the page with one row per Work');
           await wait(()=>q('#agent-label').textContent==='주간 보고','the title line names the page');
-          const column=(status)=>[...page.querySelectorAll('.task-column[data-status="'+status+'"] .task-card')].map(c=>c.querySelector('.task-title').textContent+'|'+c.querySelector('.glance-sub').textContent);
-          const statuses=all('#glance .task-column').map(c=>c.dataset.status);
-          assert(statuses.join()==='${taskStatuses.filter((status) => status !== "cancelled").join()}','the weekly board has a column for each active status and done');
-          const sub=(title)=>[...page.querySelectorAll('.task-card')].find(c=>c.querySelector('.task-title').textContent===title);
-          assert(JSON.stringify(column('doing'))==='["재시도 설정|결제 알림 ↗스토리 없음"]','a card without a Story sits in its status column with its Work and says it has no Story');
-          assert(sub('스토리 안 카드').querySelector('.glance-story').textContent==='스토리 #3 · 알림 스토리','a card in a Story names the Story');
-          assert(sub('알림 스토리').querySelector('.task-type').textContent==='스토리'&&!sub('알림 스토리').querySelector('.glance-story'),'a Story is marked as one');
-          assert(sub('정산 파일').querySelector('.glance-work').textContent==='정산 ↗','cards of every Work show their Work');
-          page.querySelector('.glance-kind [data-kind="story"]').click();
-          assert(page.querySelectorAll('.task-card').length===1&&sub('알림 스토리'),'the Story filter keeps only Stories');
-          page.querySelector('.glance-kind [data-kind="task"]').click();
-          assert(page.querySelectorAll('.task-card').length===3&&!sub('알림 스토리'),'the card filter keeps only cards');
-          page.querySelector('.glance-kind [data-kind="all"]').click();
-          assert(!page.textContent.includes('오래된 일')&&!page.textContent.includes('안 하기로 한 일'),'cards changed before the period and cancelled cards are left out');
+          const works=()=>all('#glance .fold-row.work').map(r=>r.querySelector('.fold-name').firstChild.textContent+'|'+r.querySelector('.fold-sub').textContent+'|'+r.querySelector('.fold-num').textContent);
+          assert(JSON.stringify(works())==='["결제 알림|알림 스토리 · 진행 중 1 · 시작 전 1|0 / 2","정산|정산 파일 · 시작 전 1|0 / 1"]','each Work names its main Story and what is left, and counts done over changed cards without the cancelled one: '+JSON.stringify(works()));
+          const stats=()=>all('#glance .fold-stat').map(s=>s.textContent).join('|');
+          assert(stats()==='2업무|3바뀐 카드 전체|0완료|3남음','the numbers on top count Works and changed cards: '+stats());
+          q('#glance .fold-row.work').click();
+          await wait(()=>all('#glance .fold-row.story').length===2,'a Work opens into its Stories in place');
+          assert(JSON.stringify(all('#glance .fold-row.story .fold-name').map(n=>n.textContent))==='["알림 스토리","스토리 없음"]','Stories come first and cards without a Story last');
+          all('#glance .fold-row.story')[1].click();
+          const lines=()=>all('#glance .fold-card').map(c=>c.querySelector('.fold-mark').textContent+' '+c.querySelector('small').textContent+' '+c.querySelector('.fold-title').textContent);
+          await wait(()=>lines().length===2,'a Story opens into its cards in place');
+          assert(JSON.stringify(lines().sort())==='["× #5 안 하기로 한 일","◐ #1 재시도 설정"]'&&q('#glance .fold-card.cancelled small').textContent==='#5','each card shows its status mark, and a cancelled card is struck through: '+JSON.stringify(lines()));
+          assert(!page.textContent.includes('오래된 일'),'cards changed before the period are left out');
+          all('#glance .fold-stat')[3].click();
+          await wait(()=>JSON.stringify(lines())==='["◐ #1 재시도 설정"]','the 남음 number keeps only cards still to do');
+          all('#glance .fold-stat')[3].click();
+          await wait(()=>lines().length===2,'pressing it again shows all');
+          page.querySelector('.glance-bar .glance-view [data-view="all"]').click();
+          await wait(()=>lines().includes('○ #2 오래된 일미진행'),'전체 보기 adds the open cards of those Works not touched in the period, marked 미진행: '+JSON.stringify(lines()));
+          assert(stats()==='2업무|4전체|0완료|4남음'&&q('#glance .fold-row.work .fold-num small').textContent==='미진행 1','the numbers and the Work row count the untouched card: '+stats());
+          page.querySelector('.glance-bar .glance-view [data-view="changed"]').click();
+          await wait(()=>!page.textContent.includes('오래된 일'),'바뀐 카드만 leaves it out again');
           const pick=page.querySelector('.glance-bar select');
           assert(pick.value==='14','the period starts at two weeks');
           pick.value='28';pick.dispatchEvent(new Event('change'));
           await wait(()=>page.textContent.includes('오래된 일'),'a longer period brings older cards in');
-          page.querySelector('.glance-view [data-view="list"]').click();
-          await wait(()=>page.querySelectorAll('.glance-row').length===5,'the list shows the same cards as rows');
-          assert([...page.querySelectorAll('.glance-row')].some(r=>r.textContent.includes('왜 운영 중에 못 바꾼다')),'a row shows why the card exists');
-          const long=[...page.querySelectorAll('.glance-row')].find(r=>r.querySelector('.glance-story')),name=long.querySelector('.glance-story');
-          name.textContent='스토리 #3 · '+'아주 긴 스토리 이름 '.repeat(8);
-          {const box=long.querySelector('.glance-sub').getBoundingClientRect(),at=name.getBoundingClientRect();assert(at.left>=box.left-1&&at.right<=box.right+1,'a long Story name stays inside its own column: '+[at.left,at.right,box.left,box.right].join(' '));}
-          page.querySelector('.glance-tabs [data-status="todo"]').click();
-          await wait(()=>page.querySelectorAll('.glance-row').length===4,'a status tab keeps only that status');
-          assert(localStorage.getItem('jipsa.glance.view')==='list','the chosen view is remembered');
+          q('#glance .fold-stat').click();
+          await wait(()=>!q('#glance .fold-row.story'),'the 업무 number folds every Work');
           const doc=page.querySelector('.glance-document');
           assert(doc&&doc.textContent.startsWith('★ plan')&&doc.textContent.includes('정산'),'a starred document of any Work is listed with its Work');
-          page.querySelector('.glance-row').click();
-          await wait(()=>q('dialog[open]'),'a card opens from the page');
-          assert(!page.hidden,'opening a card keeps the page');
-          q('dialog[open]').close();
           doc.click();
           await wait(()=>page.hidden&&selectedDocument?.document_id===${JSON.stringify(plan.document_id)},'a favourite opens its document and leaves the page');
           q('#open-glance').click();
-          await wait(()=>!page.hidden&&page.querySelector('.glance-work'),'the page opens again');
-          [...page.querySelectorAll('.glance-work')].find(w=>w.textContent==='정산 ↗').click();
-          await wait(()=>page.hidden&&q('#task-board-title').textContent==='정산','the Work name on a card goes to that Work board');
+          await wait(()=>!page.hidden&&q('#glance .fold-row.work'),'the page opens again');
+          q('#glance .fold-row.work').click();
+          await wait(()=>q('#glance .fold-detail'),'the Work opens again');
+          all('#glance .fold-detail')[1].click();
+          await wait(()=>q('#glance .glance-crumb')&&page.querySelectorAll('.glance-row').length===3,'자세히 opens the Story on its own page as a list');
+          assert(q('#glance h2').textContent==='스토리 없음'&&q('#glance .glance-crumb').textContent==='← 주간 보고 · 결제 알림','the page names the Story and the way back');
+          assert([...page.querySelectorAll('.glance-row')].some(r=>r.textContent.includes('왜 운영 중에 못 바꾼다')),'a row shows why the card exists');
+          page.querySelector('.glance-view [data-view="board"]').click();
+          await wait(()=>page.querySelectorAll('.glance-columns .task-card').length===3,'the Story page can show a board');
+          assert(localStorage.getItem('jipsa.glance.view')==='board','the chosen view is remembered');
+          page.querySelector('.glance-columns .task-card').click();
+          await wait(()=>q('dialog[open]'),'a card opens from the page');
+          assert(!page.hidden,'opening a card keeps the page');
+          q('dialog[open]').close();
+          page.querySelector('.glance-view [data-view="list"]').click();
+          q('#glance .glance-back').click();
+          await wait(()=>q('#glance .fold-row.work')&&!q('#glance .glance-crumb'),'the way back returns to the report');
+          all('#glance .fold-row.work')[1].click();
+          await wait(()=>all('#glance .fold-detail').length===3,'the second Work opens too');
+          all('#glance .fold-detail')[2].click();
+          await wait(()=>q('#glance .glance-crumb')?.textContent.endsWith('정산'),'the Story page of the other Work opens');
+          all('#glance .glance-crumb .glance-back')[1].click();
+          await wait(()=>page.hidden&&q('#task-board-title').textContent==='정산','the Work name on the Story page goes to that Work board');
           q('#open-glance').click();
           await wait(()=>!page.hidden,'the page opens once more');
           const star=()=>q('#work-document-list .document-favorite');
@@ -186,6 +211,24 @@ const day = (offset) => {
           assert(!page.hidden,'a star in the left list keeps the page');
           q('#work-list .item').click();
           await wait(()=>page.hidden&&q('#agent-label').textContent!=='주간 보고','choosing a Work leaves the page');
+          await refreshMyDecisions();await refreshBacklog();
+          const folded=q('#my-decisions').open;
+          q('#my-decisions .glance-big').click();
+          await wait(()=>!page.hidden&&q('#glance h2')?.textContent==='결재판'&&q('#glance .fold-row.work'),'the big-view button beside 결재판 opens it on the right');
+          assert(q('#my-decisions').open===folded&&q('#agent-label').textContent==='결재판','the button does not fold the left list, and the title line names the page');
+          assert(all('#glance .fold-stat').map(s=>s.textContent).join('|')==='1업무|1전체|1답 기다림|0확인하면 끝남'&&!q('#glance .fold-bar')&&!q('#glance .glance-bar select'),'결재판 counts what waits for an answer and what only needs a check, with no period: '+all('#glance .fold-stat').map(s=>s.textContent).join('|'));
+          q('#glance .fold-row.work').click();
+          await wait(()=>q('#glance .fold-card'),'a Work opens straight into its cards');
+          assert(q('#glance .fold-card .fold-mark').textContent==='?'&&q('#glance .fold-card .fold-title').textContent==='정산 파일','a card waiting for an answer is marked ?');
+          q('#backlog .glance-big').click();
+          await wait(()=>q('#glance h2')?.textContent==='백로그'&&q('#glance .fold-row.work'),'the big-view button beside 백로그 opens it');
+          assert(all('#glance .fold-stat').map(s=>s.textContent).join('|')==='1업무|1전체'&&q('#glance .fold-row.work .fold-name').firstChild.textContent==='보관','백로그 shows every backlog card however old');
+          q('#glance .fold-row.work').click();
+          await wait(()=>q('#glance .fold-detail'),'a backlog Work opens into its Stories');
+          q('#glance .fold-detail').click();
+          await wait(()=>q('#glance .glance-crumb')?.textContent==='← 백로그 · 보관'&&all('#glance .glance-row').length===1,'a backlog Story opens on its own page');
+          q('#open-glance').click();
+          await wait(()=>q('#glance h2')?.textContent==='주간 보고','the weekly report entry goes back to the report');
           localStorage.setItem('jipsa.view.glancePeriod','7');
         `);
         console.log(
@@ -197,10 +240,12 @@ const day = (offset) => {
               "the AI adds a reminder with jipsa memo add --remind",
               "ticking a reminder marks the memo done",
               "the notepad sets a reminder date on a new memo",
-              "the glance page shows recent cards of every Work by status",
-              "the period and the board or list view can be changed",
+              "the weekly report folds Work, Story and card in place, with status marks and counts",
+              "the numbers on top filter by status, and 전체 보기 adds untouched open cards as 미진행",
+              "a Story page opens from 자세히 as a list or a board, with ways back to the report and the Work board",
               "starred documents of every Work are listed and open",
               "a star or a fold in the left list keeps the page; choosing a Work leaves it",
+              "결재판 and 백로그 open large from a button beside their titles, folded by Work",
             ],
           }),
         );

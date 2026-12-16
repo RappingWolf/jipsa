@@ -2276,10 +2276,10 @@ test("recent Tasks across Works are the cards and Stories changed since a time, 
         .map((t) => [t.title, t.kind, t.status, t.story, t.story_title])
         .sort(),
       [
+        ["dropped", "task", "cancelled", null, null],
         ["inside", "task", "todo", 1, "story"],
         ["kept", "task", "doing", null, null],
         ["old", "task", "todo", null, null],
-        ["story", "story", "todo", null, null],
       ],
     );
     assert.deepEqual(
@@ -2287,15 +2287,19 @@ test("recent Tasks across Works are the cards and Stories changed since a time, 
         .recent(1000)
         .map((t) => t.title)
         .sort(),
-      ["inside", "kept", "story"],
+      ["dropped", "inside", "kept"],
     );
-    assert.throws(() => tasks.recent("어제"), /시작 시각/);
-    const story = tasks.recent(0).find((t) => t.kind === "story")!,
-      inside = tasks.recent(0).find((t) => t.title === "inside")!;
     assert.deepEqual(
-      [story.cards?.map((c) => [c.title, c.status]), inside.cards, inside.memo],
-      [[["inside", "todo"]], undefined, false],
+      tasks
+        .recent(1000, undefined, true)
+        .map((t) => t.title)
+        .sort(),
+      ["dropped", "inside", "kept", "old"],
     );
+    assert.deepEqual(tasks.recent(1000, 1001, true), []);
+    assert.throws(() => tasks.recent("어제"), /시작 시각/);
+    const inside = tasks.recent(0).find((t) => t.title === "inside")!;
+    assert.equal(inside.memo, false);
     assert.ok(inside.created > 0);
     await app.dispatch("memo_save", {
       content: "붙인 메모",
@@ -2308,6 +2312,11 @@ test("recent Tasks across Works are the cards and Stories changed since a time, 
       ["old"],
     );
     assert.throws(() => tasks.recent(0, "내일"), /끝 시각/);
+    tasks.move(one.id, 4, "backlog", "나중에", "user");
+    assert.deepEqual(
+      tasks.backlog().map((t) => [t.title, t.story, t.story_title]),
+      [["inside", 1, "story"]],
+    );
 
     const docs = new WorkDocuments(repo);
     const file = join(dir, "plan.md");

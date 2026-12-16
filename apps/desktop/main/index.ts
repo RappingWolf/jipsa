@@ -424,7 +424,9 @@ async function start() {
       tasks: deploys.progress(),
       states: deploys.prStates(),
     })),
-    task_recent: (data) => ({ tasks: tasks.recent(data.since, data.until) }),
+    task_recent: (data) => ({
+      tasks: tasks.recent(data.since, data.until, data.wide),
+    }),
     task_find: (data) => tasks.find(data.query),
     said_list: () => ({ said: activity.said(repo.rows("sessions")) }),
     document_favorites: () => ({ documents: documentList.favorites() }),

@@ -13,14 +13,9 @@ import { refreshDaily } from "./daily.js";
 import { deployList, shownState } from "./deploys/index.js";
 import { readWorkDocument } from "./documents/index.js";
 import { t, uiLanguage } from "./i18n.js";
-import { localDate } from "./time.js";
+import { elapsed, localDate } from "./time.js";
 import "./memos/reminders.js";
-import { noteColorOf } from "./packages/contracts/shared.js";
-import {
-  prStateName,
-  taskChangesCode,
-  taskReviewsPr,
-} from "./packages/tasks/shared.js";
+import { prStateName } from "./packages/tasks/shared.js";
 import { savedChoice, viewChoice, viewSettings } from "./settings/choices.js";
 import { taskColumnStatus, taskColumnStatuses } from "./tasks/views.js";
 import { openWorkTask } from "./tasks/decisions.js";
@@ -28,6 +23,7 @@ import {
   openWorkBoard,
   taskMarks,
   taskShownStatus,
+  taskStatusName,
   taskStatusParts,
   taskStatusText,
 } from "./tasks/index.js";
@@ -40,35 +36,24 @@ import {
   prStates,
   pullOf,
 } from "./tasks/pr-state.js";
-import { cardsFold, pressable, storyTag } from "./glance-widgets.js";
+import { pressable } from "./glance-widgets.js";
+import {
+  counted,
+  foldList,
+  foldStats,
+  groupBy,
+  segment,
+} from "./glance-fold.js";
 import { draw as drawWorkspace } from "./workspace.js";
 
 /** @import {RecentTask} from "../../../packages/tasks" */
 const page = $("glance"),
   entry = $("open-glance"),
   viewKey = "jipsa.glance.view",
-  kindKey = "jipsa.glance.kind",
+  showKey = "jipsa.glance.show",
+  pickKey = "jipsa.glance.pick.",
   sortKey = "jipsa.glance.sort",
   prGroupKey = "jipsa.glance.prGroup",
-  /** @type {{key:string,label:string,matches:(task:RecentTask)=>boolean}[]} */
-  filters = [
-    { key: "all", label: "전체", matches: () => true },
-    { key: "story", label: "스토리", matches: (task) => task.kind === "story" },
-    { key: "task", label: "카드", matches: (task) => task.kind !== "story" },
-    {
-      key: "loose",
-      label: "스토리 없는 카드",
-      matches: (task) => task.kind !== "story" && task.story === null,
-    },
-    { key: "memo", label: "메모 붙은 카드", matches: (task) => task.memo },
-    {
-      key: "pr",
-      label: "PR 있는 카드",
-      matches: (task) => task.prs.length > 0,
-    },
-    { key: "code", label: "개발 카드", matches: taskChangesCode },
-    { key: "review", label: "리뷰 카드", matches: taskReviewsPr },
-  ],
   sorts = [
     ["new", "최근에 고친 순"],
     ["old", "오래 전에 고친 순"],
@@ -76,36 +61,46 @@ const page = $("glance"),
   ],
   periodKey = "jipsa.view.glancePeriod",
   reportPeriods = viewSettings[periodKey],
-  opened = new Set();
+  open = { works: new Set(), stories: new Set(), more: new Set() },
+  picks = {
+    report: [
+      ["all", "바뀐 카드 전체"],
+      ["done", "완료"],
+      ["left", "남음"],
+    ],
+    decisions: [
+      ["all", "전체"],
+      ["ask", "답 기다림"],
+      ["check", "확인하면 끝남"],
+    ],
+    backlog: [["all", "전체"]],
+  };
 /** @type {number|"custom"|null} */
 let days = null;
 let range = null,
-  only = "all",
   state = "all",
   mode = "report",
+  /** @type {{work:string, story:number, title:string}|null} */
+  detail = null,
   /** @type {RecentTask[]} */
-  tasks = [],
+  cards = [],
   documents = [],
   drawn = "";
 const view = () =>
-    localStorage.getItem(viewKey) === "list" ? "list" : "board",
-  kind = () => {
-    const saved = localStorage.getItem(kindKey);
-    return filters.find(({ key }) => key === saved) ?? filters[0];
-  },
+    localStorage.getItem(viewKey) === "board" ? "board" : "list",
+  wide = () => mode === "report" && localStorage.getItem(showKey) === "all",
+  picked = () => localStorage.getItem(pickKey + mode) || "all",
   sort = () => savedChoice(sortKey, sorts),
-  /** @type {(task: RecentTask) => string} */
-  keyOf = (task) => task.work_id + ":" + task.number,
-  listed = () =>
-    tasks
-      .filter(kind().matches)
-      .sort((a, b) =>
-        sort() === "old"
-          ? a.updated - b.updated
-          : sort() === "created"
-            ? b.created - a.created
-            : b.updated - a.updated,
-      ),
+  fits = (key, card) =>
+    key === "all" ||
+    (key === "ask"
+      ? !!card.blocked
+      : key === "check"
+        ? !card.blocked
+        : key === (card.status === "done" ? "done" : "left") &&
+          card.status !== "cancelled"),
+  shown = () => cards.filter((card) => fits(picked(), card)),
+  idle = (card) => wide() && card.updated < span().since,
   period = () => days ?? Number(viewChoice(periodKey)),
   span = () => {
     const { from, to } = reportDateRange(period());
@@ -121,6 +116,8 @@ export const glanceTitles = {
   report: "주간 보고",
   prs: "PR 명단",
   daily: "당일 보고",
+  decisions: "결재판",
+  backlog: "백로그",
 };
 export function glanceShown() {
   return page.hidden ? false : mode;
@@ -128,72 +125,9 @@ export function glanceShown() {
 function openTask(task) {
   return () => openWorkTask(task.work_id, task.number).catch(error);
 }
-function workLink(task) {
-  const link = pressable(
-    element("span", workTitle(task.work_id) + " ↗", "glance-work"),
-    () => {
-      showGlance(false);
-      openWorkBoard(task.work_id);
-    },
-  );
-  link.setAttribute("role", "link");
-  link.title = t("업무 보드 열기");
-  return link;
-}
-function belongs(task) {
-  if (task.kind === "story") return [];
-  const text = task.story
-      ? t("스토리") + " #" + task.story + " · " + (task.story_title ?? "")
-      : t("스토리 없음"),
-    line = element("span", text, "glance-story");
-  line.title = text;
-  return [line];
-}
-function cardsButton(task) {
-  if (kind().key !== "story" || !task.cards?.length) return [];
-  const open = opened.has(keyOf(task));
-  return [
-    cardsFold(task.cards.length, open, () => {
-      if (open) opened.delete(keyOf(task));
-      else opened.add(keyOf(task));
-      draw();
-    }),
-  ];
-}
-function tray(task, wide) {
-  const box = element("span", undefined, "glance-tray");
-  for (const card of task.cards) {
-    const line = pressable(element("span", undefined, "glance-tray-line"), () =>
-        openWorkTask(task.work_id, card.number).catch(error),
-      ),
-      status = taskShownStatus(card),
-      { symbol, name } = taskStatusParts(status),
-      mark = element("i", symbol);
-    mark.dataset.status = status;
-    mark.title = name;
-    line.append(
-      mark,
-      element("small", "#" + card.number),
-      element("span", card.title),
-      ...(wide
-        ? [
-            element("span", undefined, "glance-tray-pr"),
-            element("time", day(new Date(card.updated * 1000))),
-          ]
-        : []),
-    );
-    if (wide)
-      line
-        .querySelector(".glance-tray-pr")
-        .append(...prChip(task.work_id, card.number));
-    box.append(line);
-  }
-  return box;
-}
 function top(task) {
   const line = element("span", undefined, "task-card-top");
   line.append(element("span", "#" + task.number));
-  if (task.kind === "story") line.append(storyTag());
   line.append(...taskMarks(task));
   line.append(
     ...prChip(task.work_id, task.number),
@@ -201,82 +135,51 @@ function top(task) {
   );
   return line;
 }
-function board() {
+function ordered(items) {
+  return [...items].sort((a, b) =>
+    sort() === "old"
+      ? a.updated - b.updated
+      : sort() === "created"
+        ? b.created - a.created
+        : b.updated - a.updated,
+  );
+}
+function board(items) {
   const columns = element("div", undefined, "glance-columns");
   columns.style.setProperty("--task-status-count", taskColumnStatuses.length);
   for (const status of taskColumnStatuses) {
-    const items = listed().filter((task) => taskColumnStatus(task) === status),
+    const under = items.filter((task) => taskColumnStatus(task) === status),
       column = element("section", undefined, "task-column"),
       head = element("h3", undefined, "task-column-head");
     column.dataset.status = status;
     head.append(
       element("span", taskStatusText(status)),
-      element("span", String(items.length), "task-column-count"),
+      element("span", String(under.length), "task-column-count"),
     );
     column.append(
       head,
-      ...items.map((task) => {
+      ...under.map((task) => {
         const card = button("", openTask(task), "task-card");
         card.dataset.status = taskShownStatus(task);
-        const where = element("span", undefined, "glance-sub");
-        where.append(workLink(task), ...belongs(task));
-        card.append(
-          top(task),
-          element("span", task.title, "task-title"),
-          where,
-          ...cardsButton(task),
-          ...(opened.has(keyOf(task)) && cardsButton(task).length
-            ? [tray(task, false)]
-            : []),
-        );
+        card.append(top(task), element("span", task.title, "task-title"));
         return card;
       }),
     );
     columns.append(column);
   }
-  return [columns];
+  return columns;
 }
-function list() {
-  const tabs = element("div", undefined, "glance-tabs"),
-    rows = element("div", undefined, "glance-list"),
-    shown = listed().filter((task) => only === "all" || task.status === only);
-  tabs.setAttribute("role", "tablist");
-  for (const key of ["all", ...taskColumnStatuses]) {
-    const tab = button(
-      (key === "all" ? t("전체") : taskStatusText(key)) + " ",
-      () => {
-        only = key;
-        draw();
-      },
-    );
-    tab.append(
-      element(
-        "small",
-        String(
-          key === "all"
-            ? listed().length
-            : listed().filter((task) => task.status === key).length,
-        ),
-      ),
-    );
-    tab.dataset.status = key;
-    tab.setAttribute("role", "tab");
-    tab.setAttribute("aria-selected", String(only === key));
-    tabs.append(tab);
-  }
-  const rowOf = (task, grouped) => {
+function list(items) {
+  const rows = element("div", undefined, "glance-list");
+  for (const task of ordered(items)) {
     const row = button("", openTask(task), "glance-row"),
       shownStatus = taskShownStatus(task),
       status = element("span", taskStatusText(shownStatus), "glance-status"),
       main = element("span", undefined, "glance-main"),
-      title = element("span", undefined, "glance-title"),
-      where = element("span", undefined, "glance-sub"),
-      fold = cardsButton(task),
-      open = fold.length && opened.has(keyOf(task));
+      title = element("span", undefined, "glance-title");
     status.dataset.status = shownStatus;
-    title.append(element("small", "#" + task.number));
-    if (task.kind === "story") title.append(storyTag());
-    title.append(" " + task.title);
+    title.append(element("small", "#" + task.number), " " + task.title);
+    if (idle(task)) title.append(element("span", t("미진행"), "fold-idle"));
     title.append(...taskMarks(task));
     title.append(...prChip(task.work_id, task.number, true));
     main.append(title);
@@ -285,48 +188,14 @@ function list() {
       why.append(element("small", t("왜")), " " + task.why);
       main.append(why);
     }
-    main.append(...fold);
-    where.append(
-      workLink(task),
-      ...(grouped ? [] : belongs(task)),
-      element("span", t("고친 날") + " " + day(new Date(task.updated * 1000))),
+    row.append(
+      status,
+      main,
+      element("span", day(new Date(task.updated * 1000)), "glance-sub"),
     );
-    row.append(status, main, where);
-    row.classList.toggle("opened", !!open);
-    if (!open) return [row];
-    const under = element("div", undefined, "glance-tray-row");
-    under.append(tray(task, true));
-    return [row, under];
-  };
-  const storyOf = (task) =>
-      kind().key !== "all"
-        ? null
-        : task.kind === "story"
-          ? keyOf(task)
-          : task.story && task.work_id + ":" + task.story,
-    groups = new Map(),
-    drawn = new Set();
-  for (const task of shown.filter(storyOf))
-    groups.set(storyOf(task), [...(groups.get(storyOf(task)) ?? []), task]);
-  for (const task of shown) {
-    const key = storyOf(task),
-      group = groups.get(key),
-      story = group?.find((member) => member.kind === "story");
-    if (!story || group.length < 2) rows.append(...rowOf(task));
-    else if (!drawn.has(key)) {
-      const box = element("div", undefined, "glance-group");
-      drawn.add(key);
-      box.dataset.color = noteColorOf(key);
-      box.append(
-        ...rowOf(story),
-        ...group
-          .filter((member) => member !== story)
-          .flatMap((member) => rowOf(member, true)),
-      );
-      rows.append(box);
-    }
+    rows.append(row);
   }
-  return [tabs, shown.length ? rows : empty("이 상태의 Task가 없습니다.")];
+  return rows;
 }
 function empty(text) {
   return element("p", t(text), "muted");
@@ -566,61 +435,66 @@ function roll() {
     ...(body.length ? body : [empty("이 기간에 PR이 적힌 카드가 없습니다.")]),
   );
 }
-function draw() {
-  if (mode === "daily") return;
-  if (mode === "prs") return roll();
-  const head = element("header"),
-    bar = element("div", undefined, "glance-bar"),
-    recent = element("section", undefined, "glance-recent"),
-    recentHead = element("div", undefined, "glance-head"),
-    views = element("span", undefined, "glance-view"),
-    filter = element("span", undefined, "glance-view glance-kind"),
-    favorites = element("section", undefined, "glance-favorites"),
+function sub(items) {
+  if (mode === "decisions") {
+    const asks = items.filter((card) => card.blocked).length,
+      oldest = Math.min(...items.map((card) => card.updated));
+    return [
+      items.length > asks && t("확인하면 끝남") + " " + (items.length - asks),
+      asks && t("답 기다림") + " " + asks,
+      t("가장 오래된 것") +
+        " " +
+        elapsed(oldest) +
+        (uiLanguage === "ko" ? "째" : ""),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  const stories = groupBy(
+      items.filter((card) => card.story),
+      (card) => card.story,
+    ),
+    lead = stories.length
+      ? stories[0][1][0].story_title +
+        (stories.length > 1
+          ? " " + t("외 " + (stories.length - 1) + "개 스토리")
+          : "")
+      : [...items].sort((a, b) => b.updated - a.updated)[0].title;
+  if (mode === "backlog") return lead;
+  return [
+    lead,
+    ...["review", "doing", "todo", "backlog"]
+      .map((status) => [
+        status,
+        items.filter((card) => card.status === status).length,
+      ])
+      .filter(([, number]) => number)
+      .map(([status, number]) => taskStatusName(status) + " " + number),
+  ].join(" · ");
+}
+function mark(card) {
+  return mode === "decisions" && card.blocked && !card.answered
+    ? { symbol: "?", name: t("답 기다림"), status: "ask" }
+    : { ...taskStatusParts(card.status), status: card.status };
+}
+function stats(base, works) {
+  return foldStats(
+    picks[mode].map(([key, label]) => [
+      key,
+      t(key === "all" && wide() ? "전체" : label),
+      counted(base.filter((card) => fits(key, card))).length,
+    ]),
+    picked(),
+    (key) => {
+      localStorage.setItem(pickKey + mode, key);
+      draw();
+    },
+    works,
+  );
+}
+function favorites() {
+  const favorites = element("section", undefined, "glance-favorites"),
     grid = element("div", undefined, "glance-documents");
-  head.append(
-    element("h2", t(glanceTitles.report)),
-    element("p", t("모든 업무에서 최근에 움직인 Task와 즐겨찾기"), "muted"),
-  );
-  bar.append(
-    ...periodControl(),
-    choice("정렬", sorts, sort(), (next) => {
-      localStorage.setItem(sortKey, next);
-      draw();
-    }),
-    element("small", t("기본 기간은 설정 › 화면에서 바꿉니다"), "muted"),
-  );
-  views.setAttribute("role", "group");
-  for (const [key, name] of [
-    ["board", "보드"],
-    ["list", "목록"],
-  ]) {
-    const choice = button(t(name), () => {
-      localStorage.setItem(viewKey, key);
-      draw();
-    });
-    choice.dataset.view = key;
-    choice.setAttribute("aria-pressed", String(view() === key));
-    views.append(choice);
-  }
-  filter.setAttribute("role", "group");
-  for (const { key, label: name } of filters) {
-    const choice = button(t(name), () => {
-      localStorage.setItem(kindKey, key);
-      draw();
-    });
-    choice.dataset.kind = key;
-    choice.setAttribute("aria-pressed", String(kind().key === key));
-    filter.append(choice);
-  }
-  recentHead.append(element("h3", t("최근 Task")), filter, views);
-  recent.append(
-    recentHead,
-    ...(!listed().length
-      ? [empty("이 기간에 움직인 Task가 없습니다.")]
-      : view() === "list"
-        ? list()
-        : board()),
-  );
   for (const doc of documents) {
     const item = button(
         "",
@@ -652,26 +526,152 @@ function draw() {
           "즐겨찾기한 문서가 없습니다. 문서를 보다가 ★를 누르면 여기에 모입니다.",
         ),
   );
-  const scroll = page.scrollTop;
-  page.replaceChildren(head, bar, recent, favorites);
+  return favorites;
+}
+function overview(head, bar) {
+  const report = mode === "report",
+    items = shown();
+  head.append(element("h2", t(glanceTitles[mode])));
+  if (report)
+    bar.append(
+      ...periodControl(),
+      segment(
+        [
+          ["changed", "바뀐 카드만"],
+          ["all", "전체 보기"],
+        ],
+        wide() ? "all" : "changed",
+        (key) => {
+          localStorage.setItem(showKey, key);
+          refreshGlance(true).catch(error);
+        },
+      ),
+      element("small", t("기본 기간은 설정 › 화면에서 바꿉니다"), "muted"),
+    );
+  else bar.append(element("span", t("지금 기준"), "glance-now"));
+  return [
+    stats(cards, {
+      count: new Set(cards.map((card) => card.work_id)).size,
+      fold: () => {
+        open.works.clear();
+        open.stories.clear();
+        open.more.clear();
+        draw();
+      },
+    }),
+    items.length
+      ? foldList(items, {
+          bars: report,
+          stories: mode !== "decisions",
+          idle,
+          sub,
+          mark,
+          open,
+          redraw: draw,
+          detail: (work, story, title) => {
+            detail = { work, story, title };
+            page.scrollTop = 0;
+            draw();
+          },
+        })
+      : empty(
+          report
+            ? "이 기간에 움직인 Task가 없습니다."
+            : "보여 줄 카드가 없습니다.",
+        ),
+    ...(report ? [favorites()] : []),
+  ];
+}
+function zoomed(head, bar) {
+  const base = cards.filter(
+      (card) =>
+        card.work_id === detail.work && (card.story ?? 0) === detail.story,
+    ),
+    items = base.filter((card) => fits(picked(), card)),
+    crumb = element("p", undefined, "glance-crumb"),
+    { from, to } = reportDateRange(period());
+  crumb.append(
+    pressable(
+      element("span", "← " + t(glanceTitles[mode]), "glance-back"),
+      () => {
+        detail = null;
+        draw();
+      },
+    ),
+    " · ",
+    pressable(element("span", workTitle(detail.work), "glance-back"), () => {
+      const work = detail.work;
+      showGlance(false);
+      openWorkBoard(work);
+    }),
+  );
+  head.append(crumb, element("h2", detail.title));
+  bar.append(
+    element(
+      "span",
+      mode === "report" ? day(from) + " ~ " + day(to) : t("지금 기준"),
+      "glance-now",
+    ),
+    segment(
+      [
+        ["list", "목록"],
+        ["board", "보드"],
+      ],
+      view(),
+      (key) => {
+        localStorage.setItem(viewKey, key);
+        draw();
+      },
+    ),
+    ...(view() === "list"
+      ? [
+          choice("정렬", sorts, sort(), (next) => {
+            localStorage.setItem(sortKey, next);
+            draw();
+          }),
+        ]
+      : []),
+  );
+  return [
+    stats(base),
+    items.length
+      ? view() === "board"
+        ? board(items)
+        : list(items)
+      : empty("보여 줄 카드가 없습니다."),
+  ];
+}
+function draw() {
+  if (mode === "daily") return;
+  if (mode === "prs") return roll();
+  const head = element("header"),
+    bar = element("div", undefined, "glance-bar"),
+    body = detail ? zoomed(head, bar) : overview(head, bar),
+    scroll = page.scrollTop;
+  page.replaceChildren(head, bar, ...body);
   page.scrollTop = scroll;
 }
 export async function refreshGlance(force = false) {
   if (page.hidden) return;
   if (mode === "daily") return refreshDaily(force);
-  const [recent, starred] = await Promise.all([
-      rpc("task_recent", span()),
-      rpc("document_favorites"),
+  const [listed, starred] = await Promise.all([
+      mode === "decisions"
+        ? rpc("task_attention")
+        : mode === "backlog"
+          ? rpc("task_backlog")
+          : rpc("task_recent", { ...span(), wide: wide() }),
+      mode === "report" ? rpc("document_favorites") : { documents: [] },
     ]),
     known = (item) => listing.works?.some((work) => work.id === item.work_id);
-  tasks = recent.tasks.filter(known);
+  cards = listed.tasks.filter(known);
   documents = starred.documents.filter(known);
   const now = JSON.stringify([
-    tasks,
+    cards,
     documents,
     period(),
     range,
     mode,
+    wide(),
     new Date().toDateString(),
     listing.works?.map((work) => work.title),
     deployList.map((deploy) => [deploy.name, shownState(deploy)[0]]),
@@ -684,6 +684,12 @@ export function showGlance(on) {
   const next = on === true ? "report" : on || false;
   if (glanceShown() === next) return;
   page.hidden = !next;
+  if (next && next !== mode) {
+    detail = null;
+    open.works.clear();
+    open.stories.clear();
+    open.more.clear();
+  }
   if (next) mode = next;
   page.dataset.mode = mode;
   entry.setAttribute("aria-pressed", String(next === "report"));
@@ -708,6 +714,17 @@ $("open-daily").onclick = () =>
   );
   all.title = t("모든 업무의 PR을 날짜별·배포별로 봅니다");
   $("open-prs").querySelector(".prs-label").after(all);
+}
+for (const [id, shown] of [
+  ["my-decisions", "decisions"],
+  ["backlog", "backlog"],
+]) {
+  const big = pressable(element("span", "⤢", "glance-big"), () =>
+    showGlance(shown),
+  );
+  big.title = t("크게 보기");
+  big.setAttribute("aria-label", t("크게 보기"));
+  $(id).querySelector("summary").append(big);
 }
 onPrStates(() => {
   if (!page.hidden) draw();

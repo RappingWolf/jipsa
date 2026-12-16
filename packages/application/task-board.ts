@@ -97,24 +97,31 @@ export class TaskBoard {
       }));
   }
   backlog() {
-    return this.activeTasks()
+    const all = this.activeTasks(),
+      storyOf = storiesOf(all);
+    return all
       .filter((t) => t.status === "backlog" && t.kind !== "story")
       .sort((a, b) => b.updated - a.updated)
-      .map(({ work_id, number, kind, title, updated }) => ({
+      .map(({ work_id, number, kind, story, title, status, updated }) => ({
         work_id,
         number,
         kind,
         title,
+        status,
         updated,
+        ...storyOf({ work_id, story }),
       }));
   }
-  recent(since: unknown, until?: unknown): RecentTask[] {
+  recent(since: unknown, until?: unknown, wide?: unknown): RecentTask[] {
     if (typeof since !== "number" || !Number.isFinite(since))
       fail("기간의 시작 시각이 필요합니다");
     if (until !== undefined && typeof until !== "number")
       fail("기간의 끝 시각이 올바르지 않습니다");
-    const all = this.activeTasks().filter((t) => t.status !== "cancelled"),
-      storyOf = storiesOf(all),
+    const all = this.activeTasks(),
+      storyOf = storiesOf(all.filter((t) => t.status !== "cancelled")),
+      inPeriod = (t: WorkTask) =>
+        t.updated >= since && t.updated <= (until ?? Infinity),
+      touched = new Set(all.filter(inPeriod).map((t) => t.work_id)),
       noted = new Set(
         this.repo
           .rows("memos")
@@ -122,7 +129,12 @@ export class TaskBoard {
           .map((m) => m.work_id + ":" + m.task),
       );
     return all
-      .filter((t) => t.updated >= since && t.updated <= (until ?? Infinity))
+      .filter(
+        (t) =>
+          t.kind !== "story" &&
+          (inPeriod(t) ||
+            (wide === true && touched.has(t.work_id) && !taskClosed(t))),
+      )
       .sort((a, b) => b.updated - a.updated)
       .map(
         ({
@@ -154,19 +166,6 @@ export class TaskBoard {
           merged: record.merged,
           memo: noted.has(work_id + ":" + number),
           ...storyOf({ work_id, story }),
-          ...(kind === "story"
-            ? {
-                cards: all
-                  .filter((c) => c.work_id === work_id && c.story === number)
-                  .sort((a, b) => a.number - b.number)
-                  .map((c) => ({
-                    number: c.number,
-                    title: c.title,
-                    status: c.status,
-                    updated: c.updated,
-                  })),
-              }
-            : {}),
         }),
       );
   }
