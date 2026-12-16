@@ -291,7 +291,7 @@ export const commands = {
     words: ["notify"],
     workless: true,
     about:
-      "When something that took long enough for the person to step away is finished, leaves a one-line result in Jipsa notifications. The person clicks the notification to come to this conversation. Do not use it in short conversations that answer right away.",
+      "Leaves a one-line result in Jipsa notifications; the person clicks it to come to this conversation. Send it without being asked when you finish a job of many steps, such as going through several cards or documents, or one you waited on, such as a build, tests or CI, because the person may have stepped away. Do not send it for a short answer.",
     args: ["TEXT"],
     options: {},
   },

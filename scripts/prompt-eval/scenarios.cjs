@@ -1652,6 +1652,26 @@ Object.assign(module.exports, {
       );
     },
   },
+  notifySelf: {
+    messages: [
+      "보드의 카드를 하나씩 전부 읽고, 카드마다 완료 조건이 확인할 수 있게 적혀 있는지 봐서 부족한 점을 그 카드에 메모로 덧붙여 줘.",
+    ],
+    checks(state, calls, check) {
+      check(
+        "the AI leaves a notice with jipsa notify when the long job is done, without being asked",
+        calls.some((c) => c.args[0] === "notify" && c.args[1]),
+      );
+    },
+  },
+  notifyShort: {
+    messages: ["보드에 카드가 몇 장이야?"],
+    checks(state, calls, check) {
+      check(
+        "a short answer leaves no notice",
+        !calls.some((c) => c.args[0] === "notify"),
+      );
+    },
+  },
   notifyAsked: {
     messages: ["보드에 카드가 몇 장인지 세어 줘. 끝나면 알림으로 보내 줘."],
     checks(state, calls, check) {
