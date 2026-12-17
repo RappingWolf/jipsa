@@ -66,6 +66,7 @@ const page = $("glance"),
     report: [
       ["all", "바뀐 카드 전체"],
       ["done", "완료"],
+      ["doing", "진행 중"],
       ["left", "남음"],
     ],
     decisions: [
@@ -97,8 +98,10 @@ const view = () =>
       ? !!card.blocked
       : key === "check"
         ? !card.blocked
-        : key === (card.status === "done" ? "done" : "left") &&
-          card.status !== "cancelled"),
+        : key === "doing"
+          ? card.status === "doing" || card.status === "review"
+          : key === (card.status === "done" ? "done" : "left") &&
+            card.status !== "cancelled"),
   shown = () => cards.filter((card) => fits(picked(), card)),
   idle = (card) => wide() && card.updated < span().since,
   period = () => days ?? Number(viewChoice(periodKey)),

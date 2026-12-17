@@ -148,7 +148,7 @@ const day = (offset) => {
           const works=()=>all('#glance .fold-row.work').map(r=>r.querySelector('.fold-name').firstChild.textContent+'|'+r.querySelector('.fold-sub').textContent+'|'+r.querySelector('.fold-num').textContent);
           assert(JSON.stringify(works())==='["결제 알림|알림 스토리 · 진행 중 1 · 시작 전 1|0 / 2","정산|정산 파일 · 시작 전 1|0 / 1"]','each Work names its main Story and what is left, and counts done over changed cards without the cancelled one: '+JSON.stringify(works()));
           const stats=()=>all('#glance .fold-stat').map(s=>s.textContent).join('|');
-          assert(stats()==='2업무|3바뀐 카드 전체|0완료|3남음','the numbers on top count Works and changed cards: '+stats());
+          assert(stats()==='2업무|3바뀐 카드 전체|0완료|1진행 중|3남음','the numbers on top count Works and changed cards: '+stats());
           q('#glance .fold-row.work').click();
           await wait(()=>all('#glance .fold-row.story').length===2,'a Work opens into its Stories in place');
           assert(JSON.stringify(all('#glance .fold-row.story .fold-name').map(n=>n.textContent))==='["알림 스토리","스토리 없음"]','Stories come first and cards without a Story last');
@@ -158,12 +158,14 @@ const day = (offset) => {
           assert(JSON.stringify(lines().sort())==='["× #5 안 하기로 한 일","◐ #1 재시도 설정"]'&&q('#glance .fold-card.cancelled small').textContent==='#5','each card shows its status mark, and a cancelled card is struck through: '+JSON.stringify(lines()));
           assert(!page.textContent.includes('오래된 일'),'cards changed before the period are left out');
           all('#glance .fold-stat')[3].click();
+          await wait(()=>JSON.stringify(lines())==='["◐ #1 재시도 설정"]','the 진행 중 number keeps only cards in progress or in review');
+          all('#glance .fold-stat')[4].click();
           await wait(()=>JSON.stringify(lines())==='["◐ #1 재시도 설정"]','the 남음 number keeps only cards still to do');
-          all('#glance .fold-stat')[3].click();
+          all('#glance .fold-stat')[4].click();
           await wait(()=>lines().length===2,'pressing it again shows all');
           page.querySelector('.glance-bar .glance-view [data-view="all"]').click();
           await wait(()=>lines().includes('○ #2 오래된 일미진행'),'전체 보기 adds the open cards of those Works not touched in the period, marked 미진행: '+JSON.stringify(lines()));
-          assert(stats()==='2업무|4전체|0완료|4남음'&&q('#glance .fold-row.work .fold-num small').textContent==='미진행 1','the numbers and the Work row count the untouched card: '+stats());
+          assert(stats()==='2업무|4전체|0완료|1진행 중|4남음'&&q('#glance .fold-row.work .fold-num small').textContent==='미진행 1','the numbers and the Work row count the untouched card: '+stats());
           page.querySelector('.glance-bar .glance-view [data-view="changed"]').click();
           await wait(()=>!page.textContent.includes('오래된 일'),'바뀐 카드만 leaves it out again');
           const pick=page.querySelector('.glance-bar select');
