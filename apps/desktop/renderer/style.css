@@ -5207,7 +5207,8 @@ dialog p {
   font-size: 13px;
   cursor: pointer;
 }
-.ask-row:hover {
+.ask-row:hover,
+.ask-row.ask-lit {
   background: var(--soft);
 }
 .ask-row > input {

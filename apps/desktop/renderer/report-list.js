@@ -188,10 +188,13 @@ export function askMenu(place, note, paper) {
     label = () =>
       (open.textContent =
         t("묻기") + " ▾" + (picked().length ? " · " + picked().length : "")),
-    lit = (index, on) =>
+    lit = (index, on) => {
+      if (on && !menu.matches(":popover-open")) return;
       paper
         .querySelector(`.daily-row[data-row="${index + 1}"]`)
         ?.classList.toggle("ask-lit", on);
+      menu.querySelectorAll(".ask-row")[index]?.classList.toggle("ask-lit", on);
+    };
   menu.setAttribute("popover", "auto");
   menu.addEventListener("toggle", (event) => {
     if (event.newState === "closed")
@@ -262,6 +265,10 @@ export function askMenu(place, note, paper) {
       element("hr"),
       foot,
     );
+    for (const row of paper.querySelectorAll(".daily-row[data-row]")) {
+      row.onpointerenter = () => lit(Number(row.dataset.row) - 1, true);
+      row.onpointerleave = () => lit(Number(row.dataset.row) - 1, false);
+    }
     sync();
   }
   label();

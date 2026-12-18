@@ -354,6 +354,10 @@ const helpers = `
             assert(paper('묻기 표').querySelector('.daily-row[data-row="2"]').classList.contains('ask-lit')&&!paper('묻기 표').querySelector('.daily-row[data-row="1"]').classList.contains('ask-lit'),'pointing at a menu row lights the same row in the table');
             menu().querySelectorAll('.ask-row')[1].dispatchEvent(new PointerEvent('pointerleave'));
             assert(!paper('묻기 표').querySelector('.ask-lit'),'leaving the menu row unlights it');
+            paper('묻기 표').querySelector('.daily-row[data-row="1"]').dispatchEvent(new PointerEvent('pointerenter'));
+            assert(menu().querySelectorAll('.ask-row')[0].classList.contains('ask-lit'),'pointing at a table row lights the same row in the menu');
+            paper('묻기 표').querySelector('.daily-row[data-row="1"]').dispatchEvent(new PointerEvent('pointerleave'));
+            assert(!paper('묻기 표').querySelector('.ask-lit'),'leaving the table row unlights both');
             menu().querySelectorAll('.ask-row input')[1].click();
             assert(!menu().querySelector('.ask-send').disabled&&menu().querySelector('.ask-send').textContent.includes('1')&&open().textContent.includes('· 1'),'picking a row counts it on the send button and on the ask button');
             menu().hidePopover();
