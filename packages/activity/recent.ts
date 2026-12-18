@@ -37,17 +37,33 @@ export function claudeFolder(root: string, cwd: string) {
   return join(root, cwd.replace(/[^a-zA-Z0-9]/g, "-"));
 }
 
-function head(file: string, bytes = 256 * 1024) {
+function head(file: string, bytes = 256 * 1024, from = 0) {
   const fd = openSync(file, "r");
   try {
     const buffer = Buffer.alloc(bytes);
     return buffer
-      .subarray(0, readSync(fd, buffer, 0, buffer.length, 0))
+      .subarray(0, readSync(fd, buffer, 0, buffer.length, from))
       .toString("utf8")
       .split("\n");
   } finally {
     closeSync(fd);
   }
+}
+
+function claudeTitle(file: string) {
+  const bytes = 256 * 1024,
+    lines = head(file, bytes, Math.max(0, statSync(file).size - bytes));
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!lines[i].includes("Title")) continue;
+    try {
+      const entry = JSON.parse(lines[i]);
+      const title = entry.customTitle ?? entry.aiTitle;
+      if (typeof title === "string" && title.trim()) return title.trim();
+    } catch {
+      continue;
+    }
+  }
+  return "";
 }
 
 function firstUserText(lines: string[], agent: string) {
@@ -65,32 +81,98 @@ function firstUserText(lines: string[], agent: string) {
   return "";
 }
 
-export function recentConversations(agent: string, cwd: string, limit = 10) {
-  const roots = transcriptRoots();
-  const files: { id: string; file: string }[] = [];
-  if (agent === "claude") {
-    const dir = claudeFolder(roots.claude, cwd);
-    if (existsSync(dir))
-      for (const name of readdirSync(dir).filter((n) => n.endsWith(".jsonl")))
-        files.push({ id: basename(name, ".jsonl"), file: join(dir, name) });
-  } else {
-    for (const file of [...codexRollouts(roots.codex)].slice(0, 200)) {
-      let meta;
-      try {
-        meta = JSON.parse(head(file, 64 * 1024)[0]).payload;
-      } catch {
-        continue;
-      }
-      if (meta?.cwd === cwd && meta.id) files.push({ id: meta.id, file });
+function claudeCwd(lines: string[]) {
+  for (const line of lines)
+    try {
+      const cwd = JSON.parse(line).cwd;
+      if (typeof cwd === "string" && cwd) return cwd;
+    } catch {
+      continue;
     }
-  }
+  return "";
+}
+
+type Found = {
+  agent: "claude" | "codex";
+  id: string;
+  at: number;
+  cwd: string;
+  first: string;
+  title: string;
+};
+
+export function latestConversations(limit = 15): Found[] {
+  const roots = transcriptRoots(),
+    files: { agent: "claude" | "codex"; file: string; at: number }[] = [];
+  if (existsSync(roots.claude))
+    for (const dir of readdirSync(roots.claude)) {
+      const folder = join(roots.claude, dir);
+      if (!statSync(folder).isDirectory()) continue;
+      for (const name of readdirSync(folder).filter((n) =>
+        n.endsWith(".jsonl"),
+      ))
+        files.push({
+          agent: "claude",
+          file: join(folder, name),
+          at: statSync(join(folder, name)).mtimeMs / 1000,
+        });
+    }
+  for (const file of [...codexRollouts(roots.codex)].slice(0, 200))
+    files.push({ agent: "codex", file, at: statSync(file).mtimeMs / 1000 });
   return files
-    .map((f) => ({ ...f, at: statSync(f.file).mtimeMs / 1000 }))
     .sort((a, b) => b.at - a.at)
     .slice(0, limit)
-    .map((f) => ({
-      id: f.id,
-      at: f.at,
-      first: firstUserText(head(f.file), agent),
-    }));
+    .flatMap(({ agent, file, at }): Found[] => {
+      const lines = head(file);
+      if (agent === "claude")
+        return [
+          {
+            agent,
+            id: basename(file, ".jsonl"),
+            at,
+            cwd: claudeCwd(lines),
+            first: firstUserText(lines, agent),
+            title: claudeTitle(file),
+          },
+        ];
+      let meta;
+      try {
+        meta = JSON.parse(lines[0]).payload;
+      } catch {
+        return [];
+      }
+      return meta?.id
+        ? [
+            {
+              agent,
+              id: String(meta.id),
+              at,
+              cwd: String(meta.cwd ?? ""),
+              first: firstUserText(lines, agent),
+              title: "",
+            },
+          ]
+        : [];
+    });
+}
+
+export function findConversation(id: string) {
+  const roots = transcriptRoots();
+  if (existsSync(roots.claude))
+    for (const dir of readdirSync(roots.claude)) {
+      const file = join(roots.claude, dir, id + ".jsonl");
+      if (existsSync(file))
+        return { agent: "claude", cwd: claudeCwd(head(file)) };
+    }
+  for (const file of codexRollouts(roots.codex))
+    if (basename(file).endsWith(id + ".jsonl")) {
+      let cwd = "";
+      try {
+        cwd = String(JSON.parse(head(file, 64 * 1024)[0]).payload?.cwd ?? "");
+      } catch {
+        cwd = "";
+      }
+      return { agent: "codex", cwd };
+    }
+  return null;
 }

@@ -6,6 +6,35 @@ const fs = require("node:fs"),
   assert = require("node:assert/strict");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jipsa-attach-ui-"));
 process.env.JIPSA_DATA_DIR = dir;
+process.env.CLAUDE_CONFIG_DIR = path.join(dir, "claude");
+process.env.CODEX_HOME = path.join(dir, "codex");
+const ids = {
+  claude: "abcdefab-1234-4567-890a-abcdefabcdef",
+  codex: "bcdefabc-1234-4567-890a-abcdefabcdef",
+};
+const project = path.join(
+  dir,
+  "claude",
+  "projects",
+  dir.replace(/[^a-zA-Z0-9]/g, "-"),
+);
+fs.mkdirSync(project, { recursive: true });
+fs.writeFileSync(
+  path.join(project, ids.claude + ".jsonl"),
+  JSON.stringify({ type: "user", cwd: dir, message: { content: "첫 질문" } }) +
+    "\n" +
+    JSON.stringify({ type: "custom-title", customTitle: "결제 재시도 설계" }) +
+    "\n",
+);
+const day = path.join(dir, "codex", "sessions", "2026", "12", "19");
+fs.mkdirSync(day, { recursive: true });
+fs.writeFileSync(
+  path.join(day, "rollout-2026-12-19-" + ids.codex + ".jsonl"),
+  JSON.stringify({
+    type: "session_meta",
+    payload: { id: ids.codex, cwd: dir },
+  }) + "\n",
+);
 const binary = path.join(dir, "fixture-cli");
 fs.writeFileSync(
   binary,
@@ -35,21 +64,30 @@ app.once("browser-window-created", (_, win) => {
         const {work}=await rpc('create_work',{title:'연결 대상 업무',brief:'첫 메시지 주입 금지',references:[]});
         const {work:other}=await rpc('create_work',{title:'옮길 업무',brief:'이동 검사',references:[]});
         chooseWork(work.id);await refresh();
-        const provider='abcdefab-1234-4567-890a-abcdefabcdef';
-        for(const agent of ['claude','codex']){
+        const ids=${JSON.stringify(ids)};
+        $('conversation-attach').click();
+        await wait(()=>$('attach-recent').querySelectorAll('button').length===2);
+        {const rows=[...$('attach-recent').querySelectorAll('button')];
+          if(document.getElementById('attach-agent')||document.getElementById('attach-cwd'))throw Error('the attach dialog still asks for the AI or the folder');
+          const row=rows.find(b=>b.firstChild.textContent==='결제 재시도 설계');
+          if(!row||!row.lastChild.textContent.startsWith('Claude · '))throw Error('the list names each conversation with its AI: '+rows.map(b=>b.textContent));
+          row.click();if($('attach-provider-id').value!==ids.claude||!row.classList.contains('on'))throw Error('picking a conversation fills its ID');}
+        $('attach-dialog').close();
+        for(const agent of ['claude','codex']){const provider=ids[agent];
           $('conversation-attach').click();
           if(!$('attach-dialog').open||$('attach-work').textContent!==work.title)throw Error('Wrong target Work');
-          $('attach-agent').value=agent;$('attach-provider-id').value='invalid';$('attach-cwd').value=${JSON.stringify(dir)};
+          $('attach-provider-id').value='invalid';
           $('attach-form').requestSubmit();await wait(()=>!attachingSession);
           if($('attach-error').hidden||!$('attach-dialog').open||$('attach-provider-id').value!=='invalid')throw Error('Error loses input');
           $('attach-provider-id').value=provider;$('attach-links').value='PROJ-1234';$('attach-form').requestSubmit();await wait(()=>!attachingSession);
           if(!$('attach-dialog').open||(await rpc('list')).sessions.some(s=>s.agent===agent))throw Error('A wrong link still attached the conversation');
           $('attach-provider-id').value=provider;$('attach-links').value=' https://example.test/spec \\n\\nhttps://example.test/'+agent;$('attach-form').requestSubmit();await wait(()=>!attachingSession);
           if($('attach-dialog').open)throw Error($('attach-error').textContent);
+          if(!$('alert').textContent.includes(t('대화를 연결했습니다')))throw Error('linking says it is done: '+$('alert').textContent);
           const session=listing.sessions.find(s=>s.agent===agent);
           if(selected!==session.id||session.initial_prompt!==null||session.launched_at!==null||session.runtime==='running')throw Error('Import launched or injected prompt');
           if($('resume').textContent!==t('기존 세션 재개'))throw Error('Not offered resume');
-          $('conversation-attach').click();$('attach-agent').value=agent;$('attach-provider-id').value=provider;$('attach-form').requestSubmit();await wait(()=>!attachingSession);
+          $('conversation-attach').click();$('attach-provider-id').value=provider;$('attach-form').requestSubmit();await wait(()=>!attachingSession);
           if(listing.sessions.filter(s=>s.agent===agent).length!==1)throw Error('Duplicate');
           await launch();
           await wait(()=>listing.sessions.find(s=>s.id===session.id).runtime==='running');
@@ -59,7 +97,7 @@ app.once("browser-window-created", (_, win) => {
         {const refs=JSON.parse((await rpc('list')).works.find(w=>w.id===work.id).references_json).map(r=>r.kind+' '+r.value).join('|');
           if(refs!=='link https://example.test/spec|link https://example.test/claude|link https://example.test/codex')throw Error('Links typed when attaching are not kept on the Work once each: '+refs);
           $('conversation-attach').click();if($('attach-links').value||$('attach-file-list').children.length)throw Error('The attach dialog keeps old references');$('attach-dialog').close();}
-        chooseWork(other.id);$('conversation-attach').click();$('attach-agent').value='codex';$('attach-provider-id').value=provider;
+        chooseWork(other.id);$('conversation-attach').click();$('attach-provider-id').value=ids.codex;
         const confirmOriginal=window.confirm;let confirmations=0;window.confirm=()=>{confirmations++;return false};
         $('attach-form').requestSubmit();await wait(()=>!attachingSession);
         if(!$('attach-dialog').open||(await rpc('list')).sessions.find(s=>s.agent==='codex').work_id!==work.id)throw Error('Move cancel failed');
@@ -76,9 +114,9 @@ app.once("browser-window-created", (_, win) => {
         .split("\n")
         .map(JSON.parse);
       assert.deepEqual(calls, [
-        ["--resume", "abcdefab-1234-4567-890a-abcdefabcdef"],
-        ["resume", "abcdefab-1234-4567-890a-abcdefabcdef", "--no-alt-screen"],
-        ["resume", "abcdefab-1234-4567-890a-abcdefabcdef", "--no-alt-screen"],
+        ["--resume", ids.claude],
+        ["resume", ids.codex, "--no-alt-screen"],
+        ["resume", ids.codex, "--no-alt-screen"],
       ]);
       for (let i = 0; i < 100 && !fs.existsSync(path.join(dir, "input")); i++)
         await new Promise((resolve) => setTimeout(resolve, 30));
@@ -95,12 +133,10 @@ app.once("browser-window-created", (_, win) => {
           !input.includes("\r"),
       );
       await win.webContents.executeJavaScript(
-        "$('conversation-attach').click();$('attach-agent').value='codex'",
+        "$('conversation-attach').click()",
       );
       win.webContents.focus();
-      await win.webContents.insertText(
-        " abcdefab-1234-4567-890a-abcdefabcdef ",
-      );
+      await win.webContents.insertText(" " + ids.codex + " ");
       await win.webContents.executeJavaScript(`(async()=>{
         $('attach-form').requestSubmit();
         for(let i=0;i<900&&($('attach-dialog').open&&$('attach-error').hidden);i++)await new Promise(r=>setTimeout(r,30));

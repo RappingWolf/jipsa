@@ -62,6 +62,7 @@ const rules = {
   hide_session: {},
   mark_session: {},
   recent_conversations: {},
+  find_conversation: {},
   launch: {},
   resume: {},
   input: {},

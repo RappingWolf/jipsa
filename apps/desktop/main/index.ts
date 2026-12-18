@@ -64,7 +64,8 @@ import {
 import {
   ActivityRecords,
   TranscriptActivity,
-  recentConversations,
+  findConversation,
+  latestConversations,
 } from "../../../packages/activity";
 import { askFork } from "./ask";
 import {
@@ -356,11 +357,9 @@ async function start() {
       }
       return claudeSettings;
     },
-    recent_conversations: (data) => ({
-      conversations: recentConversations(
-        required(data, "agent"),
-        required(data, "cwd"),
-      ),
+    recent_conversations: () => ({ conversations: latestConversations() }),
+    find_conversation: (data) => ({
+      found: findConversation(required(data, "id")),
     }),
     macro_list: (data) => {
       seedMacroExamplesFile(

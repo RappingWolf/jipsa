@@ -513,10 +513,18 @@ export function sessionButton(s) {
     await endConversation(s);
   });
   end.disabled = !running;
-  for (const link of [...links, end, remove])
+  const copyId = button(t("대화 ID 복사"), () => {
+    menu.hidePopover();
+    navigator.clipboard
+      .writeText(s.provider_session_id)
+      .then(() => notice(t("대화 ID를 복사했습니다")))
+      .catch(error);
+  });
+  copyId.hidden = !s.provider_session_id;
+  for (const link of [...links, copyId, end, remove])
     link.setAttribute("role", "menuitem");
   menu.append(...links);
-  menu.append(end, hide, remove);
+  menu.append(end, hide, remove, copyId);
   menu.append(element("hr"));
   for (const mark of sessionMarks) {
     const option = button(t(sessionMarkNames[mark]), async () => {

@@ -178,7 +178,7 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           const order=sessionOrder();
           let activeRow=document.querySelector('.session-row[data-session="'+selected+'"]');
           const menuItem=(label)=>[...document.querySelector('.session-row[data-session="'+selected+'"]').querySelectorAll('.session-menu button')].find(b=>b.textContent===t(label));
-          assert(!menuItem('대화 종료').disabled&&menuItem('대화 지우기…').disabled&&menuItem('업무에서 빼기').nextElementSibling===menuItem('대화 종료'),'a running conversation offers ending under leaving the Work, and cannot be deleted');
+          assert(!menuItem('대화 종료').disabled&&menuItem('대화 지우기…').disabled&&menuItem('업무에서 빼기').nextElementSibling===menuItem('대화 종료')&&!menuItem('대화 ID 복사').hidden,'a running conversation offers ending under leaving the Work, and cannot be deleted');
           activeRow.querySelector('.session-more').click();menuItem('대화 종료').click();
           await until(()=>$('notice-dialog').open&&$('notice-text').textContent.includes('/exit')&&!$('confirm-notice').hidden,'ending from the list asks the same question as the stop button');
           $('close-notice').click();
@@ -1071,7 +1071,6 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           document.querySelector('.work-row[data-work="'+shellWork+'"] > button.navigation-more').click();
           [...document.querySelector('.navigation-menu:popover-open').querySelectorAll('button')].find(b=>b.textContent===t('기존 대화 연결')).click();
           await until(()=>$('attach-dialog').open,'the attach dialog did not open');
-          assert($('attach-agent').value,'after a new terminal, the attach dialog left the AI empty');
           $('attach-dialog').close();
           const { conversationPicker } = await import('./macros/index.js');
           assert(![...conversationPicker(shellWork).options].some(o=>listing.sessions.find(item=>item.id===o.value)?.agent==='shell'),'a plain terminal was offered as a conversation to send to');

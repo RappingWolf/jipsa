@@ -867,8 +867,17 @@ export const translations: Record<string, string> = {
   "기존 대화 연결": "Link existing conversation",
   "CLI 세션 ID": "CLI session ID",
   "대화 연결": "Link conversation",
-  "이 컴퓨터의 해당 CLI 계정에서 접근 가능한 대화를 연결합니다. 연결 후 기존 세션 재개를 누르세요.":
-    "Link a conversation accessible to this CLI account on this computer. Then choose Resume session.",
+  "대화 ID": "Conversation ID",
+  "목록에 없으면 대화 ID를 붙여넣으세요. AI와 작업 폴더는 ID로 찾습니다. 연결 후 기존 세션 재개를 누르세요.":
+    "If it is not listed, paste the conversation ID. The AI and work folder are found from the ID. Then choose Resume session.",
+  "최근 대화 · 눌러서 고르기": "Recent conversations · click one to choose it",
+  "이 컴퓨터에서 찾은 대화가 없습니다":
+    "No conversations found on this computer",
+  "이 컴퓨터에서 이 ID의 대화를 찾지 못했습니다":
+    "No conversation with this ID was found on this computer",
+  "대화를 연결했습니다": "Conversation linked",
+  "대화 ID 복사": "Copy conversation ID",
+  "대화 ID를 복사했습니다": "Conversation ID copied",
   "이미 등록된 대화는 기존 작업 폴더와 설정을 유지합니다.":
     "Already registered conversations keep their working folder and settings.",
   "이 대화를 선택한 업무로 이동할까요? 기존 업무의 문서는 이동하지 않습니다.":
@@ -1084,9 +1093,6 @@ export const translations: Record<string, string> = {
   "업무를 고르거나 업무에 연결된 대화를 열면, 그 업무의 문서를 여기서 열 수 있습니다.":
     "Choose a work or open a session linked to one to open its documents here.",
   [`이 업무에는 아직 문서가 없습니다. AI가 ${cliName} save로 저장하면 여기에 나타납니다.`]: `This work has no documents yet. They appear here once the AI saves one with ${cliName} save.`,
-  "이 폴더의 최근 대화 · 누르면 ID가 채워집니다":
-    "Recent conversations in this folder · click one to fill the ID",
-  "이 폴더에서 찾은 대화가 없습니다": "No conversations found in this folder",
   "대화 이름 바꾸기": "Rename conversation",
   언어: "Language",
   꺼짐: "Not running",

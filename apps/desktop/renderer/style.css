@@ -1871,19 +1871,35 @@ dialog p {
 .attach-recent small {
   color: var(--muted);
 }
+.attach-recent {
+  max-height: 260px;
+}
 .attach-recent button {
-  overflow: hidden;
-  padding: 4px 8px;
+  display: grid;
+  gap: 1px;
+  padding: 6px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
-  font-size: 12px;
   text-align: left;
+}
+.attach-recent button > * {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.attach-recent button > span {
+  font-weight: 600;
+}
+.attach-recent button > small {
+  font-size: 12px;
+}
 .attach-recent button:hover {
   background: var(--soft);
+}
+.attach-recent button.on {
+  background: var(--selected);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 #alert.notice {
   background: var(--progress-soft);

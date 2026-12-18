@@ -9,9 +9,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { recentConversations } from "../../packages/activity";
+import { findConversation, latestConversations } from "../../packages/activity";
 
-test("recent conversations of a folder are listed newest first with the first thing the person said", () => {
+test("the newest conversations of every folder and both AIs are listed with their name, folder and first request, and an ID finds its AI and folder", () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-recent-"));
   const saved = { ...process.env };
   try {
@@ -66,14 +66,15 @@ test("recent conversations of a folder are listed newest first with the first th
     utimesSync(join(project, "cccc.jsonl"), 500, 500);
     utimesSync(join(project, "aaaa.jsonl"), 1000, 1000);
     utimesSync(join(project, "bbbb.jsonl"), 2000, 2000);
-    assert.deepEqual(
-      recentConversations("claude", cwd).map((c) => [c.id, c.first, c.at]),
-      [
-        ["bbbb", "새 질문", 2000],
-        ["aaaa", "오래된 질문", 1000],
-        ["cccc", "<pasted_content>로그</pasted_content> 사람의 첫 질문", 500],
-      ],
+    writeFileSync(
+      join(project, "bbbb.jsonl"),
+      line({ type: "user", cwd, message: { content: "새 질문" } }) +
+        line({ type: "ai-title", aiTitle: "처음 붙은 제목" }) +
+        line({ type: "custom-title", customTitle: "결제 재시도 설계" }),
     );
+    utimesSync(join(project, "cccc.jsonl"), 500, 500);
+    utimesSync(join(project, "aaaa.jsonl"), 1000, 1000);
+    utimesSync(join(project, "bbbb.jsonl"), 2000, 2000);
     const day = join(dir, "codex", "sessions", "2026", "10", "29");
     mkdirSync(day, { recursive: true });
     const rollout = (name: string, folder: string, said: string) =>
@@ -112,11 +113,38 @@ test("recent conversations of a folder are listed newest first with the first th
     rollout("rollout-1-codex111.jsonl", cwd, "Codex 질문");
     rollout("rollout-2-codex222.jsonl", "/elsewhere", "다른 폴더");
     writeFileSync(join(day, "rollout-3-broken33.jsonl"), "{not json");
+    for (const [name, at] of [
+      ["rollout-1-codex111.jsonl", 3000],
+      ["rollout-2-codex222.jsonl", 1500],
+      ["rollout-3-broken33.jsonl", 4000],
+    ] as const)
+      utimesSync(join(day, name), at, at);
     assert.deepEqual(
-      recentConversations("codex", cwd).map((c) => [c.id, c.first]),
-      [["codex111", "Codex 질문"]],
+      latestConversations().map((c) => [
+        c.agent,
+        c.id,
+        c.cwd,
+        c.title || c.first,
+      ]),
+      [
+        ["codex", "codex111", cwd, "Codex 질문"],
+        ["claude", "bbbb", cwd, "결제 재시도 설계"],
+        ["codex", "codex222", "/elsewhere", "다른 폴더"],
+        ["claude", "aaaa", "", "오래된 질문"],
+        [
+          "claude",
+          "cccc",
+          "",
+          "<pasted_content>로그</pasted_content> 사람의 첫 질문",
+        ],
+      ],
     );
-    assert.deepEqual(recentConversations("claude", "/nowhere"), []);
+    assert.deepEqual(findConversation("bbbb"), { agent: "claude", cwd });
+    assert.deepEqual(findConversation("codex222"), {
+      agent: "codex",
+      cwd: "/elsewhere",
+    });
+    assert.equal(findConversation("nothere"), null);
   } finally {
     process.env = saved;
     rmSync(dir, { recursive: true, force: true });

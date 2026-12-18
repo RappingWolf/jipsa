@@ -5,17 +5,18 @@ import {
   error,
   exposeToScripts,
   listing,
+  notice,
   rpc,
 } from "../common.js";
-import { agentOptions } from "./names.js";
-import { defaultAgent } from "../packages/agents/shared.js";
+import { agentName, sessionTitle } from "./names.js";
 import { activeDocumentWork } from "../documents/index.js";
 import { t } from "../i18n.js";
 import { selectSession } from "../terminal/index.js";
-import { recentConversation, refresh, startFolder } from "../workspace.js";
+import { refresh, startFolder } from "../workspace.js";
 import { date } from "../time.js";
 let attachingWork = null,
-  attachFiles = [];
+  attachFiles = [],
+  picked = null;
 export let attachingSession = false;
 $("conversation-attach").onclick = (event) => {
   event.preventDefault();
@@ -30,62 +31,55 @@ export function openAttachSession(workId) {
   attachFiles = [];
   $("attach-file-list").replaceChildren();
   $("attach-work").textContent = work.title;
-  $("attach-agent").value = recentConversation(work.id)?.agent || defaultAgent;
-  $("attach-cwd").value = startFolder(work.id);
+  picked = null;
   $("attach-error").hidden = true;
   $("attach-dialog").showModal();
   $("attach-provider-id").focus();
   drawAttachRecent().catch(error);
 }
 async function drawAttachRecent() {
-  const agent = $("attach-agent").value,
-    cwd = $("attach-cwd").value;
   $("attach-recent").replaceChildren();
-  if (!cwd.trim()) return;
-  const { conversations } = await rpc("recent_conversations", { agent, cwd });
-  if (agent !== $("attach-agent").value || cwd !== $("attach-cwd").value)
-    return;
+  const { conversations } = await rpc("recent_conversations", {});
   $("attach-recent").replaceChildren(
     element(
       "small",
       conversations.length
-        ? t("이 폴더의 최근 대화 · 누르면 ID가 채워집니다")
-        : t("이 폴더에서 찾은 대화가 없습니다"),
+        ? t("최근 대화 · 눌러서 고르기")
+        : t("이 컴퓨터에서 찾은 대화가 없습니다"),
     ),
     ...conversations.map((c) => {
-      const pick = button(date(c.at) + " · " + (c.first || c.id), () => {
+      const known = listing.sessions.find(
+        (s) => s.provider_session_id?.toLowerCase() === c.id.toLowerCase(),
+      );
+      const pick = button("", () => {
+        picked = c;
         $("attach-provider-id").value = c.id;
+        for (const row of $("attach-recent").querySelectorAll("button"))
+          row.classList.toggle("on", row === pick);
       });
-      pick.title = c.id;
+      pick.append(
+        element(
+          "span",
+          (known && sessionTitle(known)) || c.title || c.first || c.id,
+        ),
+        element(
+          "small",
+          [agentName(c.agent), c.cwd.split(/[\\/]/).pop(), date(c.at)]
+            .filter(Boolean)
+            .join(" · "),
+        ),
+      );
+      pick.title = c.cwd + "\n" + c.id;
       return pick;
     }),
   );
 }
-$("attach-agent").replaceChildren(...agentOptions());
-$("attach-agent").addEventListener("change", () =>
-  drawAttachRecent().catch(error),
-);
-$("attach-cwd").addEventListener("change", () =>
-  drawAttachRecent().catch(error),
-);
 function closeAttachDialog() {
   if (!attachingSession) $("attach-dialog").close();
 }
 $("attach-cancel").onclick = closeAttachDialog;
 $("attach-dialog").oncancel = (event) => {
   if (attachingSession) event.preventDefault();
-};
-$("attach-directory").onclick = async () => {
-  try {
-    const path = await window.jipsa.chooseDirectory($("attach-cwd").value);
-    if (path) {
-      $("attach-cwd").value = path;
-      await drawAttachRecent();
-    }
-  } catch (e) {
-    $("attach-error").textContent = t(e.message);
-    $("attach-error").hidden = false;
-  }
 };
 $("attach-files").onclick = async () => {
   try {
@@ -122,8 +116,13 @@ $("attach-form").onsubmit = async (event) => {
   for (const control of controls) control.disabled = true;
   $("attach-error").hidden = true;
   try {
-    const agent = $("attach-agent").value;
     const providerId = $("attach-provider-id").value.trim().toLowerCase();
+    const found =
+      picked?.id.toLowerCase() === providerId
+        ? picked
+        : (await rpc("find_conversation", { id: providerId })).found;
+    if (!found) throw Error("이 컴퓨터에서 이 ID의 대화를 찾지 못했습니다");
+    const agent = found.agent;
     const latest = await rpc("list");
     const existing = latest.sessions.find(
       (s) =>
@@ -159,7 +158,7 @@ $("attach-form").onsubmit = async (event) => {
     const result = await rpc("attach_session", {
       agent,
       provider_session_id: providerId,
-      cwd: $("attach-cwd").value,
+      cwd: found.cwd || startFolder(attachingWork),
       work_id: attachingWork,
       ...(existing
         ? {
@@ -171,6 +170,7 @@ $("attach-form").onsubmit = async (event) => {
     $("attach-dialog").close();
     await refresh();
     await selectSession(result.session.id);
+    notice(t("대화를 연결했습니다"));
   } catch (e) {
     $("attach-error").textContent = t(e.message);
     $("attach-error").hidden = false;
