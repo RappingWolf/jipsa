@@ -25,6 +25,16 @@ export const viewSettings = {
       ["hanji", "한지"],
     ],
   },
+  "jipsa.view.mode": {
+    title: "화면 모드",
+    place: "화면",
+    fallback: "light",
+    options: [
+      ["light", "라이트"],
+      ["dark", "다크"],
+      ["system", "시스템 따라가기"],
+    ],
+  },
   "jipsa.view.terminalFont": {
     title: "터미널 글꼴",
     place: "터미널",
@@ -108,7 +118,13 @@ export function viewChoice(key) {
   const { fallback, options } = viewSettings[key];
   return savedChoice(key, options, fallback);
 }
+export const systemDark = globalThis.matchMedia?.(
+  "(prefers-color-scheme: dark)",
+);
 export function applyTheme() {
+  const mode = viewChoice("jipsa.view.mode");
   document.documentElement.dataset.theme = viewChoice("jipsa.view.theme");
+  document.documentElement.dataset.mode =
+    mode === "system" ? (systemDark?.matches ? "dark" : "light") : mode;
 }
 applyTheme();

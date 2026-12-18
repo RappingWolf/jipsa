@@ -13,6 +13,7 @@ import { t, uiLanguage } from "../i18n.js";
 import { applyTerminalView } from "../terminal/index.js";
 import {
   applyTheme,
+  systemDark,
   settingsSections,
   savedChoice,
   viewChoices,
@@ -73,6 +74,10 @@ function choose(key, value) {
   applyTerminalView().then(applyDockView);
   drawSettings();
 }
+systemDark.addEventListener("change", () => {
+  applyTheme();
+  applyTerminalView().then(applyDockView);
+});
 function keep(patch) {
   rpc("activity_settings", { ...activity, ...patch }).then((settings) => {
     activity = settings;

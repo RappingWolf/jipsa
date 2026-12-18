@@ -33,7 +33,7 @@ new MutationObserver(() => {
     page()?.contentWindow.postMessage({ jipsaFindColors: findColors() }, "*");
 }).observe(document.documentElement, {
   attributes: true,
-  attributeFilter: ["data-theme"],
+  attributeFilter: ["data-theme", "data-mode"],
 });
 function find(step) {
   const frame = page();

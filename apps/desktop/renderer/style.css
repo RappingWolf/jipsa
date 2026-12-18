@@ -23,6 +23,7 @@
   --seal: var(--attention);
   --shadow: rgba(31, 35, 40, 0.12);
   --run: var(--accent);
+  --on-accent: #fff;
   --chip: color-mix(in srgb, var(--rail), var(--line));
   --well: color-mix(in srgb, var(--surface), var(--bg));
   --terminal-input-bg: color-mix(in srgb, var(--surface), var(--ink) 8%);
@@ -373,7 +374,7 @@ a:focus-visible {
 }
 .primary {
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
   border-color: var(--accent);
 }
 .primary:hover {
@@ -2015,6 +2016,41 @@ dialog p {
 }
 [data-color="purple"] {
   --paper: var(--memo-purple);
+}
+:root[data-mode="dark"][data-theme] {
+  --bg: #1b1a18;
+  --surface: #242320;
+  --rail: #201f1c;
+  --ink: #e8e4dc;
+  --muted: #a59f95;
+  --line: #3a3833;
+  --accent: #72b99c;
+  --accent-strong: #8fcab2;
+  --soft: #2f2d29;
+  --selected: #233229;
+  --soft-line: #504d47;
+  --progress: var(--ink);
+  --progress-soft: var(--soft);
+  --progress-line: var(--soft-line);
+  --attention: #dfb867;
+  --attention-mark: #d3a74e;
+  --attention-soft: #2e2818;
+  --attention-line: #5b4b28;
+  --danger: #ec8a8c;
+  --danger-soft: #35201f;
+  --danger-line: #603537;
+  --shadow: rgba(0, 0, 0, 0.45);
+  --run: #62b190;
+  --chip: var(--soft);
+  --well: var(--bg);
+  --badge-on-soft: var(--accent-strong);
+  --on-accent: #15130f;
+  --memo-yellow: #3b3524;
+  --memo-pink: #3b2b32;
+  --memo-sky: #27323e;
+  --memo-green: #293528;
+  --memo-purple: #322b3d;
+  color-scheme: dark;
 }
 #memos-dialog[open] {
   position: fixed;
@@ -3722,7 +3758,7 @@ dialog p {
   padding: 0 5px;
   border-radius: 999px;
   background: var(--attention-mark);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 11px;
   font-weight: 700;
   line-height: 18px;
@@ -4198,7 +4234,7 @@ dialog p {
   background: var(--rail);
 }
 .document-status-button.adopted {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--accent);
 }
 
@@ -5447,7 +5483,7 @@ dialog p {
   .daily-week
   > em[data-key] {
   background: var(--strong);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 700;
 }
 .daily:not([data-side="true"])
@@ -6419,7 +6455,7 @@ dialog p {
   margin-right: 4px;
   padding: 0 5px;
   border-radius: 9px;
-  color: #fff;
+  color: var(--on-accent);
   font-size: 12px;
   text-align: center;
 }
@@ -7092,7 +7128,7 @@ dialog p {
   background: var(--soft);
 }
 .state-badge.adopted {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--accent);
 }
 .state-badge.review,
@@ -8716,6 +8752,11 @@ dialog p {
 .fold-detail {
   color: var(--progress);
   cursor: pointer;
+}
+#recent-sessions-list > .muted {
+  margin: 0;
+  padding: 4px 10px 6px;
+  font-size: 12px;
 }
 .recent-spans {
   display: flex;
@@ -13419,7 +13460,7 @@ label:has(> :is(input, textarea, select)[required])::before {
 button.primary.danger {
   border-color: var(--danger);
   background: var(--danger);
-  color: #fff;
+  color: var(--on-accent);
 }
 .deploy-leave.sure {
   border-color: var(--danger);

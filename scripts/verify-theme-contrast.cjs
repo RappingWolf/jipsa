@@ -40,10 +40,17 @@ async function checkThemes(workId) {
   await refreshDocuments();
   const failures = [],
     palettes = new Map();
+  const palettesToCheck = [...themes.options.map(([theme]) => theme), "dark"];
   function selectTheme(theme) {
-    localStorage.setItem(themes.key, theme);
+    const dark = theme === "dark";
+    localStorage.setItem("jipsa.view.mode", dark ? "dark" : "light");
+    localStorage.setItem(themes.key, dark ? themes.fallback : theme);
     applyTheme();
-    if (document.documentElement.dataset.theme !== theme)
+    if (
+      document.documentElement.dataset.mode !== (dark ? "dark" : "light") ||
+      document.documentElement.dataset.theme !==
+        (dark ? themes.fallback : theme)
+    )
       throw Error("Could not select theme: " + theme);
   }
   function check(theme, label, foreground, background = foreground) {
@@ -56,7 +63,7 @@ async function checkThemes(workId) {
     if (ratio < 4.5)
       failures.push(theme + " " + label + " " + ratio.toFixed(3));
   }
-  for (const [theme] of themes.options) {
+  for (const theme of palettesToCheck) {
     selectTheme(theme);
     const body = document.documentElement,
       primary = document.getElementById("welcome-new");
@@ -89,7 +96,7 @@ async function checkThemes(workId) {
     await refresh();
     await openWorkBoard(workId);
     const badge = document.querySelector("#task-work-status." + state);
-    for (const [theme] of themes.options) {
+    for (const theme of palettesToCheck) {
       selectTheme(theme);
       check(theme, "board " + state, badge);
       check(
@@ -101,7 +108,7 @@ async function checkThemes(workId) {
   }
   if (failures.length)
     throw Error("Text contrast below 4.5:1\n" + failures.join("\n"));
-  return themes.options.length;
+  return palettesToCheck.length;
 }
 
 async function run() {
@@ -142,6 +149,27 @@ async function run() {
         const count = await win.webContents.executeJavaScript(
           `(${checkThemes})(${JSON.stringify(work.id)})`,
         );
+        const cdp = win.webContents.debugger;
+        cdp.attach("1.3");
+        const mode = async (scheme) => {
+          await cdp.sendCommand("Emulation.setEmulatedMedia", {
+            features: [{ name: "prefers-color-scheme", value: scheme }],
+          });
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          return win.webContents.executeJavaScript(
+            "document.documentElement.dataset.mode",
+          );
+        };
+        await win.webContents.executeJavaScript(
+          "localStorage.setItem('jipsa.view.mode','system');import('./settings/choices.js').then((m)=>m.applyTheme())",
+        );
+        if (
+          (await mode("dark")) !== "dark" ||
+          (await mode("light")) !== "light"
+        )
+          throw Error(
+            "Follow system does not switch with the system appearance",
+          );
         console.log("Text contrast passed for " + count + " themes");
         app.exit(0);
       } catch (error) {
