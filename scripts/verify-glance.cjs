@@ -112,6 +112,9 @@ const day = (offset) => {
           const recent=()=>[...q('#recent-sessions-list').querySelectorAll('.session-name')].map(n=>n.textContent);
           await wait(()=>recent().join()==='방금 쓴 대화','recent conversations list those used in the last hour by default: '+recent());
           assert(q('#recent-sessions-count').textContent==='1'&&q('#recent-sessions-list .recent-item small')?.textContent.startsWith('결제 알림 · '),'the section counts them and names the Work of each');
+          {const s=listing.sessions.find(x=>x.title==='방금 쓴 대화'),was={runtime:s.runtime,activity:s.activity};Object.assign(s,{runtime:'running',activity:{state:'waiting',step:null,since:Date.now()/1000-3600}});draw();
+          const dot=q('#recent-sessions-list .recent-item .status-dot');Object.assign(s,was);draw();
+          assert(dot?.classList.contains('turn'),'a conversation waiting on the person shows the same 내 차례 dot in recent conversations as in the Work list: '+dot?.className);}
           const spans=()=>[...q('#recent-sessions-list .recent-spans').children];
           const opened=q('#recent-sessions').open;spans()[1].click();
           assert(recent().join()==='방금 쓴 대화,두 시간 전 대화'&&q('#recent-sessions').open===opened&&localStorage.getItem('jipsa.recent.span')==='3','choosing 3시간 widens the list, newest first, keeps the fold as it was and is remembered');

@@ -241,11 +241,7 @@ function drawRecent() {
               "item recent-item",
             );
           title.append(
-            element(
-              "span",
-              undefined,
-              "status-dot " + (s.runtime === "running" ? "work" : "off"),
-            ),
+            element("span", undefined, "status-dot " + sessionState(s)),
             element("span", sessionTitle(s), "session-name"),
           );
           row.append(
@@ -374,13 +370,15 @@ setInterval(() => {
 export function listedSessions() {
   return listing.sessions.filter((s) => agents[s.agent].cli);
 }
-export function sessionButton(s) {
-  const running = s.runtime === "running";
-  const state = !running
+const sessionState = (s) =>
+  s.runtime !== "running"
     ? "off"
     : s.activity?.state === "waiting"
       ? "turn"
       : "work";
+export function sessionButton(s) {
+  const running = s.runtime === "running";
+  const state = sessionState(s);
   const b = button(
     "",
     () =>
