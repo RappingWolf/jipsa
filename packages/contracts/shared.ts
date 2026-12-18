@@ -630,6 +630,10 @@ export const translations: Record<string, string> = {
   넘기기: "Pass on",
   입력한: "typed",
   묻기: "Ask",
+  "이 줄만": "Only this row",
+  "골라서 묻기": "Pick rows to ask",
+  "표 전체 묻기": "Ask about the whole table",
+  "선택한 {n}줄 묻기": "Ask the {n} picked rows",
   "보고를 쓴 대화 입력칸에 넣음 · Enter는 직접":
     "Goes into the input of the conversation that wrote the report · press Enter yourself",
   "넣을 대화가 없습니다": "The conversation to put it in is gone",

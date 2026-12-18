@@ -22,7 +22,7 @@ import { statusChip } from "./tasks/card-parts.js";
 import { taskClosed } from "./packages/tasks/shared.js";
 import { selectSession } from "./terminal/index.js";
 import { openLink } from "./links.js";
-import { reportListBody, typingInList } from "./report-list.js";
+import { askMenu, reportListBody, typingInList } from "./report-list.js";
 import { ago, dueChip, localDate } from "./time.js";
 
 const hosts = () =>
@@ -362,6 +362,15 @@ function paper(note, side) {
     head.append(element("em", String(note.rows.length)));
   if (report.written && note.updated > report.written + 60)
     head.append(element("em", when(note.updated)[1] + " " + t("고침")));
+  const ask = askMenu(
+    dailyPlace(note),
+    note.kind === "list" ? note : null,
+    node,
+  );
+  if (ask) {
+    head.append(ask.open);
+    if (ask.menu) node.append(ask.menu);
+  }
   if (!side) {
     const width = button(
       t(dailyWidthNames[note.width]),

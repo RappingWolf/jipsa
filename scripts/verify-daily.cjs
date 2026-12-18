@@ -277,7 +277,7 @@ const helpers = `
           assert(ids('#daily-side')==='summary,reviews,prs,cards','the side panel keeps its own order, untouched by the page: '+ids('#daily-side'));
           assert(!q('#daily-side .daily-width')&&!q('#daily-side .daily-columns'),'the side panel has no width button and no column heads');
           const srow=note('#daily-side','prs').querySelector('.daily-row');
-          assert([...srow.querySelector('.daily-line').children].filter(n=>!n.matches('.daily-ask')).map(n=>n.dataset.type).join()==='text,state'&&[...srow.querySelector('.daily-rest').children].map(n=>n.dataset.type).join()==='time,link','a narrow list puts the first text and the state on one line and the other cells under it');
+          assert([...srow.querySelector('.daily-line').children].map(n=>n.dataset.type).join()==='text,state'&&[...srow.querySelector('.daily-rest').children].map(n=>n.dataset.type).join()==='time,link','a narrow list puts the first text and the state on one line and the other cells under it');
           const sdone=()=>note('#daily-side','prs').querySelector('.daily-done');
           assert(sdone()?.querySelector('.daily-line .daily-by')&&getComputedStyle(sdone().querySelector('.daily-main')).textDecorationLine==='line-through','the side panel shows the same check');
           sdone().querySelector('.daily-undo').click();
@@ -376,7 +376,10 @@ const helpers = `
           if(q('#glance').hidden||q('#glance').dataset.mode!=='daily')q('#open-daily').click();
           await refreshDaily(true);
           await wait(()=>note('#glance','hours')?.querySelectorAll('.daily-input').length===2,'an input column draws a box in each row');
-          assert(note('#glance','hours').querySelectorAll('.daily-row:not(.daily-columns) .daily-ask').length===2,'each row of a daily list can be asked about');
+          assert(note('#glance','hours').querySelector('header .ask-open')?.textContent.startsWith('묻기')&&!note('#glance','hours').querySelector('.daily-row .ask-open'),'a daily list has one ask button on its title, none on the rows');
+          note('#glance','hours').querySelector('header .ask-open').click();
+          assert(note('#glance','hours').querySelectorAll('.ask-menu:popover-open .ask-row').length===2,'its menu lists each row');
+          note('#glance','hours').querySelector('.ask-menu').hidePopover();
           const box=()=>note('#glance','hours').querySelectorAll('.daily-input')[1],pass=()=>note('#glance','hours').querySelector('.daily-pass');
           assert(box().placeholder==='h'&&pass().disabled,'the empty box shows the AI hint and nothing can be passed on yet');
           box().focus();box().value='1.5';

@@ -18,7 +18,7 @@ import {
   memoDone,
 } from "../packages/memos/shared.js";
 import { cliName, noteColors } from "../packages/contracts/shared.js";
-import { reportListBody, typingInList } from "../report-list.js";
+import { askMenu, reportListBody, typingInList } from "../report-list.js";
 import { memoPosition, placeMemo } from "./position.js";
 import { memoColorDots } from "./save.js";
 import { viewChoice } from "../settings/choices.js";
@@ -273,6 +273,12 @@ function paperFor(stuck) {
   act(t("접기"), () =>
     localStorage.setItem(shutKey, JSON.stringify([...kept(shutKey), note.id])),
   );
+  const ask = askMenu(memoPlace(note), note.list ?? null, paper);
+  if (ask) {
+    ask.open.onpointerdown = (event) => event.stopPropagation();
+    band.append(ask.open);
+    if (ask.menu) paper.append(ask.menu);
+  }
   fillMarkdown(text, note.content, memoWork(note));
   if (note.width) {
     paper.style.width = note.width + "px";

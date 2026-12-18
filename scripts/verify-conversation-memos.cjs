@@ -339,17 +339,44 @@ const helpers = `
             await rpc('memo_delete',{id:long.id});await wait(()=>!paper('긴 표'),'the long table memo can be removed');}
           {const common=await import('./common.js'),shown=common.listing.sessions.find(s=>s.id===selected),was=shown.runtime;shown.runtime='running';
             const m=(await rpc('memo_save',{content:'묻기 표',session_id:selected,list:{columns:[{name:'항목',type:'text'},{name:'제안',type:'text'},{name:'상태',type:'state'},{name:'답',type:'input'}],rows:[['첫 줄','그대로','','h'],['둘째 줄','닫기','ok:끝','h']],show:null,doc:null}})).note;
-            await refreshMemos();await wait(()=>paper('묻기 표')?.querySelectorAll('.daily-ask').length===2,'each row of a table has an ask button');
+            await refreshMemos();await wait(()=>paper('묻기 표')?.querySelector('.conversation-memo-band .ask-open'),'a table memo has one ask button on its top band');
             shown.runtime=was;
-            assert(getComputedStyle(paper('묻기 표').querySelector('.daily-ask')).visibility==='hidden','the ask button shows only when the pointer is on the row');
+            assert(!paper('묻기 표').querySelector('.daily-row .ask-open, .daily-ask'),'rows carry no ask buttons of their own');
             const {rowQuestion}=await import('./report-list.js'),list=(await rpc('memo_list')).notes.find(n=>n.id===m.id).list;
             const question=rowQuestion("메모 '묻기 표'",list,list.rows[1]);
             assert(question.includes("메모 '묻기 표'")&&question.endsWith('둘째 줄 · 닫기 · 끝'),'the question names the memo and carries that row as shown, without the input hint or the state mark: '+question);
+            const menu=()=>paper('묻기 표').querySelector('.ask-menu'),open=()=>paper('묻기 표').querySelector('.ask-open');
+            open().click();
+            assert(menu().matches(':popover-open')&&menu().querySelectorAll('.ask-row').length===2&&menu().querySelector('.ask-all')&&menu().querySelector('.ask-send').disabled,'the menu offers the whole table and each row, with nothing picked yet');
+            {const pr=paper('묻기 표').getBoundingClientRect(),mr=menu().getBoundingClientRect(),room=pr.left>=mr.width+16||innerWidth-pr.right>=mr.width+16;assert(!room||mr.right<=pr.left||mr.left>=pr.right,'the menu opens beside the post-it so the table stays visible: menu '+Math.round(mr.left)+'-'+Math.round(mr.right)+' post-it '+Math.round(pr.left)+'-'+Math.round(pr.right));}
+            assert([...menu().querySelectorAll('.ask-row span')].map(n=>n.textContent).join('|')==='첫 줄|둘째 줄','each menu row shows only the row name; the question still carries the whole row');
+            menu().querySelectorAll('.ask-row')[1].dispatchEvent(new PointerEvent('pointerenter'));
+            assert(paper('묻기 표').querySelector('.daily-row[data-row="2"]').classList.contains('ask-lit')&&!paper('묻기 표').querySelector('.daily-row[data-row="1"]').classList.contains('ask-lit'),'pointing at a menu row lights the same row in the table');
+            menu().querySelectorAll('.ask-row')[1].dispatchEvent(new PointerEvent('pointerleave'));
+            assert(!paper('묻기 표').querySelector('.ask-lit'),'leaving the menu row unlights it');
+            menu().querySelectorAll('.ask-row input')[1].click();
+            assert(!menu().querySelector('.ask-send').disabled&&menu().querySelector('.ask-send').textContent.includes('1')&&open().textContent.includes('· 1'),'picking a row counts it on the send button and on the ask button');
+            menu().hidePopover();
+            {const now=(await rpc('memo_list')).notes.find(n=>n.id===m.id);await rpc('memo_save',{id:m.id,version:now.version,content:'묻기 표 ',list:now.list});}
+            await refreshMemos();await wait(()=>paper('묻기 표')?.dataset.version!==String(m.version),'the memo is drawn again after a change');
+            assert(open().textContent.includes('· 1'),'the pick is still counted after the memo is drawn again');
+            open().click();
+            assert([...menu().querySelectorAll('.ask-row input')].map(b=>b.checked).join()==='false,true','the picked row stays picked after the memo is drawn again');
             const realRpc=window.rpc,held=[];window.rpc=(action,data)=>{if(action!=='launch')return realRpc(action,data);held.push(data.session);return Promise.reject(Error('held for the check'))};
-            paper('묻기 표').querySelectorAll('.daily-ask')[1].click();
-            await wait(()=>held.length===1,'asking about a row opens the conversation the memo belongs to, also when the conversation started or stopped after the table was drawn');
+            menu().querySelectorAll('.ask-only')[1].click();
+            await wait(()=>held.length===1,'asking about one row opens the conversation the memo belongs to');
+            assert(!menu().matches(':popover-open'),'sending closes the menu');
             window.rpc=realRpc;$('alert').hidden=true;
             assert(held[0]===selected,'the question goes to the conversation the memo belongs to');
+            assert(open().textContent.includes('· 1'),'sending keeps the picks for the next question');
+            {const plain=(await rpc('memo_save',{content:'글만 있는 메모',session_id:selected})).note;shown.runtime='running';
+              await refreshMemos();await wait(()=>paper('글만 있는 메모')?.querySelector('.conversation-memo-band .ask-open'),'a memo without a table also has the ask button');shown.runtime=was;
+              assert(!paper('글만 있는 메모').querySelector('.ask-menu')&&paper('글만 있는 메모').querySelector('.ask-open').textContent==='묻기','a memo without a table asks right away, with no menu');
+              const sent=[];window.rpc=(action,data)=>{if(action!=='launch')return realRpc(action,data);sent.push(data.session);return Promise.reject(Error('held for the check'))};
+              paper('글만 있는 메모').querySelector('.ask-open').click();
+              await wait(()=>sent.length===1,'asking about a memo without a table opens its conversation');
+              window.rpc=realRpc;$('alert').hidden=true;
+              await rpc('memo_delete',{id:plain.id});}
             await rpc('memo_delete',{id:m.id});await wait(()=>!paper('묻기 표'),'the ask test memo is removed');}
         `);
         await js(`
@@ -367,7 +394,7 @@ const helpers = `
           await refreshMemos();
           await wait(()=>paper('AI가 붙인 목록')?.classList.contains('placed'),'the AI note is placed over the other');
           const z=t=>Number(paper(t).style.zIndex),act=(t,l)=>[...paper(t).querySelectorAll('.conversation-memo-band button')].find(b=>b.textContent===l);
-          assert([...paper('고침 목록').querySelectorAll('.conversation-memo-band button')].map(b=>b.textContent).join('·')==='앞으로·뒤로·접기','each note offers front, back and fold');
+          assert([...paper('고침 목록').querySelectorAll('.conversation-memo-band button:not(.ask-open)')].map(b=>b.textContent).join('·')==='앞으로·뒤로·접기','each note offers front, back and fold');
           act('고침 목록','앞으로').click();
           assert(z('고침 목록')>z('AI가 붙인 목록'),'앞으로 puts the note over the others');
           act('고침 목록','뒤로').click();
