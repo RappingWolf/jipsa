@@ -433,6 +433,9 @@ const timer = setTimeout(() => {
           await wait(()=>!document.querySelector('.document-kind-filter')&&document.querySelector('.hidden-documents .document-row[data-document="${ids[0]}"]'));
           await wait(()=>$('task-goal-line').textContent.includes('목표 없음'));
         })()`);
+        await js(
+          "for(let i=0;i<30;i++)$('navigation-resizer').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}))",
+        );
         for (const width of [1200, 700]) {
           win.setSize(width, 850);
           await js(
@@ -440,6 +443,9 @@ const timer = setTimeout(() => {
           );
           await js(
             "if(document.documentElement.scrollWidth>innerWidth)throw Error('horizontal overflow')",
+          );
+          await js(
+            "(async()=>{if($('navigation').offsetWidth>innerWidth*0.35+1)throw Error('a wide sidebar takes more than a third of a '+innerWidth+'px window: '+$('navigation').offsetWidth)})()",
           );
         }
         win.setSize(1200, 500);

@@ -82,7 +82,7 @@ const navigationResizer = $("navigation-resizer");
 let navigationWidth =
   Number(localStorage.getItem("jipsa.navigation.width")) || 225;
 function resizeNavigation() {
-  const maximum = Math.max(155, Math.min(600, window.innerWidth - 320));
+  const maximum = Math.max(155, Math.min(600, window.innerWidth * 0.35));
   const width = Math.max(155, Math.min(maximum, navigationWidth));
   $("navigation").style.width = width + "px";
   navigationResizer.setAttribute("aria-valuemin", "155");
