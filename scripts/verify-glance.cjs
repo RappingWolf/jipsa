@@ -70,6 +70,25 @@ const day = (offset) => {
   writeFileSync(file, "# 설계");
   const plan = docs.register(settle, "plan", file);
   docs.favorite(settle, plan.document_id, true);
+  for (const [title, minutes] of [
+    ["방금 쓴 대화", 10],
+    ["두 시간 전 대화", 120],
+    ["그저께 대화", 2880],
+  ]) {
+    const id = (
+      await space.dispatch("session", {
+        agent: "claude",
+        cwd: dataDir,
+        work_id: pay,
+        title,
+      })
+    ).session.id;
+    repo.update(
+      "sessions",
+      { id },
+      { title, last_used_at: Date.now() / 1000 - minutes * 60 },
+    );
+  }
   await space.dispatch("memo_save", { content: "날짜 없는 메모" });
   await space.dispatch("memo_save", {
     content: "지난 리마인더",
@@ -89,6 +108,22 @@ const day = (offset) => {
           );
         await js(`
           await wait(()=>build&&listing.works?.length===3,'the Works load');
+          localStorage.removeItem('jipsa.recent.span');draw();
+          const recent=()=>[...q('#recent-sessions-list').querySelectorAll('.session-name')].map(n=>n.textContent);
+          await wait(()=>recent().join()==='방금 쓴 대화','recent conversations list those used in the last hour by default: '+recent());
+          assert(q('#recent-sessions-count').textContent==='1'&&q('#recent-sessions-list .recent-item small')?.textContent.startsWith('결제 알림 · '),'the section counts them and names the Work of each');
+          const spans=()=>[...q('#recent-sessions-list .recent-spans').children];
+          const opened=q('#recent-sessions').open;spans()[1].click();
+          assert(recent().join()==='방금 쓴 대화,두 시간 전 대화'&&q('#recent-sessions').open===opened&&localStorage.getItem('jipsa.recent.span')==='3','choosing 3시간 widens the list, newest first, keeps the fold as it was and is remembered');
+          q('#recent-sessions > summary').click();
+          assert(q('#recent-sessions').open!==opened,'the section folds and unfolds from its title');
+          q('#recent-sessions > summary').click();
+          q('#quick-choose').click();
+          const choice=q('#quick-options input[value="recent-sessions"]');choice.click();
+          assert(q('#recent-sessions').hasAttribute('data-off')&&getComputedStyle(q('#recent-sessions')).display==='none','the quick menu can turn the section off');
+          choice.click();q('#quick-choose').click();
+          assert(!q('#recent-sessions').hasAttribute('data-off'),'and back on');
+          spans()[0].click();
           await refreshMemos();
           await wait(()=>reminders().length===2,'memos with a date show under reminders');
           assert(!q('#reminders').hidden&&q('#reminders-count').textContent==='2','the reminders section counts them');

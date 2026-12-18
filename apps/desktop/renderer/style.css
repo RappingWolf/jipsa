@@ -6641,6 +6641,7 @@ dialog p {
   white-space: nowrap;
 }
 :is(
+  .recent-label,
   .decisions-label,
   .backlog-label,
   .due-label,
@@ -6667,6 +6668,7 @@ dialog p {
   -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M22 12h-6l-2 3h-4l-2-3H2'/><path d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/></svg>")
     center / contain no-repeat;
 }
+#recent-sessions-count,
 #my-decisions-count,
 #backlog-count,
 #due-soon-count,
@@ -7928,6 +7930,15 @@ dialog p {
   background: var(--danger-soft);
   color: var(--danger);
 }
+#recent-sessions > summary::before {
+  content: "";
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  background: var(--muted);
+  -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/></svg>")
+    center / contain no-repeat;
+}
 #backlog > summary::before {
   content: "";
   width: 17px;
@@ -8705,6 +8716,26 @@ dialog p {
 .fold-detail {
   color: var(--progress);
   cursor: pointer;
+}
+.recent-spans {
+  display: flex;
+  gap: 2px;
+  padding: 2px 6px 4px;
+}
+.recent-span {
+  border: 0;
+  border-radius: 999px;
+  padding: 0 6px;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 18px;
+}
+.recent-span.on {
+  background: var(--soft);
+  color: var(--ink);
+  font-weight: 600;
 }
 .glance-big {
   margin-left: 2px;

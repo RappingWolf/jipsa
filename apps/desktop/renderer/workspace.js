@@ -82,7 +82,7 @@ import {
   chooseSessionWork,
   firstPromptEdited,
 } from "./conversations/first-message.js";
-import { date, elapsed, shortTime } from "./time.js";
+import { ago, date, elapsed, shortTime } from "./time.js";
 export let defaultCwd, homeDirectory;
 let agentModels = {},
   agentPicked = false;
@@ -195,8 +195,74 @@ function startContinued({ moves, sessions }) {
       });
   }
 }
+const recentKey = "jipsa.recent.span",
+  recentSpans = [
+    ["1", "1시간"],
+    ["3", "3시간"],
+    ["8", "8시간"],
+    ["day", "오늘"],
+  ];
+function drawRecent() {
+  const saved = localStorage.getItem(recentKey),
+    span = recentSpans.some(([key]) => key === saved) ? saved : "1",
+    since =
+      span === "day"
+        ? new Date().setHours(0, 0, 0, 0) / 1000
+        : Date.now() / 1000 - Number(span) * 3600,
+    recent = listedSessions()
+      .filter((s) => (s.last_used_at ?? 0) >= since)
+      .sort((a, b) => b.last_used_at - a.last_used_at),
+    spans = element("div", undefined, "recent-spans");
+  spans.append(
+    ...recentSpans.map(([key, name]) =>
+      button(
+        t(name),
+        () => {
+          localStorage.setItem(recentKey, key);
+          drawRecent();
+        },
+        "recent-span" + (key === span ? " on" : ""),
+      ),
+    ),
+  );
+  $("recent-sessions-count").textContent = String(recent.length);
+  $("recent-sessions-list").replaceChildren(
+    spans,
+    ...(recent.length
+      ? recent.map((s) => {
+          const work = listing.works?.find((w) => w.id === s.work_id),
+            title = element("span", undefined, "session-title-line"),
+            row = button(
+              "",
+              () =>
+                dock.open.includes(s.id)
+                  ? dockOpenSession(s.id)
+                  : openSession(s.id),
+              "item recent-item",
+            );
+          title.append(
+            element(
+              "span",
+              undefined,
+              "status-dot " + (s.runtime === "running" ? "work" : "off"),
+            ),
+            element("span", sessionTitle(s), "session-name"),
+          );
+          row.append(
+            title,
+            element(
+              "small",
+              [work?.title, ago(s.last_used_at)].filter(Boolean).join(" · "),
+            ),
+          );
+          return row;
+        })
+      : [element("p", t("이 기간에 쓴 대화가 없습니다"), "muted")]),
+  );
+}
 export function draw() {
   if (navigationBusy()) return;
+  drawRecent();
   drawWorks();
   drawCenterTabs();
   drawMacroKeyboard();

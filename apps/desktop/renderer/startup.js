@@ -172,6 +172,13 @@ $("open-prs").open = localStorage.getItem("jipsa.prs.open") !== "0";
 $("open-prs").addEventListener("toggle", () =>
   localStorage.setItem("jipsa.prs.open", $("open-prs").open ? "1" : "0"),
 );
+$("recent-sessions").open = localStorage.getItem("jipsa.recent.open") !== "0";
+$("recent-sessions").addEventListener("toggle", () =>
+  localStorage.setItem(
+    "jipsa.recent.open",
+    $("recent-sessions").open ? "1" : "0",
+  ),
+);
 $("deploys").open = localStorage.getItem("jipsa.deploys.open") !== "0";
 $("deploys").addEventListener("toggle", () =>
   localStorage.setItem("jipsa.deploys.open", $("deploys").open ? "1" : "0"),
