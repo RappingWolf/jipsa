@@ -3301,26 +3301,6 @@ dialog p {
   overflow-wrap: normal;
 }
 
-@media (max-width: 760px) {
-  #document-split[data-view="both"] {
-    flex-direction: column;
-  }
-  #document-split[data-view="both"] #terminal-area {
-    flex: 1;
-    min-height: 100px;
-  }
-  #document-split[data-view="both"] #documents-pane {
-    width: 100% !important;
-    max-width: none;
-    min-width: 0;
-    height: 45%;
-    border-top: 1px solid var(--line);
-  }
-  #document-split[data-view="both"] #document-resizer {
-    display: none;
-  }
-}
-
 .session-row {
   display: flex;
   align-items: center;

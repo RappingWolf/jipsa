@@ -294,6 +294,12 @@ const helpers = `
           assert($('document-split').dataset.view==='both'&&$('document-split').dataset.pane==='daily'&&notes('#daily-side').length===4,'opening another Work keeps the daily side panel open');
           await selectSession(${JSON.stringify(session)});
         `);
+        win.setSize(760, 850);
+        await js(
+          `await new Promise(r=>setTimeout(r,300));const talk=$('terminal-area').getBoundingClientRect(),side=$('daily-pane').getBoundingClientRect(),split=$('document-split').getBoundingClientRect();
+          if(side.left<talk.right-1||Math.abs(side.top-talk.top)>1||split.right-side.right>20||talk.width<200)throw Error('in a narrow window the side panel sits beside the conversation: '+JSON.stringify({talk,side,split}));`,
+        );
+        win.setSize(1200, 850);
         jipsa(session, "task", "send", String(mine), "정산 자동화");
         await js(`
           await refreshDaily();
