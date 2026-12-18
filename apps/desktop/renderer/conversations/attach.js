@@ -14,7 +14,8 @@ import { t } from "../i18n.js";
 import { selectSession } from "../terminal/index.js";
 import { recentConversation, refresh, startFolder } from "../workspace.js";
 import { date } from "../time.js";
-let attachingWork = null;
+let attachingWork = null,
+  attachFiles = [];
 export let attachingSession = false;
 $("conversation-attach").onclick = (event) => {
   event.preventDefault();
@@ -26,6 +27,8 @@ export function openAttachSession(workId) {
   if (!work) return;
   attachingWork = work.id;
   $("attach-form").reset();
+  attachFiles = [];
+  $("attach-file-list").replaceChildren();
   $("attach-work").textContent = work.title;
   $("attach-agent").value = recentConversation(work.id)?.agent || defaultAgent;
   $("attach-cwd").value = startFolder(work.id);
@@ -84,12 +87,37 @@ $("attach-directory").onclick = async () => {
     $("attach-error").hidden = false;
   }
 };
+$("attach-files").onclick = async () => {
+  try {
+    attachFiles = [
+      ...new Set([...attachFiles, ...(await window.jipsa.chooseWorkFiles())]),
+    ];
+    drawAttachFiles();
+  } catch (e) {
+    $("attach-error").textContent = t(e.message);
+    $("attach-error").hidden = false;
+  }
+};
+function drawAttachFiles() {
+  $("attach-file-list").replaceChildren(
+    ...attachFiles.map((path) => {
+      const row = element("li", path + " ");
+      row.append(
+        button(t("제거"), () => {
+          attachFiles = attachFiles.filter((p) => p !== path);
+          drawAttachFiles();
+        }),
+      );
+      return row;
+    }),
+  );
+}
 $("attach-form").onsubmit = async (event) => {
   event.preventDefault();
   if (attachingSession) return;
   attachingSession = true;
   const controls = [
-    ...$("attach-form").querySelectorAll("input,select,button"),
+    ...$("attach-form").querySelectorAll("input,select,button,textarea"),
   ];
   for (const control of controls) control.disabled = true;
   $("attach-error").hidden = true;
@@ -131,6 +159,15 @@ $("attach-form").onsubmit = async (event) => {
           }
         : {}),
     });
+    for (const reference of [
+      ...attachFiles.map((value) => ({ kind: "file", value })),
+      ...$("attach-links")
+        .value.split("\n")
+        .map((v) => v.trim())
+        .filter(Boolean)
+        .map((value) => ({ kind: "link", value })),
+    ])
+      await rpc("work_reference_add", { work_id: attachingWork, reference });
     $("attach-dialog").close();
     await refresh();
     await selectSession(result.session.id);

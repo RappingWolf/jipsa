@@ -42,7 +42,7 @@ app.once("browser-window-created", (_, win) => {
           $('attach-agent').value=agent;$('attach-provider-id').value='invalid';$('attach-cwd').value=${JSON.stringify(dir)};
           $('attach-form').requestSubmit();await wait(()=>!attachingSession);
           if($('attach-error').hidden||!$('attach-dialog').open||$('attach-provider-id').value!=='invalid')throw Error('Error loses input');
-          $('attach-provider-id').value=provider;$('attach-form').requestSubmit();await wait(()=>!attachingSession);
+          $('attach-provider-id').value=provider;$('attach-links').value=' https://example.test/spec \\n\\nhttps://example.test/'+agent;$('attach-form').requestSubmit();await wait(()=>!attachingSession);
           if($('attach-dialog').open)throw Error($('attach-error').textContent);
           const session=listing.sessions.find(s=>s.agent===agent);
           if(selected!==session.id||session.initial_prompt!==null||session.launched_at!==null||session.runtime==='running')throw Error('Import launched or injected prompt');
@@ -54,6 +54,9 @@ app.once("browser-window-created", (_, win) => {
           await wait(()=>{const b=terminalSessions.get(session.id).term.buffer.active;return Array.from({length:b.length},(_,i)=>b.getLine(i).translateToString()).join(' ').includes('fixture ready')});
           await rpc('stop',{session:session.id});await refresh();
         }
+        {const refs=JSON.parse((await rpc('list')).works.find(w=>w.id===work.id).references_json).map(r=>r.kind+' '+r.value).join('|');
+          if(refs!=='link https://example.test/spec|link https://example.test/claude|link https://example.test/codex')throw Error('Links typed when attaching are not kept on the Work once each: '+refs);
+          $('conversation-attach').click();if($('attach-links').value||$('attach-file-list').children.length)throw Error('The attach dialog keeps old references');$('attach-dialog').close();}
         chooseWork(other.id);$('conversation-attach').click();$('attach-agent').value='codex';$('attach-provider-id').value=provider;
         const confirmOriginal=window.confirm;let confirmations=0;window.confirm=()=>{confirmations++;return false};
         $('attach-form').requestSubmit();await wait(()=>!attachingSession);
