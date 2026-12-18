@@ -471,6 +471,7 @@ export const translations: Record<string, string> = {
   라이트: "Light",
   다크: "Dark",
   "시스템 따라가기": "Follow system",
+  "라이트 모드에서만 쓰입니다": "Used in light mode only",
   "최근 작업한 대화": "Recent conversations",
   "1시간": "1h",
   "3시간": "3h",

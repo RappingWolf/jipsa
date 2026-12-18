@@ -142,7 +142,15 @@ export function drawSettings() {
         (value) => choose(key, value),
         (item, value) => (item.dataset.view = key + ":" + value),
       );
-    sections.get(place).push(row(title, control));
+    sections
+      .get(place)
+      .push(
+        row(
+          title,
+          control,
+          key === "jipsa.view.theme" && "라이트 모드에서만 쓰입니다",
+        ),
+      );
   }
   sections
     .get("화면")

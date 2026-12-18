@@ -170,6 +170,11 @@ async function run() {
           throw Error(
             "Follow system does not switch with the system appearance",
           );
+        const note = await win.webContents.executeJavaScript(
+          "import('./settings/menu.js').then((m)=>{m.drawSettings();return document.getElementById('settings-theme').closest('.settings-row').querySelector('small')?.textContent||''})",
+        );
+        if (!note)
+          throw Error("The theme setting says it applies in light mode only");
         console.log("Text contrast passed for " + count + " themes");
         app.exit(0);
       } catch (error) {
