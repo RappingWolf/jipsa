@@ -306,7 +306,7 @@ const timer = setTimeout(() => {
           if(quick.firstElementChild.textContent.replace(/\\s+/g,' ').trim()!=='바로 보기 메뉴 선택'||!quick.contains($('open-glance'))||!quick.contains($('deploys'))||quick.contains($('work-list')))throw Error('the quick links stay separate from the Works: '+quick.firstElementChild.textContent);
           if(!$('quick-options').hidden)throw Error('the row chooser starts closed');
           $('quick-choose').click();
-          if($('quick-options').hidden||$('quick-choose').getAttribute('aria-expanded')!=='true'||boxes().map(b=>b.parentElement.textContent).join('|')!=='주간 보고|당일 보고|결재판|백로그|리마인더(카드)|리마인더(메모)|PR 현황|배포'||!boxes().every(b=>b.checked))throw Error('the chooser lists the eight rows, all on: '+boxes().map(b=>b.parentElement.textContent+b.checked));
+          if($('quick-options').hidden||$('quick-choose').getAttribute('aria-expanded')!=='true'||boxes().map(b=>b.parentElement.textContent).join('|')!=='주간 보고|당일 보고|최근 작업한 대화|결재판|백로그|리마인더(카드)|리마인더(메모)|PR 현황|배포'||!boxes().every(b=>b.checked))throw Error('the chooser lists the nine rows, all on: '+boxes().map(b=>b.parentElement.textContent+b.checked));
           const wide=boxes()[0].getBoundingClientRect();
           if(wide.width>16)throw Error('a check box in the chooser is its own small size: '+wide.width);
           boxes().find(b=>b.value==='open-glance').click();
