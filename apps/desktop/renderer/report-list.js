@@ -43,7 +43,8 @@ let saving = 0;
 export const typingInList = () =>
   saving > 0 ||
   nextControls.has(document.activeElement) ||
-  !!document.activeElement?.classList.contains("daily-input");
+  (document.activeElement?.classList.contains("daily-input") &&
+    document.activeElement.value !== document.activeElement.defaultValue);
 function inputCell(note, number, hint, place, saves) {
   const node = element("span", undefined, "daily-cell"),
     box = element("input", undefined, "daily-input"),

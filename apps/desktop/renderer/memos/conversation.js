@@ -388,10 +388,10 @@ function put(note) {
   }
 }
 function draw() {
+  $("conversation-memo").hidden = !on();
   if (busy || typingInList()) return;
   drawn = shown();
   const notes = on() ? conversationMemos(selected) : [];
-  $("conversation-memo").hidden = !on();
   stack.replaceChildren();
   layer.replaceChildren(stack);
   if (!notes.length) return;

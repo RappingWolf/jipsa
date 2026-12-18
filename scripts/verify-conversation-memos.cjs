@@ -287,6 +287,11 @@ const helpers = `
           const table=()=>paper('시간을 적어'),box=()=>table().querySelectorAll('.daily-input')[1];
           assert(table().getBoundingClientRect().width>300,'a memo with a table is wider than a plain one');
           assert(table().querySelector('.daily-pass').disabled,'nothing to pass on before the person types');
+          box().focus();
+          {const idle=(await rpc('memo_save',{content:'커서만 둔 사이 AI가 붙인 메모',session_id:selected})).note;
+            await refreshMemos();await wait(()=>paper('커서만 둔 사이 AI가 붙인 메모'),'a cursor resting in an answer box with nothing typed does not hold back a change the AI made');
+            assert(!$('conversation-memo').hidden,'the memo button stays while the cursor rests in an answer box');
+            await rpc('memo_delete',{id:idle.id});await refreshMemos();await wait(()=>!paper('커서만 둔 사이 AI가 붙인 메모'),'the idle test memo is removed');}
           box().focus();box().value='1.5';
           const other=(await rpc('memo_save',{content:'입력 중에 AI가 붙인 메모',session_id:selected})).note;
           const currentTable=await saved('시간을 적어');
