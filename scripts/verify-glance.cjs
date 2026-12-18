@@ -115,6 +115,7 @@ const day = (offset) => {
           const spans=()=>[...q('#recent-sessions-list .recent-spans').children];
           const opened=q('#recent-sessions').open;spans()[1].click();
           assert(recent().join()==='방금 쓴 대화,두 시간 전 대화'&&q('#recent-sessions').open===opened&&localStorage.getItem('jipsa.recent.span')==='3','choosing 3시간 widens the list, newest first, keeps the fold as it was and is remembered');
+          assert(q('#quick').lastElementChild===q('#recent-sessions'),'the recent conversations sit last in quick view, right above 업무');
           q('#recent-sessions > summary').click();
           assert(q('#recent-sessions').open!==opened,'the section folds and unfolds from its title');
           q('#recent-sessions > summary').click();
