@@ -8621,7 +8621,7 @@ dialog p {
   cursor: pointer;
 }
 .glance-big {
-  margin-left: auto;
+  margin-left: 2px;
   border-radius: 6px;
   padding: 0 6px;
   font-size: 14px;

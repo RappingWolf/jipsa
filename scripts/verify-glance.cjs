@@ -215,6 +215,7 @@ const day = (offset) => {
           await wait(()=>page.hidden&&q('#agent-label').textContent!=='주간 보고','choosing a Work leaves the page');
           await refreshMyDecisions();await refreshBacklog();
           const folded=q('#my-decisions').open;
+          for(const id of ['my-decisions','backlog']){const button=q('#'+id+' .glance-big'),big=button.getBoundingClientRect(),before=[...button.parentElement.children].filter(e=>e!==button&&e.textContent).at(-1).getBoundingClientRect();assert(big.left-before.right<12,id+' keeps its numbers next to the big-view button at the right: '+Math.round(big.left-before.right)+'px apart');}
           q('#my-decisions .glance-big').click();
           await wait(()=>!page.hidden&&q('#glance h2')?.textContent==='결재판'&&q('#glance .fold-row.work'),'the big-view button beside 결재판 opens it on the right');
           assert(q('#my-decisions').open===folded&&q('#agent-label').textContent==='결재판','the button does not fold the left list, and the title line names the page');
