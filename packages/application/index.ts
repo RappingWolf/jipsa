@@ -56,7 +56,7 @@ export {
   memoReminder,
   openMemo,
 } from "../memos";
-export { workStatusRules, type WorkStatus } from "../works";
+export { referenceKind, workStatusRules, type WorkStatus } from "../works";
 export { stepBoardAsk, stepBoardAskPrompt } from "./ask";
 
 export {

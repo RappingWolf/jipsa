@@ -42,6 +42,8 @@ app.once("browser-window-created", (_, win) => {
           $('attach-agent').value=agent;$('attach-provider-id').value='invalid';$('attach-cwd').value=${JSON.stringify(dir)};
           $('attach-form').requestSubmit();await wait(()=>!attachingSession);
           if($('attach-error').hidden||!$('attach-dialog').open||$('attach-provider-id').value!=='invalid')throw Error('Error loses input');
+          $('attach-provider-id').value=provider;$('attach-links').value='DHL-1234';$('attach-form').requestSubmit();await wait(()=>!attachingSession);
+          if(!$('attach-dialog').open||(await rpc('list')).sessions.some(s=>s.agent===agent))throw Error('A wrong link still attached the conversation');
           $('attach-provider-id').value=provider;$('attach-links').value=' https://example.test/spec \\n\\nhttps://example.test/'+agent;$('attach-form').requestSubmit();await wait(()=>!attachingSession);
           if($('attach-dialog').open)throw Error($('attach-error').textContent);
           const session=listing.sessions.find(s=>s.agent===agent);

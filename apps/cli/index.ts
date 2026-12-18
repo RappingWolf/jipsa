@@ -7,7 +7,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   WorkDocuments,
   WorkTasks,
@@ -60,6 +60,7 @@ import {
   deleteUserMacro,
   workStatusRules,
   type WorkStatus,
+  referenceKind,
 } from "../../packages/application";
 import { SqliteRepository } from "../../packages/persistence";
 import {
@@ -190,7 +191,7 @@ function created(task: { number: number; status: unknown }) {
   };
 }
 function reference(value: string) {
-  return { kind: isAbsolute(value) ? "file" : "link", value };
+  return { kind: referenceKind(value), value };
 }
 function taskNumber(value: string[] | undefined) {
   return value && (value[0] === "none" ? null : Number(value[0]));

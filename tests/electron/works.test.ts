@@ -502,15 +502,17 @@ test("the AI renames its own Work with jipsa work rename, and an empty name is r
   }
 });
 
-test("a Windows absolute path given as a reference is kept as a file", () => {
+test("an absolute path given as a link reference is kept as a file, from Mac and Windows alike", () => {
   assert.deepEqual(
     workReferences([
       { kind: "link", value: "C:\\Users\\me\\plan.md" },
       { kind: "file", value: "D:/work/spec.md" },
+      { kind: "link", value: "/Users/me/spec.md" },
     ]),
     [
       { kind: "file", value: "C:\\Users\\me\\plan.md" },
       { kind: "file", value: "D:/work/spec.md" },
+      { kind: "file", value: "/Users/me/spec.md" },
     ],
   );
   assert.throws(() => workReferences([{ kind: "link", value: "C:plan.md" }]));

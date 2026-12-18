@@ -147,6 +147,15 @@ $("attach-form").onsubmit = async (event) => {
       )
         return;
     }
+    for (const reference of [
+      ...attachFiles.map((value) => ({ kind: "file", value })),
+      ...$("attach-links")
+        .value.split("\n")
+        .map((v) => v.trim())
+        .filter(Boolean)
+        .map((value) => ({ kind: "link", value })),
+    ])
+      await rpc("work_reference_add", { work_id: attachingWork, reference });
     const result = await rpc("attach_session", {
       agent,
       provider_session_id: providerId,
@@ -159,15 +168,6 @@ $("attach-form").onsubmit = async (event) => {
           }
         : {}),
     });
-    for (const reference of [
-      ...attachFiles.map((value) => ({ kind: "file", value })),
-      ...$("attach-links")
-        .value.split("\n")
-        .map((v) => v.trim())
-        .filter(Boolean)
-        .map((value) => ({ kind: "link", value })),
-    ])
-      await rpc("work_reference_add", { work_id: attachingWork, reference });
     $("attach-dialog").close();
     await refresh();
     await selectSession(result.session.id);

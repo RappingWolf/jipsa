@@ -34,6 +34,9 @@ export function workInput(data: Data) {
   const references = workReferences(data.references);
   return { title, brief, references };
 }
+export function referenceKind(value: string) {
+  return /^(?:[A-Za-z]:)?[\\/]/.test(value) ? "file" : "link";
+}
 export function workReferences(input: unknown): Reference[] {
   if (!Array.isArray(input) || input.length > workReferencesMax)
     fail(`참고자료는 ${workReferencesMax}개 이내로 첨부하세요`);
@@ -45,8 +48,7 @@ export function workReferences(input: unknown): Reference[] {
         "value",
         r.kind === "ticket" ? "이슈 번호" : "참고자료",
       ),
-      kind =
-        r.kind === "link" && /^[A-Za-z]:[\\/]/.test(value) ? "file" : r.kind;
+      kind = r.kind === "link" ? referenceKind(value) : r.kind;
     if (kind === "ticket" && !ticketKey.test(value))
       fail("이슈 번호는 PROJ-1234처럼 쓰세요");
     if (kind === "link") {
