@@ -2017,6 +2017,26 @@ dialog p {
 [data-color="purple"] {
   --paper: var(--memo-purple);
 }
+:root[data-mode="dark"][data-theme] [data-color] {
+  --paper: #1c1c1c;
+  --strip: #e3b95f;
+  border-color: #2e2e2e;
+  box-shadow:
+    inset 4px 0 0 var(--strip),
+    0 2px 8px var(--shadow);
+}
+:root[data-mode="dark"][data-theme] [data-color="pink"] {
+  --strip: #e88aa8;
+}
+:root[data-mode="dark"][data-theme] [data-color="sky"] {
+  --strip: #6fa8e0;
+}
+:root[data-mode="dark"][data-theme] [data-color="green"] {
+  --strip: #6fbf9c;
+}
+:root[data-mode="dark"][data-theme] [data-color="purple"] {
+  --strip: #a98be0;
+}
 :root[data-mode="dark"][data-theme] {
   --bg: #0a0a0a;
   --surface: #171717;
@@ -3575,6 +3595,14 @@ dialog p {
   color: var(--surface);
   font-family: var(--mono);
   font-size: 12px;
+}
+:root[data-mode="dark"][data-theme] .macro-key.macro-command {
+  background: var(--soft);
+  color: var(--ink);
+}
+:root[data-mode="dark"][data-theme]
+  .macro-key.macro-command:hover:not(:disabled) {
+  background: var(--soft-line);
 }
 .macro-key.macro-command:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ink), var(--surface) 15%);

@@ -170,6 +170,16 @@ async function run() {
           throw Error(
             "Follow system does not switch with the system appearance",
           );
+        const dark = await win.webContents.executeJavaScript(
+          `localStorage.setItem('jipsa.view.mode','dark');import('./settings/choices.js').then((m)=>{m.applyTheme();
+          const paper=document.createElement('div'),key=document.createElement('button');paper.dataset.color='pink';paper.style.background='var(--paper)';key.className='macro-key macro-command';document.body.append(paper,key);
+          const light=(e)=>{const [r,g,b]=getComputedStyle(e).backgroundColor.match(/\\d+/g).map(Number);return (r+g+b)/3},out={paper:light(paper),strip:getComputedStyle(paper).boxShadow.includes('inset'),key:light(key)};paper.remove();key.remove();return out})`,
+        );
+        if (dark.paper > 60 || !dark.strip || dark.key > 80)
+          throw Error(
+            "In dark mode post-its are grey cards with a colour strip and shell keys stay dark: " +
+              JSON.stringify(dark),
+          );
         const note = await win.webContents.executeJavaScript(
           "import('./settings/menu.js').then((m)=>{m.drawSettings();return document.getElementById('settings-theme').closest('.settings-row').querySelector('small')?.textContent||''})",
         );
