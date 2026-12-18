@@ -40,11 +40,16 @@ function cell(value, type, session) {
 // A blur save can finish between mousedown and click, or just after Tab.
 const nextControls = new WeakSet();
 let saving = 0;
-export const typingInList = () =>
-  saving > 0 ||
-  nextControls.has(document.activeElement) ||
-  (document.activeElement?.classList.contains("daily-input") &&
-    document.activeElement.value !== document.activeElement.defaultValue);
+export const typingInList = () => {
+  const box = document.activeElement;
+  return (
+    saving > 0 ||
+    nextControls.has(box) ||
+    (box instanceof HTMLInputElement &&
+      box.classList.contains("daily-input") &&
+      box.value !== box.defaultValue)
+  );
+};
 function inputCell(note, number, hint, place, saves) {
   const node = element("span", undefined, "daily-cell"),
     box = element("input", undefined, "daily-input"),
