@@ -9,6 +9,7 @@ import {
   rpc,
 } from "../common.js";
 import { agentName, sessionTitle } from "./names.js";
+import { conversationTitleMaxLength } from "../packages/conversations/shared.js";
 import { activeDocumentWork } from "../documents/index.js";
 import { t } from "../i18n.js";
 import { selectSession } from "../terminal/index.js";
@@ -160,6 +161,11 @@ $("attach-form").onsubmit = async (event) => {
       provider_session_id: providerId,
       cwd: found.cwd || startFolder(attachingWork),
       work_id: attachingWork,
+      title:
+        (found.title || found.first || "")
+          .split("\n")[0]
+          .trim()
+          .slice(0, conversationTitleMaxLength) || undefined,
       ...(existing
         ? {
             session_version: existing.version,

@@ -139,10 +139,17 @@ test("the newest conversations of every folder and both AIs are listed with thei
         ],
       ],
     );
-    assert.deepEqual(findConversation("bbbb"), { agent: "claude", cwd });
+    assert.deepEqual(findConversation("bbbb"), {
+      agent: "claude",
+      cwd,
+      title: "결제 재시도 설계",
+      first: "새 질문",
+    });
     assert.deepEqual(findConversation("codex222"), {
       agent: "codex",
       cwd: "/elsewhere",
+      title: "",
+      first: "다른 폴더",
     });
     assert.equal(findConversation("nothere"), null);
   } finally {

@@ -1818,10 +1818,14 @@ dialog p {
   color: var(--muted);
 }
 .dialog-actions {
+  position: sticky;
+  bottom: -26px;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 20px;
+  margin: 8px 0 -26px;
+  padding: 12px 0 26px;
+  background: var(--surface);
 }
 #alert {
   position: fixed;
@@ -4206,10 +4210,6 @@ dialog p {
   width: min(720px, 95vw);
 }
 #new-dialog .dialog-actions {
-  position: sticky;
-  bottom: -26px;
-  background: var(--surface);
-  padding: 12px 0;
   border-top: 1px solid var(--line);
 }
 

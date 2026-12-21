@@ -150,6 +150,7 @@ export function notice(message, action) {
   if (action) $("alert").append(button(action.label, action.run));
   $("alert").classList.add("notice");
   $("alert").hidden = false;
+  if (!action) hideAlertSoon();
 }
 document.addEventListener(
   "invalid",

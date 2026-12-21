@@ -161,18 +161,31 @@ export function findConversation(id: string) {
   if (existsSync(roots.claude))
     for (const dir of readdirSync(roots.claude)) {
       const file = join(roots.claude, dir, id + ".jsonl");
-      if (existsSync(file))
-        return { agent: "claude", cwd: claudeCwd(head(file)) };
+      if (existsSync(file)) {
+        const lines = head(file);
+        return {
+          agent: "claude",
+          cwd: claudeCwd(lines),
+          title: claudeTitle(file),
+          first: firstUserText(lines, "claude"),
+        };
+      }
     }
   for (const file of codexRollouts(roots.codex))
     if (basename(file).endsWith(id + ".jsonl")) {
+      const lines = head(file, 64 * 1024);
       let cwd = "";
       try {
-        cwd = String(JSON.parse(head(file, 64 * 1024)[0]).payload?.cwd ?? "");
+        cwd = String(JSON.parse(lines[0]).payload?.cwd ?? "");
       } catch {
         cwd = "";
       }
-      return { agent: "codex", cwd };
+      return {
+        agent: "codex",
+        cwd,
+        title: "",
+        first: firstUserText(lines, "codex"),
+      };
     }
   return null;
 }

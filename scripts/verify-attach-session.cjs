@@ -79,12 +79,17 @@ app.once("browser-window-created", (_, win) => {
           $('attach-provider-id').value='invalid';
           $('attach-form').requestSubmit();await wait(()=>!attachingSession);
           if($('attach-error').hidden||!$('attach-dialog').open||$('attach-provider-id').value!=='invalid')throw Error('Error loses input');
+          if(getComputedStyle($('attach-error')).color===getComputedStyle($('attach-dialog').querySelector('p.muted')).color)throw Error('the error looks like the hint above it');
+          {const box=$('attach-dialog');box.style.maxHeight='320px';const save=$('attach-save').getBoundingClientRect(),edge=box.getBoundingClientRect();box.style.maxHeight='';
+          if(save.bottom>edge.bottom||save.top<edge.top)throw Error('in a short window the link button stays in view: '+[save.top,save.bottom,edge.top,edge.bottom].map(Math.round));}
           $('attach-provider-id').value=provider;$('attach-links').value='PROJ-1234';$('attach-form').requestSubmit();await wait(()=>!attachingSession);
           if(!$('attach-dialog').open||(await rpc('list')).sessions.some(s=>s.agent===agent))throw Error('A wrong link still attached the conversation');
           $('attach-provider-id').value=provider;$('attach-links').value=' https://example.test/spec \\n\\nhttps://example.test/'+agent;$('attach-form').requestSubmit();await wait(()=>!attachingSession);
           if($('attach-dialog').open)throw Error($('attach-error').textContent);
           if(!$('alert').textContent.includes(t('대화를 연결했습니다')))throw Error('linking says it is done: '+$('alert').textContent);
           const session=listing.sessions.find(s=>s.agent===agent);
+          if(agent==='claude'&&session.title!=='결제 재시도 설계')throw Error('a linked conversation keeps the name shown in the list: '+session.title);
+          {const until=Date.now()+9000;while(!$('alert').hidden&&Date.now()<until)await new Promise(r=>setTimeout(r,200));if(!$('alert').hidden)throw Error('the linked notice goes away by itself');}
           if(selected!==session.id||session.initial_prompt!==null||session.launched_at!==null||session.runtime==='running')throw Error('Import launched or injected prompt');
           if($('resume').textContent!==t('기존 세션 재개'))throw Error('Not offered resume');
           $('conversation-attach').click();$('attach-provider-id').value=provider;$('attach-form').requestSubmit();await wait(()=>!attachingSession);
