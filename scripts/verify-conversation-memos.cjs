@@ -161,6 +161,9 @@ const helpers = `
           await rpc('memo_save',{content:'**넓은 표**\\n\\n| 기능 | 다음 할 일 | PR |\\n|---|---|---|\\n| 메모 묶음 이름 | backend push 뒤 site merge | [svc #1](https://example.com/1) · [gw #2](https://example.com/2) |',session_id:selected});
           await refreshMemos();
           await wait(()=>paper('긴 목록')&&paper('넓은 표')?.querySelector('table'),'a long note and a table note are drawn');
+          {const area=$('conversation-memos');area.style.right=(area.getBoundingClientRect().width-300)+'px';await new Promise(r=>setTimeout(r,100));
+          const a=area.getBoundingClientRect(),out=papers().filter(p=>p.getBoundingClientRect().left<a.left-1||p.getBoundingClientRect().right>a.right+1).map(p=>p.textContent.slice(0,12));area.style.right='';
+          if(out.length)throw Error('in a narrow conversation every note fits its width: '+out);}
           const long=()=>paper('긴 목록'),body=()=>long().querySelector('.memo-text');
           assert(papers().every(inside),'no note reaches outside the conversation area, however long');
           assert(body().scrollHeight>body().clientHeight+20,'the long note scrolls inside itself');

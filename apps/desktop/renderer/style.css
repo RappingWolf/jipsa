@@ -2817,7 +2817,9 @@ dialog p {
   top: 48px;
   right: 26px;
   bottom: 12px;
+  left: 12px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: minmax(57px, max-content);
   align-content: start;
   justify-items: end;
@@ -2832,6 +2834,7 @@ dialog p {
 }
 .conversation-memo {
   width: 228px;
+  max-width: 100%;
   gap: 8px;
   opacity: var(--memo-opacity, 1);
   transition:
@@ -2864,8 +2867,8 @@ dialog p {
 }
 .conversation-memo:has(table):not(.sized) {
   width: min-content;
-  min-width: 228px;
-  max-width: 480px;
+  min-width: min(228px, 100%);
+  max-width: min(480px, 100%);
 }
 .conversation-memo .memo-md :is(th, td) {
   white-space: nowrap;
