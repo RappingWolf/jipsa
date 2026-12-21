@@ -9,11 +9,11 @@ import {
 import { uiLanguage } from "../i18n.js";
 import { openWorkTask, workGroup } from "./decisions.js";
 import { changedTime } from "../time.js";
-import { taskLabel } from "./index.js";
-const openBacklogWorks = new Set();
-export async function refreshBacklog() {
-  const { tasks } = await rpc("task_backlog"),
-    host = $("backlog"),
+import { taskLabel, taskStatusName } from "./index.js";
+const openWorks = { backlog: new Set(), "in-progress": new Set() };
+async function drawCards(id, request) {
+  const { tasks } = await rpc(request),
+    host = $(id),
     works = new Map((listing.works || []).map((work) => [work.id, work])),
     items = tasks.filter((task) => works.has(task.work_id)),
     signature = JSON.stringify([
@@ -25,17 +25,17 @@ export async function refreshBacklog() {
   if (host.dataset.signature === signature) return;
   host.dataset.signature = signature;
   host.hidden = !items.length;
-  $("backlog-count").textContent = String(items.length);
+  $(id + "-count").textContent = String(items.length);
   const groups = new Map();
   for (const task of items)
     groups.set(task.work_id, [...(groups.get(task.work_id) || []), task]);
-  $("backlog-list").replaceChildren(
+  $(id + "-list").replaceChildren(
     ...[...groups].map(([work, tasks]) => {
       const group = workGroup(
         work,
         works.get(work).title,
         tasks.length,
-        openBacklogWorks,
+        openWorks[id],
       );
       group.append(
         ...tasks.map((task) => {
@@ -46,7 +46,13 @@ export async function refreshBacklog() {
           );
           item.append(
             element("span", taskLabel(task), "decision-title"),
-            element("span", changedTime(task.updated), "decision-meta"),
+            element(
+              "span",
+              (task.status === "review"
+                ? taskStatusName("review") + " · "
+                : "") + changedTime(task.updated),
+              "decision-meta",
+            ),
           );
           return item;
         }),
@@ -55,4 +61,10 @@ export async function refreshBacklog() {
     }),
   );
 }
-exposeToScripts({ refreshBacklog }, {});
+export function refreshCardLists() {
+  return Promise.all([
+    drawCards("in-progress", "task_in_progress"),
+    drawCards("backlog", "task_backlog"),
+  ]);
+}
+exposeToScripts({ refreshCardLists }, {});

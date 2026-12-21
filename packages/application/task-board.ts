@@ -97,9 +97,15 @@ export class TaskBoard {
       }));
   }
   backlog(active = this.activeTasks()) {
+    return this.cardsIn(active, ["backlog"]);
+  }
+  inProgress(active = this.activeTasks()) {
+    return this.cardsIn(active, ["doing", "review"]);
+  }
+  private cardsIn(active: WorkTask[], statuses: string[]) {
     const storyOf = storiesOf(active);
     return active
-      .filter((t) => t.status === "backlog" && t.kind !== "story")
+      .filter((t) => statuses.includes(t.status) && t.kind !== "story")
       .sort((a, b) => b.updated - a.updated)
       .map(({ work_id, number, kind, story, title, status, updated }) => ({
         work_id,

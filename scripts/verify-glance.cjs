@@ -252,7 +252,9 @@ const day = (offset) => {
           assert(!page.hidden,'a star in the left list keeps the page');
           q('#work-list .item').click();
           await wait(()=>page.hidden&&q('#agent-label').textContent!=='주간 보고','choosing a Work leaves the page');
-          await refreshMyDecisions();await refreshBacklog();
+          await refreshMyDecisions();await refreshCardLists();
+          {const host=q('#in-progress'),rows=all('#in-progress .backlog-item').map(b=>b.querySelector('.decision-title').textContent);
+          if(host.hidden||host.previousElementSibling!==q('#open-daily')||host.nextElementSibling!==q('#my-decisions')||JSON.stringify(rows)!=='["#1 재시도 설정"]')throw Error('진행 중 sits above 결재판 with only cards in progress or in review: '+JSON.stringify(rows));}
           const folded=q('#my-decisions').open;
           for(const id of ['my-decisions','backlog']){const button=q('#'+id+' .glance-big'),big=button.getBoundingClientRect(),before=[...button.parentElement.children].filter(e=>e!==button&&e.textContent).at(-1).getBoundingClientRect();assert(big.left-before.right<12,id+' keeps its numbers next to the big-view button at the right: '+Math.round(big.left-before.right)+'px apart');}
           q('#my-decisions .glance-big').click();
@@ -269,6 +271,9 @@ const day = (offset) => {
           await wait(()=>q('#glance .fold-detail'),'a backlog Work opens into its Stories');
           q('#glance .fold-detail').click();
           await wait(()=>q('#glance .glance-crumb')?.textContent==='← 백로그 · 보관'&&all('#glance .glance-row').length===1,'a backlog Story opens on its own page');
+          q('#in-progress .glance-big').click();
+          await wait(()=>q('#glance h2')?.textContent==='진행 중'&&q('#glance .fold-row.work'),'the big-view button beside 진행 중 opens it');
+          assert(all('#glance .fold-stat').map(s=>s.textContent).join('|')==='1업무|1전체'&&q('#glance .fold-row.work .fold-name').firstChild.textContent==='결제 알림','진행 중 shows only the cards in progress or in review: '+all('#glance .fold-stat').map(s=>s.textContent).join('|'));
           q('#open-glance').click();
           await wait(()=>q('#glance h2')?.textContent==='주간 보고','the weekly report entry goes back to the report');
           localStorage.setItem('jipsa.view.glancePeriod','7');

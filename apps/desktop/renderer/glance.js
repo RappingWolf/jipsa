@@ -75,6 +75,7 @@ const page = $("glance"),
       ["check", "확인하면 끝남"],
     ],
     backlog: [["all", "전체"]],
+    progress: [["all", "전체"]],
   };
 /** @type {number|"custom"|null} */
 let days = null;
@@ -121,6 +122,7 @@ export const glanceTitles = {
   daily: "당일 보고",
   decisions: "결재판",
   backlog: "백로그",
+  progress: "진행 중",
 };
 export function glanceShown() {
   return page.hidden ? false : mode;
@@ -662,7 +664,9 @@ export async function refreshGlance(force = false) {
         ? rpc("task_attention")
         : mode === "backlog"
           ? rpc("task_backlog")
-          : rpc("task_recent", { ...span(), wide: wide() }),
+          : mode === "progress"
+            ? rpc("task_in_progress")
+            : rpc("task_recent", { ...span(), wide: wide() }),
       mode === "report" ? rpc("document_favorites") : { documents: [] },
     ]),
     known = (item) => listing.works?.some((work) => work.id === item.work_id);
@@ -719,6 +723,7 @@ $("open-daily").onclick = () =>
   $("open-prs").querySelector(".prs-label").after(all);
 }
 for (const [id, shown] of [
+  ["in-progress", "progress"],
   ["my-decisions", "decisions"],
   ["backlog", "backlog"],
 ]) {

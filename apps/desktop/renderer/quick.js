@@ -5,6 +5,7 @@ const key = "jipsa.quick.off",
   rows = [
     ["open-glance", "주간 보고"],
     ["open-daily", "당일 보고"],
+    ["in-progress", "진행 중"],
     ["my-decisions", "결재판"],
     ["backlog", "백로그"],
     ["due-soon", "리마인더(카드)"],

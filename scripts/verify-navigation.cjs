@@ -291,7 +291,7 @@ const timer = setTimeout(() => {
           assert(JSON.stringify(lines)===JSON.stringify([['다음 개선 후보 1','#${nextBacklog} 후보 백로그'],['독립 작업 2','#${newBacklog} 새 백로그','#${oldBacklog} 오래된 백로그']]),'백로그 groups by Work, newest change first, old cards included: '+JSON.stringify(lines));
           assert(/^(오늘 \\d\\d:\\d\\d|어제)$/.test(dates[0])&&/^(오늘 \\d\\d:\\d\\d|어제)$/.test(dates[1])&&dates[2]==='${oldDate}','each row shows its last change on the right: '+dates);
           groups()[1].querySelector('summary').click();
-          $('backlog').dataset.signature='';await refreshBacklog();
+          $('backlog').dataset.signature='';await refreshCardLists();
           assert(!groups()[0].open&&groups()[1].open,'an opened Work group stays open when the list redraws');
           groups()[0].querySelector(':scope > summary > .decision-board').click();
           await wait(()=>taskBoardWork==='${works[2].id}');
@@ -306,7 +306,7 @@ const timer = setTimeout(() => {
           if(quick.firstElementChild.textContent.replace(/\\s+/g,' ').trim()!=='바로 보기 메뉴 선택'||!quick.contains($('open-glance'))||!quick.contains($('deploys'))||quick.contains($('work-list')))throw Error('the quick links stay separate from the Works: '+quick.firstElementChild.textContent);
           if(!$('quick-options').hidden)throw Error('the row chooser starts closed');
           $('quick-choose').click();
-          if($('quick-options').hidden||$('quick-choose').getAttribute('aria-expanded')!=='true'||boxes().map(b=>b.parentElement.textContent).join('|')!=='주간 보고|당일 보고|결재판|백로그|리마인더(카드)|리마인더(메모)|PR 현황|배포|최근 작업한 대화'||!boxes().every(b=>b.checked))throw Error('the chooser lists the nine rows, all on: '+boxes().map(b=>b.parentElement.textContent+b.checked));
+          if($('quick-options').hidden||$('quick-choose').getAttribute('aria-expanded')!=='true'||boxes().map(b=>b.parentElement.textContent).join('|')!=='주간 보고|당일 보고|진행 중|결재판|백로그|리마인더(카드)|리마인더(메모)|PR 현황|배포|최근 작업한 대화'||!boxes().every(b=>b.checked))throw Error('the chooser lists the nine rows, all on: '+boxes().map(b=>b.parentElement.textContent+b.checked));
           const wide=boxes()[0].getBoundingClientRect();
           if(wide.width>16)throw Error('a check box in the chooser is its own small size: '+wide.width);
           boxes().find(b=>b.value==='open-glance').click();

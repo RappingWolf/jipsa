@@ -428,6 +428,9 @@ async function start() {
     })),
     task_due: untilChange(() => ({ tasks: tasks.due(activeTasks()) })),
     task_backlog: untilChange(() => ({ tasks: tasks.backlog(activeTasks()) })),
+    task_in_progress: untilChange(() => ({
+      tasks: tasks.inProgress(activeTasks()),
+    })),
     pr_progress: untilChange(() => {
       const states = deploys.prStates(allTasks());
       return { tasks: deploys.progress(states), states };
