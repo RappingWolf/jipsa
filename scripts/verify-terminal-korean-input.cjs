@@ -313,6 +313,13 @@ process.stdin.on('data', data => process.stdout.write(data.toString('hex')));
         );
         await draw("\r\x1b[2K❯ \x1b[2mTry asking\x1b[0m\x1b[4;3H");
         assert((await preedit()).placeholder, "a redrawn hint was visible");
+        await draw(
+          "\r\x1b[2K❯ \x1b[38;5;246m오늘 내 캘린더 일정 알려줘\x1b[0m\x1b[4;3H",
+        );
+        assert(
+          (await preedit()).placeholder,
+          "a grey suggestion was pushed right instead of hidden",
+        );
         await draw("\r\x1b[2K❯ 다음\x1b[4;3H");
         const middle = await preedit();
         assert(

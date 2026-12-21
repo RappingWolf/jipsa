@@ -119,17 +119,18 @@ test("a mouse report whose position is not a number never reaches the CLI, and o
   onData("\x1b[<0;12;5m");
   assert.deepEqual(sent, ["\x1b[<0;12;5M", "\x1b[<0;12;5m"]);
 });
-function line(text: string, dimFrom: number) {
+function line(text: string, dimFrom: number, greyFrom = Infinity) {
   return {
     length: text.length,
     translateToString: (_trim?: boolean, start = 0) => text.slice(start),
     getCell: (x: number) => ({
       getChars: () => text[x] ?? "",
       isDim: () => x >= dimFrom,
+      isFgDefault: () => x < greyFrom,
     }),
   };
 }
-test("Korean preedit hides a dim CLI placeholder, never ordinary text or mid-line edits", () => {
+test("Korean preedit hides a dim or grey CLI placeholder or suggestion, never ordinary text or mid-line edits", () => {
   assert.equal(
     api.isTerminalPlaceholder(
       line("› Ask Codex to do anything", 2),
@@ -155,6 +156,14 @@ test("Korean preedit hides a dim CLI placeholder, never ordinary text or mid-lin
     false,
   );
   assert.equal(api.isTerminalPlaceholder(line("› ", 2), 2, "codex"), false);
+  assert.equal(
+    api.isTerminalPlaceholder(
+      line("❯ 오늘 내 캘린더 일정 알려줘", 99, 2),
+      2,
+      "claude",
+    ),
+    true,
+  );
 });
 test("Korean preedit in the middle of a line shows the text right of the cursor after it, never a placeholder", () => {
   assert.equal(

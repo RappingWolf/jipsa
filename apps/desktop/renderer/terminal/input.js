@@ -73,7 +73,7 @@ export function isTerminalPlaceholder(line, cursorX, agent) {
     const cell = line.getCell(x);
     if (!cell?.getChars().trim()) continue;
     hasText = true;
-    if (!cell.isDim()) return false;
+    if (!cell.isDim() && cell.isFgDefault()) return false;
   }
   return hasText;
 }
