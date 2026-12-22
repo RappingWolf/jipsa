@@ -625,7 +625,7 @@ body.resizing-navigation {
 }
 .status-dot.work {
   background: var(--run);
-  animation: status-ping 1.6s ease-out infinite;
+  animation: status-ping 1.6s steps(8) infinite;
 }
 .status-dot.turn {
   background: var(--attention-mark);
