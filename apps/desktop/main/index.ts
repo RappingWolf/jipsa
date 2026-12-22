@@ -48,6 +48,7 @@ import {
   taskImageFiles,
   dataPaths,
   installedBuild,
+  updateFailure,
   resumeUpdate,
   newerBuild,
   openNewerBuild,
@@ -340,7 +341,12 @@ async function start() {
             try {
               const result = JSON.parse(printed);
               if (result.error)
-                failed(new AppError(result.error.code, result.error.message));
+                failed(
+                  new AppError(
+                    result.error.code,
+                    updateFailure(result.error.message),
+                  ),
+                );
               else done(result);
             } catch {
               failed(error ?? new Error(printed));

@@ -1158,8 +1158,7 @@ export const translations: Record<string, string> = {
   "최초 실행": "First launched",
   생성: "Created",
   "최근 사용 기록 없음": "No last-use record",
-  "Jipsa에서 실행·재개하거나 입력한 시각":
-    "Last launch, resume or input in Jipsa",
+  "Jipsa에서 시작하거나 입력한 시각": "Last start or input in Jipsa",
   " 대화 · ": " session · ",
   " · 입력란에 전달했습니다. Enter로 전송하세요.":
     " · Added to input. Press Enter to send.",
@@ -1261,6 +1260,12 @@ export const translations: Record<string, string> = {
   "새 판을 받지 못했습니다": "Could not get the new build",
   "새 판을 받지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 해 보세요.":
     "Could not get the new build. Check your connection and try again in a moment.",
+  "새 판을 내려받지 못했습니다. 인터넷 연결을 확인하고 다시 해 보세요.":
+    "Could not download the new build. Check your connection and try again.",
+  "내려받은 새 판이 온전하지 않아 설치하지 않았습니다. 다시 해 보세요.":
+    "The downloaded build is not intact, so it was not installed. Try again.",
+  "Jipsa는 Apple Silicon Mac에서만 쓸 수 있습니다. 이 Mac은 Intel 프로세서입니다.":
+    "Jipsa runs on Apple Silicon Macs only. This Mac has an Intel processor.",
   [updateReady]:
     "The new build is ready. After you quit Jipsa, it reopens on the new build automatically. You can also reopen it yourself.",
   무제한: "Unlimited",

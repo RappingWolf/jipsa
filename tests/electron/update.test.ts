@@ -31,7 +31,11 @@ import {
   windowsBuilds,
 } from "../../packages/platform";
 import { createHash } from "node:crypto";
-import { update, resumeUpdate } from "../../packages/application";
+import {
+  update,
+  updateFailure,
+  resumeUpdate,
+} from "../../packages/application";
 import { within } from "./deadline";
 import { removeTemp } from "./temp";
 
@@ -487,6 +491,9 @@ test(
       assert.equal(failed.code, "UPDATE_FAILED");
       assert.match(failed.message, /Jipsa-mac\.zip/);
       assert.doesNotMatch(failed.message, /[가-힣]/);
+      const shown = updateFailure(failed.message);
+      assert.doesNotMatch(shown, /[A-Za-z]{4}/);
+      assert.doesNotMatch(english(shown), /[가-힣]/);
       assert.deepEqual(readdirSync(temp), []);
     } finally {
       removeTemp(w.dir);

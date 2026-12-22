@@ -74,6 +74,7 @@ export { DocumentStatus } from "./document-status";
 export { DocumentList } from "./document-list";
 export { sendDocument } from "./document-send";
 export {
+  updateFailure,
   resumeUpdate,
   installedBuild,
   update,

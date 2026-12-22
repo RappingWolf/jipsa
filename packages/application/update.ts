@@ -183,6 +183,32 @@ export function finishUpdate(root: string, claim?: number) {
   }
   child.unref();
 }
+const brokenBuild =
+  "내려받은 새 판이 온전하지 않아 설치하지 않았습니다. 다시 해 보세요.";
+const updateFailures = [
+  [
+    "Could not download",
+    "새 판을 내려받지 못했습니다. 인터넷 연결을 확인하고 다시 해 보세요.",
+  ],
+  ["Could not verify the version", brokenBuild],
+  ["does not match", brokenBuild],
+  ["contains no Jipsa executable", brokenBuild],
+  ["The download is not Jipsa build", brokenBuild],
+  [
+    "Intel processor",
+    "Jipsa는 Apple Silicon Mac에서만 쓸 수 있습니다. 이 Mac은 Intel 프로세서입니다.",
+  ],
+  [
+    "try again in a moment",
+    "새 판을 받지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 해 보세요.",
+  ],
+];
+export function updateFailure(message: string) {
+  return (
+    updateFailures.find(([said]) => message.includes(said))?.[1] ??
+    message.replace("Could not get the new build", "새 판을 받지 못했습니다")
+  );
+}
 export function update(root: string) {
   const source = join(root, installer.name),
     shell = installer.run(source),
