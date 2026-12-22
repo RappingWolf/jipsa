@@ -29,7 +29,7 @@ test("the newest conversations of every folder and both AIs are listed with thei
       }) + line({ type: "user", message: { content: "오래된 질문" } }),
     );
     writeFileSync(
-      join(project, "bbbb.jsonl"),
+      join(project, "bbbbbbbb-0000-4000-8000-000000000000.jsonl"),
       line({
         type: "user",
         message: {
@@ -65,16 +65,24 @@ test("the newest conversations of every folder and both AIs are listed with thei
     );
     utimesSync(join(project, "cccc.jsonl"), 500, 500);
     utimesSync(join(project, "aaaa.jsonl"), 1000, 1000);
-    utimesSync(join(project, "bbbb.jsonl"), 2000, 2000);
+    utimesSync(
+      join(project, "bbbbbbbb-0000-4000-8000-000000000000.jsonl"),
+      2000,
+      2000,
+    );
     writeFileSync(
-      join(project, "bbbb.jsonl"),
+      join(project, "bbbbbbbb-0000-4000-8000-000000000000.jsonl"),
       line({ type: "user", cwd, message: { content: "새 질문" } }) +
         line({ type: "ai-title", aiTitle: "처음 붙은 제목" }) +
         line({ type: "custom-title", customTitle: "결제 재시도 설계" }),
     );
     utimesSync(join(project, "cccc.jsonl"), 500, 500);
     utimesSync(join(project, "aaaa.jsonl"), 1000, 1000);
-    utimesSync(join(project, "bbbb.jsonl"), 2000, 2000);
+    utimesSync(
+      join(project, "bbbbbbbb-0000-4000-8000-000000000000.jsonl"),
+      2000,
+      2000,
+    );
     const day = join(dir, "codex", "sessions", "2026", "10", "29");
     mkdirSync(day, { recursive: true });
     const rollout = (name: string, folder: string, said: string) =>
@@ -82,7 +90,7 @@ test("the newest conversations of every folder and both AIs are listed with thei
         join(day, name),
         line({
           type: "session_meta",
-          payload: { id: name.slice(-14, -6), cwd: folder },
+          payload: { id: name.slice("rollout-1-".length, -6), cwd: folder },
         }) +
           line({
             type: "response_item",
@@ -111,11 +119,15 @@ test("the newest conversations of every folder and both AIs are listed with thei
           }),
       );
     rollout("rollout-1-codex111.jsonl", cwd, "Codex 질문");
-    rollout("rollout-2-codex222.jsonl", "/elsewhere", "다른 폴더");
+    rollout(
+      "rollout-2-c0de0222-0000-4000-8000-000000000222.jsonl",
+      "/elsewhere",
+      "다른 폴더",
+    );
     writeFileSync(join(day, "rollout-3-broken33.jsonl"), "{not json");
     for (const [name, at] of [
       ["rollout-1-codex111.jsonl", 3000],
-      ["rollout-2-codex222.jsonl", 1500],
+      ["rollout-2-c0de0222-0000-4000-8000-000000000222.jsonl", 1500],
       ["rollout-3-broken33.jsonl", 4000],
     ] as const)
       utimesSync(join(day, name), at, at);
@@ -128,8 +140,18 @@ test("the newest conversations of every folder and both AIs are listed with thei
       ]),
       [
         ["codex", "codex111", cwd, "Codex 질문"],
-        ["claude", "bbbb", cwd, "결제 재시도 설계"],
-        ["codex", "codex222", "/elsewhere", "다른 폴더"],
+        [
+          "claude",
+          "bbbbbbbb-0000-4000-8000-000000000000",
+          cwd,
+          "결제 재시도 설계",
+        ],
+        [
+          "codex",
+          "c0de0222-0000-4000-8000-000000000222",
+          "/elsewhere",
+          "다른 폴더",
+        ],
         ["claude", "aaaa", "", "오래된 질문"],
         [
           "claude",
@@ -139,19 +161,20 @@ test("the newest conversations of every folder and both AIs are listed with thei
         ],
       ],
     );
-    assert.deepEqual(findConversation("bbbb"), {
+    assert.deepEqual(findConversation("bbbbbbbb-0000-4000-8000-000000000000"), {
       agent: "claude",
       cwd,
       title: "결제 재시도 설계",
       first: "새 질문",
     });
-    assert.deepEqual(findConversation("codex222"), {
+    assert.deepEqual(findConversation("c0de0222-0000-4000-8000-000000000222"), {
       agent: "codex",
       cwd: "/elsewhere",
       title: "",
       first: "다른 폴더",
     });
-    assert.equal(findConversation("nothere"), null);
+    for (const part of ["000000000222", "222", "nothere"])
+      assert.equal(findConversation(part), null);
   } finally {
     process.env = saved;
     rmSync(dir, { recursive: true, force: true });

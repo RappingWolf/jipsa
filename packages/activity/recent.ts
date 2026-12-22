@@ -7,6 +7,7 @@ import {
   statSync,
 } from "node:fs";
 import { homedir } from "node:os";
+import { conversationId } from "../agents/shared";
 import { claudeSaid, codexSaid } from "./find";
 import { basename, join } from "node:path";
 
@@ -157,6 +158,7 @@ export function latestConversations(limit = 15): Found[] {
 }
 
 export function findConversation(id: string) {
+  if (!conversationId.test(id)) return null;
   const roots = transcriptRoots();
   if (existsSync(roots.claude))
     for (const dir of readdirSync(roots.claude)) {
