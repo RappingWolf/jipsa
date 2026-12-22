@@ -120,6 +120,12 @@ test("a document sent to another Work arrives as a copy of its latest version or
     assert.deepEqual(tasks.read(here, card).record.refs, [
       { kind: "link", value: "jipsa://doc/" + plan, title: "저기 · plan.md" },
     ]);
+    const edited = tasks.edit(here, card, tasks.read(here, card).version, {
+      refs: [
+        { kind: "link", value: "jipsa://doc/" + plan, title: "옮긴 계획" },
+      ],
+    } as never);
+    assert.equal(edited.record.refs[0].title, "옮긴 계획");
     const notePath = join(dir, "note.md");
     writeFileSync(notePath, "# note");
     const note = docs.register(here, "review", notePath).document_id;

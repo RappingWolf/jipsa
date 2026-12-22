@@ -8,6 +8,7 @@ import {
   resultOptions,
 } from "../contracts";
 import { workReferences } from "../works";
+import { documentLinkPattern } from "../documents";
 import { tagList } from "./tags";
 import {
   criteriaLines,
@@ -417,7 +418,9 @@ export class TaskNotes extends TaskChanges {
         };
       return {
         kind: "link" as const,
-        value: this.linkOf(item?.value),
+        value: documentLinkPattern.test(item?.value)
+          ? (item.value as string)
+          : this.linkOf(item?.value),
         title,
       };
     });
