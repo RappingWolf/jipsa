@@ -2092,6 +2092,30 @@ dialog p {
   --memo-purple: #241e2f;
   color-scheme: dark;
 }
+[data-mode="dark"][data-theme] body {
+  -webkit-font-smoothing: antialiased;
+}
+[data-mode="dark"][data-theme] #navigation {
+  --ink: #d6d6d6;
+  --muted: #8f8f8f;
+  --line: #222222;
+  --surface: #191919;
+  --selected: #262626;
+  --soft: #232323;
+}
+[data-mode="dark"][data-theme]
+  #navigation
+  :is(
+    #quick > button,
+    #quick > details > summary,
+    .section-title,
+    .quick-head
+  ) {
+  font-weight: 500;
+}
+[data-mode="dark"][data-theme] #navigation-resizer {
+  background: #1c1c1c;
+}
 #memos-dialog[open] {
   position: fixed;
   inset: 56px 16px 16px auto;
