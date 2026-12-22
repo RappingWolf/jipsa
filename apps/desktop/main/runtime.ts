@@ -162,7 +162,7 @@ export class AgentRuntime implements Runtime {
     return this.entry(id)?.id ?? null;
   }
   lastUsedAt(id: string) {
-    return this.entry(id)?.lastUsed ?? null;
+    return this.entry(id)?.lastUsed || null;
   }
   startedAt(id: string) {
     return this.entry(id)?.started ?? null;
@@ -418,7 +418,7 @@ export class AgentRuntime implements Runtime {
             ? (session.launched_at ?? Date.now() / 1000)
             : null,
           updated_at: Date.now() / 1000,
-          last_used_at: entry.lastUsed,
+          last_used_at: entry.lastUsed || null,
         },
       );
     } catch (error) {

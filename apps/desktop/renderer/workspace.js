@@ -142,7 +142,11 @@ export async function refreshNow() {
     current = selected
       ? { session: listing.sessions.find((s) => s.id === selected) }
       : null;
-    const nextSignature = JSON.stringify({ listing, selected });
+    const nextSignature = JSON.stringify({
+      listing,
+      selected,
+      recent: recentSessions().recent.map((s) => [s.id, ago(s.last_used_at)]),
+    });
     if (signature !== nextSignature && !navigationBusy()) {
       signature = nextSignature;
       draw();
@@ -202,7 +206,7 @@ const recentKey = "jipsa.recent.span",
     ["8", "8시간"],
     ["day", "오늘"],
   ];
-function drawRecent() {
+function recentSessions() {
   const saved = localStorage.getItem(recentKey),
     span = recentSpans.some(([key]) => key === saved) ? saved : "1",
     since =
@@ -211,7 +215,11 @@ function drawRecent() {
         : Date.now() / 1000 - Number(span) * 3600,
     recent = listedSessions()
       .filter((s) => (s.last_used_at ?? 0) >= since)
-      .sort((a, b) => b.last_used_at - a.last_used_at),
+      .sort((a, b) => b.last_used_at - a.last_used_at);
+  return { span, recent };
+}
+function drawRecent() {
+  const { span, recent } = recentSessions(),
     spans = element("div", undefined, "recent-spans");
   spans.append(
     ...recentSpans.map(([key, name]) =>
@@ -405,7 +413,7 @@ export function sessionButton(s) {
     date(s.created) +
     "\n" +
     (s.last_used_at
-      ? t("Jipsa에서 실행·재개하거나 입력한 시각") + ": " + date(time)
+      ? t("Jipsa에서 시작하거나 입력한 시각") + ": " + date(time)
       : t("최근 사용 기록 없음") + " · " + t(label) + ": " + date(time));
   const line = element(
     "small",

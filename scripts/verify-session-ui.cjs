@@ -174,6 +174,8 @@ hook('SessionStart',args.includes('--resume')?'resume':'startup').then(()=>setTi
           assert(localStorage.getItem('jipsa.bar.folded')==='0','unfolding is remembered');
           const usage = current.session.last_used_at;
           assert(usage>0,'launch/input usage missing');
+          {const shown=()=>Number($('recent-sessions-count').textContent),clock=Date.now;await refresh();const now=shown();
+          Date.now=()=>clock()+2*3600e3;try{await refresh();assert(now>0&&shown()===0,'a conversation leaves the recent list once its hour passes: '+[now,shown()]);}finally{Date.now=clock;await refresh();}}
           const sessionOrder=()=>[...document.querySelectorAll('.work-sessions[data-work="${work.id}"] > .session-row')].map(row=>row.dataset.session).join();
           const order=sessionOrder();
           let activeRow=document.querySelector('.session-row[data-session="'+selected+'"]');
