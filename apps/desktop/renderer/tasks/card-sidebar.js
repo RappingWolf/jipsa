@@ -114,7 +114,9 @@ export function taskSidebar(card) {
                 [
                   ["", t("스토리 없음")],
                   ...card.tasks
-                    .filter((item) => item.kind === "story")
+                    .filter(
+                      (item) => item.kind === "story" && !taskClosed(item),
+                    )
                     .map((item) => [item.number, taskLabel(item)]),
                 ],
                 (value) => ({ story: value ? Number(value) : null }),

@@ -476,6 +476,10 @@ hook('SessionStart').then(()=>process.stdout.write('\\x1b[?2004h대화 ID: '+id+
           await wait(()=>d.querySelector('.paper-checklist-count').textContent==='1/2');
           d.querySelector('.paper-check-row .paper-drag').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
           await wait(()=>d.querySelector('.paper-check-row label').textContent==='둘째 확인');
+          {const cards=await board(),shut=cards.find(task=>task.number===${story}),loose={...cards.find(task=>task.number===2),story:null};
+          const offered=(status)=>{d.close();openTaskCard(loose,${JSON.stringify(w.id)},[],[loose,{...shut,status}]);d.querySelector('button.paper-story-chip').click();return [...d.querySelector('select[data-field="story"],[data-field="story"] select').options].length;};
+          const kinds=[offered('doing'),offered('done')];
+          assert(kinds.join()==='2,1','a closed Story cannot be picked for a card: '+kinds);}
           d.close();openTaskCard((await board()).find(task=>task.number===${story}));
           assert(d.querySelector('.paper-children').textContent.includes('실제 하위 카드'),'story lists connected Tasks');
           await rpc('task_add',{work_id:${JSON.stringify(w.id)},title:'밖에서 붙은 카드',why:'',criteria:'c',kind:'task',parent:null,story:${story},status:'todo'});
