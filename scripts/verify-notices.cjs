@@ -81,7 +81,7 @@ const helpers = `
           assert(rows()[0].matches('.notice-row')&&rows()[0].textContent.includes('사흘 전에 끝난 일')&&rows()[0].textContent.includes('3일 전')&&rows()[0].querySelector('small').textContent==='업무 없는 대화 › CLAUDE 대화 · ${there.slice(-6)} · Claude · 1시간 12분'&&q('#notices-read-all').hidden,'a read notice is a plain line with its text, when it came, where it came from and how long it took: '+rows()[0].textContent);
           assert(rows().every(r=>r.title&&r.title===(r.querySelector('.notice-text')||r.firstElementChild).textContent),'hovering a notification shows its whole text');
           assert(tab('전체').textContent==='전체 1'&&tab('안 읽음').textContent==='안 읽음 0'&&tab('전체').getAttribute('aria-pressed')==='true','the list shows all notices first and counts the unread ones');
-          assert([...q('#notices-settings').querySelectorAll('label')].map(l=>l.firstChild.textContent+':'+l.querySelector('select').value).join('|')==='자동으로 남기기:5|AI가 알림 남기기:on|새 알림 잠깐 띄우기:5|쪽지 자리:top|보관:7|최대 개수:100'&&!q('#notices-more').open&&q('#notices-more > summary').textContent==='알림 설정'&&q('#notices-more').getBoundingClientRect().bottom<=q('#notices-tabs').getBoundingClientRect().top+1&&getComputedStyle(q('#notices-top')).position==='sticky','the six settings sit folded under one line above the list, in the part that stays put while the list scrolls');
+          assert([...q('#notices-settings').querySelectorAll('label')].map(l=>l.firstChild.textContent+':'+l.querySelector('select').value).join('|')==='자동으로 남기기:5|AI가 알림 남기기:on|리마인더·마감 알림:1|새 알림 잠깐 띄우기:5|쪽지 자리:top|보관:7|최대 개수:100'&&!q('#notices-more').open&&q('#notices-more > summary').textContent==='알림 설정'&&q('#notices-more').getBoundingClientRect().bottom<=q('#notices-tabs').getBoundingClientRect().top+1&&getComputedStyle(q('#notices-top')).position==='sticky','the six settings sit folded under one line above the list, in the part that stays put while the list scrolls');
           const at=q('#notices').getBoundingClientRect(),bell=q('#notices-open').getBoundingClientRect();
           assert(at.top>=bell.bottom&&Math.abs(at.right-bell.right)<2,'the list hangs under the bell: '+at.top+' '+bell.bottom);
           q('#notices').hidePopover();
@@ -196,6 +196,39 @@ const helpers = `
           await wait(()=>lines().length===total&&!q('#notices-older'),'the fold opens to every notice');
           q('#notices').style.maxHeight='';q('#notices').hidePopover();
         `);
+        await js(`
+          const day=(n)=>{const d=new Date(Date.now()+n*864e5);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+          window.toasts=[];window.Notification=class{constructor(title,options){this.title=title;this.body=options.body;toasts.push(this);}};
+          document.hasFocus=()=>false;
+          window.note=(await rpc('memo_save',{content:'차 점검 예약',remind_on:day(-1)})).note;
+          window.cardNumber=(await rpc('task_add',{work_id:${JSON.stringify(work)},title:'환불 고치기',due:day(-1)})).task.number;
+          window.later=(await rpc('memo_save',{content:'한참 뒤',remind_on:day(9)})).note;
+        `);
+        {
+          const past = new SqliteRepository(join(dataDir, "work.db"));
+          for (const { id } of past.rows("memos"))
+            past.update("memos", { id }, { updated_at: 1 });
+          past.update("work_tasks", { work_id: work }, { updated: 1 });
+          past.close();
+        }
+        await js(`
+          setting('place').value='top';setting('place').dispatchEvent(new Event('change'));
+          await refreshMemos();await refreshDueSoon();await refreshNotices();
+          const mine=async()=>(await rpc('notice_list',{keep:7,max:100})).notices.filter(n=>n.source==='reminder');
+          await wait(async()=>(await mine()).length===2,'the note and the card whose day has come each leave a notice, and the far one does not');
+          await wait(()=>slip().some(n=>n.textContent.includes('메모 리마인더')&&n.textContent.includes('D+1 · 차 점검 예약'))&&slip().some(n=>n.textContent.includes('카드 마감 · 결제 알림')&&n.textContent.includes('환불 고치기')),'both stick as slips: '+slip().map(n=>n.textContent));
+          assert(toasts.length>=1&&toasts[0].title&&toasts.reduce((n,x)=>n+1+Number((x.body.match(/ \\+(\\d+)$/)||[0,0])[1]),0)===2,'with the window behind other apps the computer shows them too: '+JSON.stringify(toasts));
+          const shown=toasts.length;await refreshNotices();await refreshNotices();
+          assert((await mine()).length===2&&toasts.length===shown,'they come only once');
+          if(window.shotReminders)return 'shot';
+          slip().find(n=>n.textContent.includes('환불 고치기')).click();
+          await wait(()=>q('[data-remind="task:'+${JSON.stringify(work)}+':'+cardNumber+'"]'),'pressing the card notice opens its card, where the time can be chosen');
+          const pick=q('[data-remind^="task:"]');
+          assert(pick.selectedOptions[0].textContent==='기본값 (1일 전)','a card starts with the default');
+          pick.value='3';pick.dispatchEvent(new Event('change'));
+          await refreshNotices();
+          assert((await rpc('reminder_check',{before:1})).before['task:'+${JSON.stringify(work)}+':'+cardNumber]===3,'its own choice is kept');
+        `);
         console.log(
           JSON.stringify({
             result: "pass",
@@ -209,6 +242,7 @@ const helpers = `
               "a long list keeps its top in place and folds older read notices",
               "slips stack to two, from the top or the bottom as chosen",
               "the keep period drops older notices and is remembered",
+              "a note reminder and a card due date leave one notice each, also outside the window, and open what they name",
             ],
           }),
         );

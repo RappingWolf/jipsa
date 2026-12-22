@@ -34,6 +34,8 @@ export class Workspace extends Notices {
     notice_list: (data: Data) => this.noticeList(data),
     notice_add: (data: Data) => this.noticeAdd(data),
     notice_read: (data: Data) => this.noticeRead(data),
+    reminder_check: (data: Data) => this.reminderCheck(data),
+    reminder_set: (data: Data) => this.reminderSet(data),
     memo_list: () => ({ notes: this.notes() }),
     memo_save: (data: Data) => this.saveMemo(data),
     memo_order: (data: Data) => this.orderMemos(data),

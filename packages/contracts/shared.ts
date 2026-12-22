@@ -430,6 +430,8 @@ export const translations: Record<string, string> = {
     "A memo attached to a conversation cannot be moved or detached. If it is no longer needed, mark it with memo done",
   "메모를 붙일 대화가 올바르지 않습니다":
     "The conversation to stick the note on is not valid",
+  "미리 알림 날수가 올바르지 않습니다":
+    "The number of days to notify ahead is not valid",
   "메모 투명도는 {n}에서 {n} 사이로 보내세요":
     "Send the note opacity as a number from {n} to {n}",
   투명도: "Opacity",
@@ -788,6 +790,14 @@ export const translations: Record<string, string> = {
   "다른 Claude 대화가 열려서 화면을 닫았습니다. 대화를 다시 열어 주세요.":
     "Another Claude conversation opened here, so the screen was closed. Open the conversation again.",
   "새 알림 잠깐 띄우기": "Show a new notice briefly",
+  "리마인더·마감 알림": "Reminders and due dates",
+  "미리 알림": "Notify",
+  당일만: "On the day",
+  "{n}일 전": "{n} d before",
+  "알리지 않음": "Off",
+  "기본값 ({when})": "Default ({when})",
+  "카드 마감": "Card due",
+  "메모 리마인더": "Note reminder",
   "{n}초": "{n} s",
   "아직 알림이 없습니다.": "No notices yet.",
   "알림은 {n}~{n}자 한 줄로 쓰세요":

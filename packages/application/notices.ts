@@ -6,9 +6,15 @@ import {
   noticeKeepDays,
   noticeMaxCounts,
   noticeMaxLength,
+  required,
 } from "../contracts";
+import { memoReminder } from "../memos/shared";
 import { Memos } from "./memos";
+import { openDueTasks } from "./task-board";
 
+const reminderLateDays = 7;
+const reminderBefore = (days: unknown) =>
+  Number.isSafeInteger(days) && Number(days) >= -1 && Number(days) <= 30;
 const jipsaNotices = {
   moved:
     "Claude가 이 대화를 백그라운드 세션으로 옮겼습니다. 그대로 쓰면 되고, 대화를 끝내면 같이 끝납니다.",
@@ -114,5 +120,103 @@ export class Notices extends Memos {
     for (const n of unread)
       this.repo.update("notices", { id: n.id }, { read: 1 });
     return { read: unread.length };
+  }
+  private reminderItems() {
+    return [
+      ...this.notes()
+        .filter(memoReminder)
+        .map((memo) => ({
+          target: "memo:" + memo.id,
+          work_id: memo.work_id,
+          name: memo.name || memo.content.split("\n")[0],
+          date: memo.remind_on!,
+          changed: memo.updated_at,
+        })),
+      ...openDueTasks(this.repo).map((task) => ({
+        target: `task:${task.work_id}:${task.number}`,
+        work_id: task.work_id,
+        name: `#${task.number} ${task.title}`,
+        date: task.record.due,
+        changed: task.updated,
+      })),
+    ];
+  }
+  reminderCheck(data: Data, now = new Date()) {
+    if (!reminderBefore(data.before))
+      fail("미리 알림 날수가 올바르지 않습니다");
+    const saved = new Map(
+        this.repo.rows("reminders").map((row) => [row.target, row]),
+      ),
+      notices = [];
+    for (const {
+      target,
+      work_id,
+      name,
+      date,
+      changed,
+    } of this.reminderItems()) {
+      const own = saved.get(target),
+        before = own?.before ?? data.before,
+        [year, month, day] = date.split("-").map(Number),
+        at = (days: number) => new Date(year, month - 1, day - days, 9),
+        moment = [0, before].find((days) => now >= at(days));
+      if (before < 0 || moment === undefined) continue;
+      const sent = date + (moment ? "/before" : "/day");
+      if (
+        own?.sent === sent ||
+        now >= at(-reminderLateDays) ||
+        Math.max(changed, own?.changed ?? 0) >= at(moment).getTime() / 1000
+      )
+        continue;
+      const left = Math.round(
+          (at(0).getTime() - new Date(now).setHours(9, 0, 0, 0)) / 864e5,
+        ),
+        notice = {
+          id: randomUUID(),
+          session_id: "",
+          work_id,
+          text: `${left > 0 ? "D-" + left : left ? "D+" + -left : "D-Day"} · ${name}`.slice(
+            0,
+            noticeMaxLength,
+          ),
+          took: null,
+          source: "reminder",
+          created: now.getTime() / 1000,
+          read: 0,
+          target,
+        };
+      this.repo.transaction(() => {
+        this.saveReminder(target, { sent });
+        this.repo.insert("notices", notice);
+      });
+      notices.push(notice);
+    }
+    return {
+      notices,
+      before: Object.fromEntries(
+        [...saved].map(([target, row]) => [target, row.before]),
+      ),
+    };
+  }
+  reminderSet(data: Data) {
+    if (data.before !== null && !reminderBefore(data.before))
+      fail("미리 알림 날수가 올바르지 않습니다");
+    this.saveReminder(required(data, "target"), {
+      before: data.before,
+      changed: Date.now() / 1000,
+    });
+    return {};
+  }
+  private saveReminder(target: string, patch: Data) {
+    if (this.repo.rows("reminders", { target }).length)
+      this.repo.update("reminders", { target }, patch);
+    else
+      this.repo.insert("reminders", {
+        target,
+        before: null,
+        changed: 0,
+        sent: null,
+        ...patch,
+      });
   }
 }

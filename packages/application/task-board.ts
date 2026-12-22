@@ -29,6 +29,13 @@ export function awayWorks(repo: Repository) {
       .map((w) => w.id),
   );
 }
+export function openDueTasks(repo: Repository) {
+  const away = awayWorks(repo);
+  return repo
+    .rows("work_tasks")
+    .map(task)
+    .filter((t) => t.record.due && !taskClosed(t) && !away.has(t.work_id));
+}
 export class TaskBoard {
   constructor(protected repo: Repository & DocumentRepository) {}
   list(work: string) {

@@ -99,6 +99,7 @@ test("legacy migration preserves conversation identity and makes a restorable ba
         "notices",
         "daily_reports",
         "daily_notes",
+        "reminders",
       ],
     );
     assert.equal(

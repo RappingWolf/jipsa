@@ -20,6 +20,7 @@ export const repositoryTables = [
   "deploy_services",
   "document_drawings",
   "notices",
+  "reminders",
   "daily_reports",
   "daily_notes",
 ] as const;

@@ -19,6 +19,7 @@ import { linkedText, taskReplyControls } from "./reply.js";
 import { reorder, statusChip, taskField } from "./card-parts.js";
 import { openTaskCard } from "./card.js";
 import { date } from "../time.js";
+import { remindSelect } from "../remind.js";
 import { workStatusRules } from "../packages/works/shared.js";
 export function taskSidebar(card) {
   const {
@@ -183,6 +184,11 @@ export function taskSidebar(card) {
   due.className = "paper-chip";
   saveOnLeave(due, "due");
   side.append(taskField("마감일", due));
+  if (task.record.due) {
+    const remind = remindSelect(`task:${work}:${task.number}`);
+    remind.className = "paper-chip";
+    side.append(taskField("미리 알림", remind));
+  }
   const ticket = element("input", undefined, "paper-chip");
   ticket.placeholder = "PROJ-1234";
   saveOnLeave(ticket, "ticket");

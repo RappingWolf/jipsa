@@ -622,6 +622,7 @@ test("v12 macro migration backs up every existing row and reopens without losing
             { name: "document_favorites", rows: [] },
             { name: "document_refs", rows: [] },
             { name: "notices", rows: [] },
+            { name: "reminders", rows: [] },
             { name: "task_links", rows: [] },
             ...before.map((table) => ({
               ...table,

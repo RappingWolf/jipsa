@@ -714,6 +714,11 @@ async function start() {
     )
       fail("허용되지 않은 화면", "UNAUTHORIZED");
   };
+  ipcMain.handle("jipsa:come-forward", (event) => {
+    valid(event);
+    window?.show();
+    window?.focus();
+  });
   ipcMain.handle("jipsa:refocus", (event) => {
     const owner = BrowserWindow.fromWebContents(event.sender);
     owner?.blurWebView();

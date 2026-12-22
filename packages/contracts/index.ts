@@ -36,6 +36,8 @@ const rules = {
   notice_list: {},
   notice_add: {},
   notice_read: {},
+  reminder_check: {},
+  reminder_set: {},
   work_delete: {},
   session_delete: {},
   daily_read: {},

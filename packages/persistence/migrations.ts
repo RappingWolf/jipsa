@@ -586,4 +586,11 @@ export const migrations: [number, (db: DatabaseSync) => void][] = [
   ],
   [51, (db) => db.exec("ALTER TABLE works DROP COLUMN kind;")],
   [52, (db) => db.exec("ALTER TABLE memos ADD COLUMN list_json TEXT;")],
+  [
+    53,
+    (db) =>
+      db.exec(
+        "ALTER TABLE notices ADD COLUMN target TEXT; CREATE TABLE IF NOT EXISTS reminders (target TEXT PRIMARY KEY, before INTEGER, changed REAL NOT NULL, sent TEXT);",
+      ),
+  ],
 ];

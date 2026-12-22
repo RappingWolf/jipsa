@@ -1,3 +1,4 @@
+import { remindSelect } from "../remind.js";
 import {
   $,
   button,
@@ -400,6 +401,11 @@ function handles(card, note, item) {
     if (event.key === "Enter") event.target.blur();
   };
   item.append(palette, remind);
+  if (note.remind_on) {
+    const early = element("label", t("미리 알림"), "memo-remind");
+    early.append(remindSelect("memo:" + note.id));
+    item.append(early);
+  }
 }
 function remindField(value) {
   const row = element("label", t("볼 날짜"), "memo-remind"),

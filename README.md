@@ -31,7 +31,7 @@ To start, press **＋ New work**, give it a title and a request, and start a con
 - **Works**: one job's conversations, documents and notes together, ready to pick up again.
 - **Boards**: Stories and Tasks as a board, a map or a list. In **Approvals**, expand one Work and click **Ask together** to draft a question about all its pending cards in a conversation for that Work. Review the text and press Enter to send it.
 - **Step boards**: what the AI read, changed and ran while it answered, step by step.
-- **Schedules**: due dates, reminders, and weekly and daily reports.
+- **Schedules**: due dates, reminders, and weekly and daily reports. Jipsa notifies you at 9 AM on the day and, by default, the day before; change the default under the bell, or set it on one card or note.
 - **Deploys**: the changes and PRs that ship together, and the order the services ship in.
 - **Macros**: instructions you use often, one button away. Ask the AI to add one and it does it with `jipsa macro add`. **Commands** in the macro window keep shell lines you run often (like `!git status`) as dark keys; a key puts the line in the conversation input and you press Enter.
 

@@ -11,7 +11,7 @@ import { viewChoice } from "../settings/choices.js";
 import { openWorkTask } from "./decisions.js";
 import { taskLabel } from "./index.js";
 import { dueChip, dueDays } from "../time.js";
-let dueTasks = [];
+export let dueTasks = [];
 export async function refreshDueSoon() {
   dueTasks = (await rpc("task_due")).tasks;
   const host = $("due-soon");

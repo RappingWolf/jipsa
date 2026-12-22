@@ -23,6 +23,10 @@ import {
 import { selectSession } from "./terminal/index.js";
 import { ago, duration } from "./time.js";
 import { savedChoice } from "./settings/choices.js";
+import { documentWindow } from "./document-window.js";
+import { openMemos } from "./memos/index.js";
+import { openWorkTask } from "./tasks/decisions.js";
+import { checkReminders, remindChoices, remindFallback } from "./remind.js";
 
 const choices = {
     auto: [
@@ -36,6 +40,7 @@ const choices = {
       ["on", "허용"],
       ["off", "허용 안 함"],
     ],
+    before: remindChoices,
     slip: [
       ["3", "3초"],
       ["5", "5초"],
@@ -53,6 +58,7 @@ const choices = {
   names = {
     auto: "자동으로 남기기",
     ai: "AI가 알림 남기기",
+    before: "리마인더·마감 알림",
     slip: "새 알림 잠깐 띄우기",
     place: "쪽지 자리",
     keep: "보관",
@@ -61,6 +67,7 @@ const choices = {
   fallback = {
     auto: "5",
     ai: "on",
+    before: remindFallback,
     slip: "5",
     place: "top",
     keep: "7",
@@ -80,14 +87,22 @@ let notices = [],
 const shown = () =>
     notices.filter((n) => n.source !== "ai" || chosen("ai") === "on"),
   session = (n) => listing.sessions.find((s) => s.id === n.session_id),
+  reminder = (n) => n.source === "reminder",
   where = (n) =>
-    session(n)
-      ? conversationPlace(session(n), n.work_id)
-      : workTitle(n.work_id),
+    reminder(n)
+      ? [
+          t(n.target.startsWith("memo:") ? "메모 리마인더" : "카드 마감"),
+          n.work_id && workTitle(n.work_id),
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : session(n)
+        ? conversationPlace(session(n), n.work_id)
+        : workTitle(n.work_id),
   agent = (n) => (session(n) ? agentName(session(n).agent) : ""),
   color = (n) => noteColorOf(n.work_id ?? ""),
   took = (n) =>
-    n.source === "jipsa"
+    n.source === "jipsa" || reminder(n)
       ? ""
       : n.took === null
         ? t("AI가 남김")
@@ -110,7 +125,11 @@ async function go(n) {
   box.hidePopover();
   slips.replaceChildren();
   await rpc("notice_read", { id: n.id, session: null });
-  if (session(n)) await selectSession(n.session_id);
+  if (reminder(n)) {
+    const [kind, id, number] = n.target.split(":");
+    if (kind === "memo") await openMemos({ note: id });
+    else await openWorkTask(id, Number(number));
+  } else if (session(n)) await selectSession(n.session_id);
   await refreshNotices();
 }
 function place() {
@@ -160,6 +179,19 @@ slips.onpointerleave = () => {
   paused = false;
   for (const node of slips.children) node.resume?.();
 };
+function alertOutside(made) {
+  if (!made.length || document.hasFocus()) return;
+  const [first, ...rest] = made,
+    alert = new Notification(where(first), {
+      body: first.text + (rest.length ? " +" + rest.length : ""),
+    });
+  alert.onclick = () => {
+    window.jipsa
+      .comeForward()
+      .then(() => (rest.length ? box.showPopover() : go(first)))
+      .catch(error);
+  };
+}
 function draw() {
   const list = shown(),
     unread = list.filter((n) => !n.read);
@@ -207,7 +239,7 @@ function draw() {
           "small",
           [
             where(n),
-            n.source === "jipsa"
+            n.source === "jipsa" || reminder(n)
               ? ""
               : n.took === null
                 ? agent(n) + languageText("가 남김", " left it")
@@ -259,6 +291,8 @@ export async function refreshNotices() {
       min_seconds: minutes * 60,
       ai: chosen("ai") === "on",
     });
+  const made = documentWindow ? [] : await checkReminders();
+  alertOutside(made);
   notices = (
     await rpc("notice_list", {
       keep: Number(chosen("keep")),
@@ -275,7 +309,11 @@ export async function refreshNotices() {
     await rpc("notice_read", { session: selected });
     for (const n of notices) if (seen(n)) n.read = 1;
   }
-  const fresh = known ? shown().filter((n) => !n.read && !known.has(n.id)) : [];
+  const fresh = shown().filter(
+    (n) =>
+      !n.read &&
+      (known ? !known.has(n.id) : made.some(({ id }) => id === n.id)),
+  );
   known = new Set(notices.map((n) => n.id));
   if (!box.matches(":popover-open"))
     for (const n of fresh.slice(0, 2).reverse()) stick(n);
