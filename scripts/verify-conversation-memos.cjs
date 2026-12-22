@@ -363,6 +363,9 @@ const helpers = `
             assert(!paper('묻기 표').querySelector('.ask-lit'),'leaving the table row unlights both');
             menu().querySelectorAll('.ask-row input')[1].click();
             assert(!menu().querySelector('.ask-send').disabled&&menu().querySelector('.ask-send').textContent.includes('1')&&open().textContent.includes('· 1'),'picking a row counts it on the send button and on the ask button');
+            {const area=$('conversation-memos');area.style.right=(area.getBoundingClientRect().width-263)+'px';await new Promise(r=>setTimeout(r,100));
+            const passes=[...document.querySelectorAll('#conversation-memos .daily-pass')],tall=passes.filter(b=>b.scrollHeight>b.clientHeight+1||b.getBoundingClientRect().height>32).map(b=>b.textContent);area.style.right='';
+            if(!passes.length||tall.length)throw Error('in a narrow conversation the pass button stays on one line: '+tall);}
             menu().hidePopover();
             {const now=(await rpc('memo_list')).notes.find(n=>n.id===m.id);await rpc('memo_save',{id:m.id,version:now.version,content:'묻기 표 ',list:now.list});}
             await refreshMemos();await wait(()=>paper('묻기 표')?.dataset.version!==String(m.version),'the memo is drawn again after a change');
