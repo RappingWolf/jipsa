@@ -368,7 +368,7 @@ export class TranscriptActivity implements ActivitySource {
       return {
         codexFormat: "app-server" as const,
         log: kept.log,
-        detail: (step: string) => kept.details.get(step) ?? null,
+        detail: (step: string) => this.records!.detail(key, step),
       };
     const followed = this.follow(session, subagent);
     if (open && session.agent === "codex" && !followed?.log.boards.length)

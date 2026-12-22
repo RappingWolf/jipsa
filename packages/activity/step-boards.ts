@@ -24,7 +24,9 @@ export class BoardLog {
   stopped = new Map<string, number>();
   subagent: string | null = null;
   continued: string | null = null;
+  changed = new Set<number>();
   private steps = new Map<string, ActivityStep>();
+  private boardOf = new Map<string, number>();
   private last = 0;
 
   ask(question: string, at: number) {
@@ -35,6 +37,7 @@ export class BoardLog {
       answer: null,
       steps: [],
     });
+    this.touch();
     this.last = Math.max(this.last, at);
   }
 
@@ -42,6 +45,7 @@ export class BoardLog {
     const board = this.boards.at(-1);
     if (!board) return;
     (board.said ??= []).push({ text, at });
+    this.touch();
     this.last = Math.max(this.last, at);
   }
 
@@ -50,7 +54,14 @@ export class BoardLog {
     const started: ActivityStep = { ...step, ended: null, ok: null };
     this.boards.at(-1)!.steps.push(started);
     this.steps.set(step.id, started);
+    this.boardOf.set(step.id, this.boards.length - 1);
+    this.touch();
     this.last = Math.max(this.last, step.started);
+  }
+
+  retitle(question: string) {
+    this.boards.at(-1)!.question = question;
+    this.touch();
   }
 
   has(id: string) {
@@ -62,14 +73,29 @@ export class BoardLog {
     if (!step) return;
     step.ended = at;
     step.ok = ok;
+    this.changed.add(this.boardOf.get(id)!);
     if (source) this.sources.set(id, source);
     this.last = Math.max(this.last, at);
   }
 
+  private touch() {
+    this.changed.add(this.boards.length - 1);
+  }
+
   snapshot() {
-    const { boards, effort, subagent, busy } = this;
+    return { boards: this.boards, ...this.state() };
+  }
+
+  changes() {
     return {
-      boards,
+      ...this.state(),
+      changed: [...this.changed].map((at) => [at, this.boards[at]] as const),
+    };
+  }
+
+  private state() {
+    const { effort, subagent, busy } = this;
+    return {
       effort,
       subagent,
       busy,
@@ -86,11 +112,12 @@ export class BoardLog {
       returned: new Map(saved.returned ?? []),
       stopped: new Map(saved.stopped ?? []),
     });
-    for (const board of this.boards) {
+    for (const [at, board] of this.boards.entries()) {
       settle(board);
       this.last = Math.max(this.last, board.asked, board.answered ?? 0);
       for (const step of board.steps) {
         this.steps.set(step.id, step);
+        this.boardOf.set(step.id, at);
         this.last = Math.max(this.last, step.started, step.ended ?? 0);
       }
     }
@@ -102,6 +129,7 @@ export class BoardLog {
     board.answered = at;
     board.answer = text ?? board.answer;
     this.busy = false;
+    this.touch();
     this.last = Math.max(this.last, at);
     settle(board);
   }

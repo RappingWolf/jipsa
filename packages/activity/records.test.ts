@@ -941,7 +941,6 @@ test("while an AI keeps working, its whole record is written at most once in ten
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
   try {
     const kept = records(),
-      file = join(dir, "activity", claudeId + ".json"),
       ask = (prompt: string) =>
         kept.claude({
           session_id: claudeId,
@@ -957,7 +956,7 @@ test("while an AI keeps working, its whole record is written at most once in ten
     ask("마지막 질문");
     kept.flush();
     assert.equal(
-      JSON.parse(readFileSync(file, "utf8")).boards.at(-1).question,
+      records().get(claudeId)!.log.boards.at(-1)!.question,
       "마지막 질문",
     );
   } finally {
@@ -997,6 +996,73 @@ test("a step board with many subagents looks for a deleted conversation file onc
         .length,
       1,
     );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a long conversation saves only the step boards that changed, and everything is there after a restart, a move and a rewrite", () => {
+  const { dir, records } = place(),
+    folder = join(dir, "activity"),
+    moved = "33333333-3333-4333-8333-333333333333";
+  try {
+    const hook = (
+      kept: ActivityRecords,
+      event: Record<string, unknown>,
+      session_id = claudeId,
+    ) => kept.claude({ session_id, ...event });
+    const first = records();
+    for (let i = 0; i < 300; i++)
+      hook(first, {
+        hook_event_name: "UserPromptSubmit",
+        prompt: "질문 " + i + " " + "가".repeat(500),
+      });
+    hook(first, {
+      hook_event_name: "PreToolUse",
+      tool_use_id: "late",
+      tool_name: "Read",
+      tool_input: { file_path: "/a.ts" },
+    });
+    first.flush();
+    const base = readFileSync(join(folder, claudeId + ".json"), "utf8");
+    hook(first, { hook_event_name: "UserPromptSubmit", prompt: "다음 질문" });
+    hook(first, {
+      hook_event_name: "PostToolUse",
+      tool_use_id: "late",
+      tool_response: {
+        file: { content: "const a = 1", startLine: 1, totalLines: 1 },
+      },
+    });
+    first.flush();
+    assert.equal(readFileSync(join(folder, claudeId + ".json"), "utf8"), base);
+    const added = readFileSync(
+      join(folder, claudeId + ".changes.jsonl"),
+      "utf8",
+    );
+    assert.ok(added.length < base.length / 20);
+    const now = first.get(claudeId)!.log.snapshot(),
+      again = records();
+    assert.deepEqual(again.get(claudeId)!.log.snapshot(), now);
+    assert.equal(again.detail(claudeId, "late")?.text, "const a = 1");
+    again.move(claudeId, moved);
+    assert.deepEqual(records().get(moved)!.log.snapshot(), now);
+    for (let i = 0; i < 12; i++) {
+      hook(
+        again,
+        {
+          hook_event_name: "UserPromptSubmit",
+          prompt: i + "나".repeat(100000),
+        },
+        moved,
+      );
+      again.flush();
+    }
+    const files = readdirSync(folder).sort();
+    assert.deepEqual(
+      records().get(moved)!.log.snapshot(),
+      again.get(moved)!.log.snapshot(),
+    );
+    assert.ok(files.every((name) => name.startsWith(moved)));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

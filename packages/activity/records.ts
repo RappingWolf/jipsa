@@ -7,6 +7,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -26,11 +27,13 @@ export interface ActivitySettings {
 }
 const conversation = /^[\w-]+$/,
   day = 86400000,
-  saveDelay = 10000;
+  saveDelay = 10000,
+  changesMin = 1 << 20;
 
 export class ActivityRecords {
   private kept = new Map<string, ActivityRecord>();
   private unsaved = new Map<string, NodeJS.Timeout>();
+  private written = new Set<string>();
   private current: ActivitySettings = { days: 30, capture: true };
 
   constructor(
@@ -68,19 +71,34 @@ export class ActivityRecords {
     if (kept) return kept;
     if (!existsSync(this.file(key, ".json"))) return null;
     const record = { log: new BoardLog(), details: new Map() };
-    record.log.restore(
-      JSON.parse(readFileSync(this.file(key, ".json"), "utf8")),
-    );
-    if (existsSync(this.file(key, ".steps.jsonl")))
-      for (const line of readFileSync(
-        this.file(key, ".steps.jsonl"),
-        "utf8",
-      ).split("\n"))
+    const saved = JSON.parse(readFileSync(this.file(key, ".json"), "utf8")),
+      changes = this.file(key, ".changes.jsonl");
+    if (existsSync(changes))
+      for (const line of readFileSync(changes, "utf8").split("\n"))
         try {
-          record.details.set(...(JSON.parse(line) as [string, ActivityDetail]));
+          const { changed, ...state } = JSON.parse(line);
+          Object.assign(saved, state);
+          for (const [at, board] of changed) saved.boards[at] = board;
         } catch {}
+    record.log.restore(saved);
     this.kept.set(key, record);
+    this.written.add(key);
     return record;
+  }
+
+  detail(key: string, step: string): ActivityDetail | null {
+    const kept = this.kept.get(key)?.details.get(step),
+      file = this.file(key, ".steps.jsonl");
+    if (kept || !existsSync(file)) return kept ?? null;
+    const lines = "\n" + readFileSync(file, "utf8"),
+      at = lines.lastIndexOf("\n[" + JSON.stringify(step) + ",") + 1;
+    if (!at) return null;
+    const end = lines.indexOf("\n", at);
+    try {
+      return JSON.parse(lines.slice(at, end < 0 ? undefined : end))[1];
+    } catch {
+      return null;
+    }
   }
 
   claude(event: Data) {
@@ -111,7 +129,7 @@ export class ActivityRecords {
       if (spawned.task && !record.log.boards.length)
         record.log.ask(spawned.task, at);
       const shown = claudeHook(record.log, event, at);
-      if (shown) this.detail(key, record, event.tool_use_id, shown);
+      if (shown) this.keep(key, record, event.tool_use_id, shown);
     });
   }
 
@@ -128,7 +146,7 @@ export class ActivityRecords {
     if (!conversation.test(thread)) return;
     this.change(thread, (record) => {
       for (const [step, shown] of codexNotice(record.log, message))
-        this.detail(thread, record, step, shown);
+        this.keep(thread, record, step, shown);
     });
   }
 
@@ -137,7 +155,7 @@ export class ActivityRecords {
       thread,
       (record) => {
         for (const [step, shown] of codexTurns(record.log, turns))
-          this.detail(thread, record, step, shown);
+          this.keep(thread, record, step, shown);
       },
       false,
     );
@@ -147,16 +165,19 @@ export class ActivityRecords {
     this.flush();
     const old = encodeURIComponent(from),
       next = encodeURIComponent(to);
-    for (const name of readdirSync(this.dir))
+    const names = readdirSync(this.dir);
+    for (const name of names)
       if (name.startsWith(old + ".") || name.startsWith(old + "%2F")) {
-        const target = join(this.dir, next + name.slice(old.length));
-        if (!existsSync(target)) renameSync(join(this.dir, name), target);
+        const target = next + name.slice(old.length);
+        if (!names.includes(target.replace(".changes.jsonl", ".json")))
+          renameSync(join(this.dir, name), join(this.dir, target));
       }
     for (const key of [...this.kept.keys()])
       if (key === from || key.startsWith(from + "/")) {
         const moved = to + key.slice(from.length);
         if (!this.kept.has(moved)) this.kept.set(moved, this.kept.get(key)!);
         this.kept.delete(key);
+        this.written.delete(key);
       }
   }
 
@@ -168,6 +189,7 @@ export class ActivityRecords {
     for (const key of [...this.kept.keys()])
       if (key === id || key.startsWith(id + "/")) {
         this.kept.delete(key);
+        this.written.delete(key);
         this.settled(key);
       }
   }
@@ -178,13 +200,29 @@ export class ActivityRecords {
 
   private save(key: string) {
     this.settled(key);
-    const file = this.file(key, ".json");
-    writeFileSync(
-      file + ".tmp",
-      JSON.stringify(this.kept.get(key)!.log.snapshot()),
-      { mode: 0o600 },
-    );
-    renameSync(file + ".tmp", file);
+    const file = this.file(key, ".json"),
+      changes = this.file(key, ".changes.jsonl"),
+      { log } = this.kept.get(key)!;
+    if (
+      this.written.has(key) &&
+      existsSync(file) &&
+      (!existsSync(changes) ||
+        statSync(changes).size < Math.max(changesMin, statSync(file).size))
+    ) {
+      appendFileSync(changes, JSON.stringify(log.changes()) + "\n", {
+        mode: 0o600,
+      });
+      const now = new Date();
+      utimesSync(file, now, now);
+    } else {
+      writeFileSync(file + ".tmp", JSON.stringify(log.snapshot()), {
+        mode: 0o600,
+      });
+      renameSync(file + ".tmp", file);
+      rmSync(changes, { force: true });
+      this.written.add(key);
+    }
+    log.changed.clear();
   }
 
   private settled(key: string) {
@@ -198,8 +236,11 @@ export class ActivityRecords {
       const file = join(this.dir, name);
       if (statSync(file).mtimeMs >= now - this.current.days * day) continue;
       rmSync(file, { force: true });
-      const key = decodeURIComponent(name.replace(/(\.steps)?\.json(l)?$/, ""));
+      const key = decodeURIComponent(
+        name.replace(/(\.steps|\.changes)?\.json(l)?$/, ""),
+      );
       this.kept.delete(key);
+      this.written.delete(key);
       this.settled(key);
     }
   }
@@ -225,14 +266,14 @@ export class ActivityRecords {
       );
   }
 
-  private detail(
+  private keep(
     key: string,
     record: ActivityRecord,
     step: string,
     shown: ActivityDetail,
   ) {
-    record.details.set(step, shown);
-    if (this.current.capture)
+    if (!this.current.capture) record.details.set(step, shown);
+    else
       appendFileSync(
         this.file(key, ".steps.jsonl"),
         JSON.stringify([step, shown]) + "\n",

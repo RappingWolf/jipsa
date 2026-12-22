@@ -44,7 +44,7 @@ function personAsked(log: BoardLog, text: string, at: number) {
     board.answered === null &&
     !board.steps.length
   )
-    board.question = text;
+    log.retitle(text);
   else log.ask(text, at);
 }
 
