@@ -327,6 +327,25 @@ process.stdin.on('data', data => process.stdout.write(data.toString('hex')));
           "the hint cover hid the new text at the same cursor position",
         );
         await typed(["commit", "나"]);
+        const faint = await js(`(async () => {
+          const {applyTerminalView} = await import('./terminal/index.js'), root = document.documentElement, mode = root.dataset.mode, term = terminalSessions.get(selected).term;
+          const level = c => { const [r, g, b] = c.match(/[\\d.]+/g).map(v => v / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+          root.dataset.mode = 'dark';
+          await applyTerminalView();
+          const codes = [30, 31, 32, 33, 34, 35, 36, 37, 90, 91, 92, 93, 94, 95, 96, 97];
+          await new Promise(done => term.write('\\r\\n' + codes.map(c => '\\x1b[' + c + 'mc' + c + '\\x1b[0m ').join(''), done));
+          await new Promise(r => setTimeout(r, 400));
+          const back = level(getComputedStyle(root).getPropertyValue('--surface').trim().replace(/^#(..)(..)(..)$/, (_, ...h) => h.slice(0, 3).map(x => parseInt(x, 16)).join(' ')));
+          const seen = [...term.element.querySelectorAll('.xterm-rows span')].filter(n => /^c\\d\\d$/.test(n.textContent)).map(n => [n.textContent, (level(getComputedStyle(n).color) + 0.05) / (back + 0.05)]);
+          root.dataset.mode = mode;
+          await applyTerminalView();
+          return seen.length === 16 ? seen.filter(([, ratio]) => ratio < 4.4) : ['only ' + seen.length + ' colours drawn'];
+        })()`);
+        assert(
+          !faint.length,
+          "every terminal colour is readable in dark mode: " +
+            JSON.stringify(faint),
+        );
         console.log(
           JSON.stringify({
             result: "pass",

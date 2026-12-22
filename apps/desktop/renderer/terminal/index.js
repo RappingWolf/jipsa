@@ -44,6 +44,7 @@ import {
 import {
   attachCodexHistory,
   terminalColors,
+  terminalContrast,
   terminalTheme,
 } from "./appearance.js";
 import { showGlance } from "../glance.js";
@@ -70,6 +71,7 @@ export function terminalView() {
     fontFamily: terminalFonts[viewChoice("jipsa.view.terminalFont")],
     fontSize: Number(viewChoice("jipsa.view.terminalSize")),
     theme: terminalTheme(),
+    minimumContrastRatio: terminalContrast(),
   };
 }
 export function loadTerminalFont() {
