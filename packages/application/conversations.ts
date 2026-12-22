@@ -24,6 +24,7 @@ import {
 import type { ActivitySource } from "../activity";
 import { Repository, Runtime } from "./ports";
 import { Subagents } from "./subagents";
+import { pickableWork } from "./works";
 
 export function changeConversationId(
   repo: Repository,
@@ -221,11 +222,12 @@ export class Conversations extends Subagents {
       const workId = data.work_id ? required(data, "work_id") : null;
       let providerId: string | null = null;
       if (attaching) {
-        this.work(workId || fail("연결할 업무가 필요합니다"));
+        const target = this.work(workId || fail("연결할 업무가 필요합니다"));
         providerId = required(data, "provider_session_id").toLowerCase();
         if (!conversationId.test(providerId))
           fail("올바른 CLI 세션 ID(UUID)를 입력하세요");
         const existing = conversationUsing(this.repo, data.agent, providerId);
+        if (existing?.work_id !== target.id) pickableWork(target);
         if (existing) {
           if (existing.work_id !== workId) {
             if (this.runtime?.status(existing.id) === "running")
@@ -234,6 +236,9 @@ export class Conversations extends Subagents {
             if ((existing.work_id ?? null) !== data.previous_work_id)
               fail("연결된 업무가 변경되었습니다. 다시 확인하세요", "CONFLICT");
           }
+          const now = Date.now() / 1000;
+          if (existing.work_id && existing.work_id !== workId)
+            this.recordMove(existing.id, existing.work_id, workId, now);
           if (existing.work_id !== workId || existing.hidden)
             this.repo.update(
               "sessions",
@@ -242,7 +247,7 @@ export class Conversations extends Subagents {
                 work_id: workId,
                 hidden: 0,
                 version: existing.version + 1,
-                updated_at: Date.now() / 1000,
+                updated_at: now,
               },
             );
           return { session: this.session(existing.id) };

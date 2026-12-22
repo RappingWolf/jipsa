@@ -148,7 +148,8 @@ export class WorkTasks extends TaskNotes {
   link(work: string, number: unknown, to: unknown, other: unknown, add = true) {
     return this.repo.transaction(() => {
       const here = this.read(work, number),
-        target = pickableWork(namedWork(this.repo, to));
+        named = namedWork(this.repo, to),
+        target = add ? pickableWork(named) : named;
       if (target.id === work)
         fail("같은 업무의 카드는 task note N --related M으로 붙이세요");
       const there = this.read(target.id, other);
@@ -185,7 +186,7 @@ export class WorkTasks extends TaskNotes {
       if (t.kind === "story")
         fail("스토리는 넘기지 않습니다. 밑의 Task를 하나씩 넘기세요");
       if (taskClosed(t)) fail("닫힌 Task는 넘기지 않습니다", "TASK_CLOSED");
-      const target = namedWork(this.repo, to);
+      const target = pickableWork(namedWork(this.repo, to));
       if (target.id === work) fail("같은 업무로는 넘기지 않습니다");
       if (
         Number.isSafeInteger(story) &&

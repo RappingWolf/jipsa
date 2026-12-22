@@ -369,6 +369,16 @@ test("a card linked to a card in another Work shows on both cards, is unlinked f
     tasks.link(there, theirs, "여기", mine, false);
     assert.deepEqual(tasks.linked(here, mine), []);
     assert.equal(run("task", String(mine)).linked, undefined);
+    tasks.link(here, mine, "저기", theirs);
+    repo.update("works", { id: there }, { status: "done" });
+    for (const into of [
+      () => tasks.link(here, mine, there, theirs),
+      () => tasks.send(here, mine, there),
+    ])
+      assert.throws(into, (e: any) => e.code === "WORK_DONE");
+    tasks.link(here, mine, there, theirs, false);
+    assert.deepEqual(tasks.linked(here, mine), []);
+    repo.update("works", { id: there }, { status: "active" });
     const sent = run(
       "task",
       "send",

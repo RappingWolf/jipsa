@@ -150,6 +150,29 @@ test("moving an existing conversation requires current version and previous Work
       { code: "CONFLICT" },
     );
     assert.equal(repo.rows("sessions").length, 1);
+    assert.deepEqual(
+      service.movesFrom(a.id).map((move) => [move.conversation, move.to]),
+      [["Keep", "B"]],
+      "the Work it left keeps a record",
+    );
+    repo.update("works", { id: a.id }, { status: "done" });
+    for (const provider_session_id of [
+      provider,
+      provider.replace(/^./, (c) => (c === "0" ? "1" : "0")),
+    ])
+      await assert.rejects(
+        service.dispatch("attach_session", {
+          ...input,
+          cwd: dir,
+          work_id: a.id,
+          provider_session_id,
+          ...(provider_session_id === provider
+            ? { session_version: 2, previous_work_id: b.id }
+            : {}),
+        }),
+        { code: "WORK_DONE" },
+      );
+    assert.equal(repo.rows("sessions").length, 1);
   } finally {
     repo.close();
     rmSync(dir, { recursive: true, force: true });
@@ -260,6 +283,17 @@ test("imported sessions use resume in a real PTY; starting prevents Work movemen
       );
       release();
       await launch;
+      assert.equal(
+        service.session(session.id).last_used_at,
+        null,
+        "a conversation nobody has typed in has no last use",
+      );
+      const { sessions } = await service.dispatch("list", {});
+      assert.equal(
+        sessions[0].id,
+        session.id,
+        "one just linked and reopened is listed first",
+      );
       let args = "";
       for (let i = 0; i < 1500; i++) {
         try {
