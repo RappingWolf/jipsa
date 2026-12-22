@@ -491,3 +491,10 @@ test("every jipsa:// link kind written in the code is detected in the terminal, 
     assert.deepEqual(opened, [kind]);
   }
 });
+
+test("a terminal line that is drawn again is not searched for links again", () => {
+  const { terminalLinkMatches } = linksModule(),
+    line = "열기 /tmp/a.md 와 https://example.com/b";
+  assert.equal(terminalLinkMatches(line).length, 2);
+  assert.equal(terminalLinkMatches(line), terminalLinkMatches(line));
+});

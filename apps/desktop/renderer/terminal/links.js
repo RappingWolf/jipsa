@@ -39,8 +39,18 @@ function targetLike(target) {
   );
 }
 
-const markdownTarget = /\]\(([^()\n]+)\)/g;
+const markdownTarget = /\]\(([^()\n]+)\)/g,
+  cardTarget = new RegExp("(?<![A-Za-z])" + cardWords, "gi"),
+  foundLinks = new Map();
 export function terminalLinkMatches(text) {
+  let found = foundLinks.get(text);
+  if (!found) {
+    if (foundLinks.size >= 2000) foundLinks.clear();
+    foundLinks.set(text, (found = findLinks(text)));
+  }
+  return found;
+}
+function findLinks(text) {
   // Hide a Markdown title from every link scan without shifting later cells.
   text = text.replace(markdownTarget, (whole, body) =>
     ("](" + body.replace(linkPatterns.markdownTitle, "") + ")").padEnd(
@@ -59,9 +69,7 @@ export function terminalLinkMatches(text) {
       return;
     matches.push({ index, text: target });
   };
-  for (const match of text.matchAll(
-    new RegExp("(?<![A-Za-z])" + cardWords, "gi"),
-  ))
+  for (const match of text.matchAll(cardTarget))
     matches.push({ index: match.index, text: match[0] });
   for (const target of quotedTargets(text)) add(target.index, target.text);
   for (const match of text.matchAll(markdownTarget))
