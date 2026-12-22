@@ -529,7 +529,7 @@ async function dailyPicture() {
   image.src =
     "data:image/svg+xml;charset=utf-8," +
     encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" data-shot="" data-theme="${document.documentElement.dataset.theme}" style="width:${width}px;height:${height}px;background:${look.backgroundColor};color:${look.color};font:${look.font.replaceAll('"', "'")}"><style>${css}</style>${new XMLSerializer().serializeToString(page)}</div></foreignObject></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" data-shot="" data-theme="${document.documentElement.dataset.theme}" data-mode="${document.documentElement.dataset.mode}" style="width:${width}px;height:${height}px;background:${look.backgroundColor};color:${look.color};font:${look.font.replaceAll('"', "'")}"><style>${css}</style>${new XMLSerializer().serializeToString(page)}</div></foreignObject></svg>`,
     );
   await image.decode();
   canvas.width = width * 2;

@@ -830,6 +830,11 @@ const helpers = `
           check.click();
           await wait(()=>note('#glance','same').querySelectorAll('.daily-check')[1].textContent==='✓','one click checks the next row');
         `);
+        await js(`
+          const light=async()=>{const image=new Image();image.src=await dailyPicture();await image.decode();const c=document.createElement('canvas');c.width=300;c.height=Math.round(300*image.height/image.width);const p=c.getContext('2d');p.drawImage(image,0,0,c.width,c.height);const d=p.getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]+d[i+1]+d[i+2]>600)n++;return n/(d.length/4);};
+          const root=document.documentElement,mode=root.dataset.mode;root.dataset.mode='dark';
+          try{const share=await light();if(share>0.1)throw Error('the picture of the daily report follows dark mode: '+share);}finally{root.dataset.mode=mode;}
+        `);
         console.log(
           JSON.stringify({
             result: "pass",
