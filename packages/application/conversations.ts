@@ -137,7 +137,6 @@ export class Conversations extends Subagents {
           {
             hidden: 0,
             updated_at: now,
-            last_used_at: now,
           },
         );
       }

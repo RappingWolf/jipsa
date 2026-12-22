@@ -207,8 +207,8 @@ export class AgentRuntime implements Runtime {
       id: randomUUID(),
       session: session.id,
       error: null,
-      lastUsed: Date.now() / 1000,
-      savedUse: 0,
+      lastUsed: resume ? (session.last_used_at ?? 0) : Date.now() / 1000,
+      savedUse: resume ? (session.last_used_at ?? 0) : 0,
       started: Date.now() / 1000,
       documentWork: session.work_id || null,
       documentContextChanged: false,
@@ -283,8 +283,8 @@ export class AgentRuntime implements Runtime {
           connected.id,
         );
         entry.session = connected.id;
-        entry.lastUsed = connected.last_used_at;
-        entry.savedUse = connected.last_used_at;
+        entry.savedUse = connected.last_used_at ?? 0;
+        entry.lastUsed = Math.max(entry.savedUse, entry.lastUsed);
       }
       this.changed();
       if (

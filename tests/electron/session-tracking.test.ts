@@ -465,7 +465,7 @@ test("with idle compaction turned off in Jipsa, Claude is launched with idleComp
   }
 });
 
-test("session marks survive hiding and reopening, sort unneeded last, and never change last use", async () => {
+test("session marks survive hiding and reopening, sort unneeded last, and neither they nor reopening the conversation change last use", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-session-marks-")),
     file = join(dir, "work.db");
   let repo = new SqliteRepository(file);
@@ -501,6 +501,18 @@ test("session marks survive hiding and reopening, sort unneeded last, and never 
     });
     assert.equal(service.session(a.id).last_used_at, 200);
     assert.equal(service.session(a.id).mark, "reference");
+    repo.update("sessions", { id: a.id }, { provider_session_id: "aaaa" });
+    service.connectSession(a.id, {
+      id: "aaaa",
+      source: "resume",
+      foreground: true,
+    });
+    assert.equal(
+      service.session(a.id).last_used_at,
+      200,
+      "reopening a conversation is not working in it",
+    );
+    await service.dispatch("hide_session", { session: a.id, hidden: true });
     await service.dispatch("mark_session", { session: a.id, mark: "unneeded" });
     assert.equal((await service.dispatch("list", {})).sessions.at(-1).id, a.id);
     repo.close();
