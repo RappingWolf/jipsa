@@ -99,6 +99,7 @@ function paper(n, right) {
   const node = button("", () => go(n).catch(error), "notice-paper"),
     top = element("span", undefined, "notice-from");
   node.dataset.notice = n.id;
+  node.title = text(n);
   node.dataset.color = color(n);
   node.classList.toggle("notice-jipsa", n.source === "jipsa");
   top.append(element("span", from(n)), element("span", right));
@@ -198,6 +199,7 @@ function draw() {
     ...read.map((n) => {
       const row = button("", () => go(n).catch(error), "notice-row");
       row.dataset.notice = n.id;
+      row.title = text(n);
       row.append(
         element("span", text(n)),
         element("span", ago(n.created)),
