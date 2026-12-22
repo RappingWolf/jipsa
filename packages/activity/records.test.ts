@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
+import fs, {
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -931,6 +931,72 @@ test("a sub-agent hand-back or task notice that reaches Claude's prompt hook is 
       );
       assert.equal(boards[0].steps[0].agent?.state, "stopped");
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("while an AI keeps working, its whole record is written at most once in ten seconds, and quitting keeps the rest", (t) => {
+  const { dir, records } = place();
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
+  try {
+    const kept = records(),
+      file = join(dir, "activity", claudeId + ".json"),
+      ask = (prompt: string) =>
+        kept.claude({
+          session_id: claudeId,
+          hook_event_name: "UserPromptSubmit",
+          prompt,
+        }),
+      write = t.mock.method(fs, "renameSync");
+    for (let second = 0; second < 20; second++) {
+      ask("질문 " + second);
+      t.mock.timers.tick(1000);
+    }
+    assert.ok(write.mock.callCount() >= 1 && write.mock.callCount() <= 2);
+    ask("마지막 질문");
+    kept.flush();
+    assert.equal(
+      JSON.parse(readFileSync(file, "utf8")).boards.at(-1).question,
+      "마지막 질문",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a step board with many subagents looks for a deleted conversation file once, not once per subagent", (t) => {
+  const { dir, records, activity } = place();
+  try {
+    mkdirSync(join(dir, "claude", "project"), { recursive: true });
+    const kept = records(),
+      hook = (event: Record<string, unknown>) =>
+        kept.claude({ session_id: claudeId, ...event });
+    hook({ hook_event_name: "UserPromptSubmit", prompt: "나눠서 해 줘" });
+    for (let i = 0; i < 20; i++) {
+      hook({
+        hook_event_name: "PreToolUse",
+        tool_use_id: "task" + i,
+        tool_name: "Agent",
+        tool_input: { description: "일 " + i, prompt: "일 " + i },
+      });
+      hook({
+        hook_event_name: "SubagentStart",
+        agent_id: "agent" + i,
+        agent_type: "general-purpose",
+      });
+    }
+    const listed = t.mock.method(fs, "readdirSync"),
+      [board] = activity(kept).boards({
+        agent: "claude",
+        provider_session_id: claudeId,
+      });
+    assert.equal(board.steps.filter((step) => step.agent).length, 20);
+    assert.equal(
+      listed.mock.calls.filter((c) => c.arguments[0] === join(dir, "claude"))
+        .length,
+      1,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

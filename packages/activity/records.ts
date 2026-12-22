@@ -25,12 +25,12 @@ export interface ActivitySettings {
   capture: boolean;
 }
 const conversation = /^[\w-]+$/,
-  day = 86400000;
+  day = 86400000,
+  saveDelay = 10000;
 
 export class ActivityRecords {
   private kept = new Map<string, ActivityRecord>();
-  private dirty = new Set<string>();
-  private timer: NodeJS.Timeout | null = null;
+  private unsaved = new Map<string, NodeJS.Timeout>();
   private current: ActivitySettings = { days: 30, capture: true };
 
   constructor(
@@ -168,23 +168,28 @@ export class ActivityRecords {
     for (const key of [...this.kept.keys()])
       if (key === id || key.startsWith(id + "/")) {
         this.kept.delete(key);
-        this.dirty.delete(key);
+        this.settled(key);
       }
   }
 
   flush() {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-    for (const key of this.dirty) {
-      const file = this.file(key, ".json");
-      writeFileSync(
-        file + ".tmp",
-        JSON.stringify(this.kept.get(key)!.log.snapshot()),
-        { mode: 0o600 },
-      );
-      renameSync(file + ".tmp", file);
-    }
-    this.dirty.clear();
+    for (const key of [...this.unsaved.keys()]) this.save(key);
+  }
+
+  private save(key: string) {
+    this.settled(key);
+    const file = this.file(key, ".json");
+    writeFileSync(
+      file + ".tmp",
+      JSON.stringify(this.kept.get(key)!.log.snapshot()),
+      { mode: 0o600 },
+    );
+    renameSync(file + ".tmp", file);
+  }
+
+  private settled(key: string) {
+    clearTimeout(this.unsaved.get(key));
+    this.unsaved.delete(key);
   }
 
   prune(now = Date.now()) {
@@ -195,7 +200,7 @@ export class ActivityRecords {
       rmSync(file, { force: true });
       const key = decodeURIComponent(name.replace(/(\.steps)?\.json(l)?$/, ""));
       this.kept.delete(key);
-      this.dirty.delete(key);
+      this.settled(key);
     }
   }
 
@@ -213,8 +218,11 @@ export class ActivityRecords {
       );
     apply(record);
     if (!this.current.capture) return;
-    this.dirty.add(key);
-    this.timer ??= setTimeout(() => this.flush(), 1000).unref();
+    if (!this.unsaved.has(key))
+      this.unsaved.set(
+        key,
+        setTimeout(() => this.save(key), saveDelay).unref(),
+      );
   }
 
   private detail(

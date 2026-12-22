@@ -31,7 +31,8 @@ interface Followed {
   carry: Buffer;
   log: BoardLog;
 }
-const chunkSize = 4 << 20;
+const chunkSize = 4 << 20,
+  missingRecheck = 1000;
 const sideLine = (log: BoardLog, entry: Data, at: Located) =>
   claudeLine(log, entry, at, true);
 
@@ -90,6 +91,7 @@ export class TranscriptActivity implements ActivitySource {
     string,
     { stamp: number; ids: Map<string, string> }
   >();
+  private missing = new Map<string, number>();
   private filling = new Set<string>();
   private queue = Promise.resolve();
   constructor(
@@ -551,11 +553,13 @@ export class TranscriptActivity implements ActivitySource {
   }
 
   private claudeFile(id: string): string | null {
+    if (Date.now() - (this.missing.get(id) ?? 0) < missingRecheck) return null;
     if (!existsSync(this.roots.claude)) return null;
     for (const dir of readdirSync(this.roots.claude)) {
       const file = join(this.roots.claude, dir, id + ".jsonl");
       if (existsSync(file)) return file;
     }
+    this.missing.set(id, Date.now());
     return null;
   }
 
