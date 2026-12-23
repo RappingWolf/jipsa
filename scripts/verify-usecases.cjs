@@ -143,7 +143,11 @@ async function person(win) {
 
 (async () => {
   const { SqliteRepository } = require("../dist/packages/persistence");
-  const { Workspace, WorkTasks } = require("../dist/packages/application");
+  const {
+    Workspace,
+    WorkTasks,
+    updateFailure,
+  } = require("../dist/packages/application");
   const repo = new SqliteRepository(path.join(dir, "work.db")),
     workspace = new Workspace(repo),
     tasks = new WorkTasks(repo);
@@ -1360,7 +1364,7 @@ process.stdin.on("data", (data) => fs.appendFileSync(${JSON.stringify(typed)}, d
         fs.writeFileSync(latest, "newer\n");
         await click(settings(".settings-build button"));
         await wait(
-          `$('settings-dialog').querySelector('.dialog-error')?.textContent.includes('Jipsa-mac.zip')`,
+          `$('settings-dialog').querySelector('.dialog-error')?.textContent.includes(t(${JSON.stringify(updateFailure("Could not download"))}))`,
           "a new build that cannot be fetched is reported with the installer's reason",
         );
         check(
