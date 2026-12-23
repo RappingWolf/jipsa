@@ -881,7 +881,7 @@ test("a conversation's step boards follow its new ID, and once it is deleted the
   }
 });
 
-test("a sub-agent hand-back or task notice that reaches Claude's prompt hook is not the person's question, and an agent it reports as killed stays stopped after a restart", () => {
+test("a sub-agent hand-back, task notice or message from another conversation that reaches Claude's prompt hook is not the person's question, and an agent it reports as killed stays stopped after a restart", () => {
   const { dir, records, activity } = place();
   try {
     const kept = records();
@@ -920,6 +920,11 @@ test("a sub-agent hand-back or task notice that reaches Claude's prompt hook is 
       hook_event_name: "UserPromptSubmit",
       prompt:
         "<task-notification>\n<task-id>a1</task-id>\n<status>killed</status>\n</task-notification>",
+    });
+    hook({
+      hook_event_name: "UserPromptSubmit",
+      prompt:
+        '<cross-session-message from="uds:/tmp/b.sock" from-name="다른 대화">\n시험을 마쳤습니다\n</cross-session-message>',
     });
     hook({ hook_event_name: "Stop", last_assistant_message: "끝났어요" });
     kept.flush();

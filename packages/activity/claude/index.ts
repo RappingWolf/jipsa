@@ -34,7 +34,7 @@ export function queuedPrompt(entry: Data): string | null {
 }
 
 export const injectedTurn =
-  /^\s*(Another Claude session sent a message:\s*)?(<(agent-message|teammate-message|task-notification)[\s>]|\[(Subagent hand-back|SYSTEM NOTIFICATION)\b)/;
+  /^\s*(Another Claude session sent a message:\s*)?(<(agent-message|teammate-message|cross-session-message|task-notification)[\s>]|\[(Subagent hand-back|SYSTEM NOTIFICATION)\b)/;
 export const commandLine =
   /^(<(bash|command|local-command)|\[Request interrupted)/;
 export const personSaid = (entry: Data, text: string) =>
