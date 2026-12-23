@@ -303,6 +303,24 @@ function passOn(note, place, body, saves) {
   );
   return foot;
 }
+const firstColumnMin = 120,
+  fits = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      const width = String(target.offsetWidth);
+      if (width === "0" || target.dataset.width === width) continue;
+      target.dataset.width = width;
+      target.classList.remove("daily-stacked");
+      target.classList.add("daily-measured");
+      const narrow = [
+        ...target.querySelectorAll(".daily-row > .daily-cell:first-child"),
+      ].some(
+        (first) =>
+          first.clientWidth < Math.min(firstColumnMin, first.scrollWidth),
+      );
+      target.classList.remove("daily-measured");
+      target.classList.toggle("daily-stacked", narrow);
+    }
+  });
 /** @param {import("./packages/contracts/shared.js").ReportList & {done:Record<number,number>,entered:Record<number,{value:string,at:number}>}} note @param {boolean} side */
 export function reportListBody(note, side, place) {
   const body = element("div", undefined, "daily-list"),
@@ -374,6 +392,9 @@ export function reportListBody(note, side, place) {
           ),
         );
       if (!side) {
+        nodes.forEach((node, index) => {
+          node.dataset.name = note.columns[index].name;
+        });
         row.append(...nodes);
         return row;
       }
@@ -392,5 +413,6 @@ export function reportListBody(note, side, place) {
   if (place.more) body.append(place.more);
   if (note.columns.some(reportInputColumn))
     body.append(passOn(note, place, body, saves));
+  if (!side) fits.observe(body);
   return body;
 }

@@ -4893,6 +4893,9 @@ dialog p {
     var(--paper) 20px
   );
   box-shadow: 1px 3px 6px var(--shadow);
+}
+.daily-note,
+.conversation-memo {
   --quiet: color-mix(in srgb, var(--ink) 62%, var(--paper));
   --rule: color-mix(in srgb, var(--paper) 84%, var(--ink));
 }
@@ -5213,6 +5216,42 @@ dialog p {
 }
 .daily-cell[data-digits="right"] {
   text-align: right;
+}
+.daily-measured .daily-cell:first-child {
+  white-space: nowrap;
+}
+.daily-stacked {
+  display: block;
+}
+.daily-stacked .daily-row.daily-columns,
+.daily-stacked .daily-cell:empty {
+  display: none;
+}
+.daily-stacked .daily-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  padding: 8px 0;
+}
+.daily-stacked .daily-columns + .daily-row {
+  border-top: 0;
+}
+.daily-stacked .daily-cell {
+  font-size: 12.5px;
+}
+.daily-stacked .daily-cell:first-child {
+  flex: 0 0 100%;
+  font-size: inherit;
+}
+.daily-stacked .daily-input {
+  display: inline-block;
+  margin: 0;
+}
+.daily-stacked .daily-cell:not(:first-child)::before {
+  content: attr(data-name);
+  margin-right: 5px;
+  color: var(--quiet);
+  font-size: 11px;
 }
 .daily-check {
   display: inline-grid;
