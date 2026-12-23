@@ -305,8 +305,8 @@ function passOn(note, place, body, saves) {
 }
 const firstColumnMin = 120,
   fits = new ResizeObserver((entries) => {
-    for (const { target } of entries) {
-      const width = String(target.offsetWidth);
+    for (const { target, borderBoxSize } of entries) {
+      const width = String(Math.round(borderBoxSize[0].inlineSize));
       if (width === "0" || target.dataset.width === width) continue;
       target.dataset.width = width;
       target.classList.remove("daily-stacked");
