@@ -1905,6 +1905,9 @@ dialog p {
   background: var(--selected);
   box-shadow: inset 3px 0 0 var(--accent);
 }
+#alert button {
+  margin-left: 12px;
+}
 #alert.notice {
   background: var(--progress-soft);
   color: var(--progress);
