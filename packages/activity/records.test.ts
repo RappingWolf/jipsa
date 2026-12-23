@@ -1067,3 +1067,54 @@ test("a long conversation saves only the step boards that changed, and everythin
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("finding a conversation file and its subagents' models does not read the conversation file, however long it is", (t) => {
+  const { dir, records, activity } = place();
+  try {
+    const kept = records(),
+      session = { agent: "claude", provider_session_id: claudeId },
+      main = join(dir, "claude", "project", claudeId + ".jsonl"),
+      folder = join(dir, "claude", "project", claudeId, "subagents"),
+      hook = (event: Record<string, unknown>) =>
+        kept.claude({ session_id: claudeId, ...event });
+    hook({ hook_event_name: "UserPromptSubmit", prompt: "맡겨 줘" });
+    hook({
+      hook_event_name: "PreToolUse",
+      tool_use_id: "t1",
+      tool_name: "Agent",
+      tool_input: { description: "일", prompt: "일" },
+    });
+    hook({
+      hook_event_name: "SubagentStart",
+      agent_id: "a1",
+      agent_type: "general-purpose",
+    });
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(main, JSON.stringify({ type: "user" }) + "\n");
+    writeFileSync(
+      join(folder, "agent-a1.meta.json"),
+      JSON.stringify({ model: "claude-fable-5-2" }),
+    );
+    writeFileSync(
+      join(folder, "agent-a1.jsonl"),
+      JSON.stringify({ type: "user", effort: "high" }) + "\n",
+    );
+    const opened = t.mock.method(fs, "openSync"),
+      source = activity(kept);
+    assert.equal(
+      source.boards(session, null, 0)[0].steps[0].agent?.model,
+      "Fable 5.2",
+    );
+    assert.equal(source.file(session), main);
+    assert.equal(
+      opened.mock.calls.filter((c) => c.arguments[0] === main).length,
+      0,
+    );
+    const moved = join(dir, "claude", "other", claudeId + ".jsonl");
+    mkdirSync(join(dir, "claude", "other"));
+    fs.renameSync(main, moved);
+    assert.equal(source.file(session), moved);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

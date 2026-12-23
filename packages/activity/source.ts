@@ -82,6 +82,7 @@ export interface ActivitySource {
 
 export class TranscriptActivity implements ActivitySource {
   private followed = new Map<string, Followed>();
+  private files = new Map<string, string>();
   private agentModels = new Map<
     string,
     { model: string; effort: string | null; teammate?: boolean }
@@ -172,7 +173,7 @@ export class TranscriptActivity implements ActivitySource {
   private agentModel(session: Data, subagent: string) {
     const known = this.agentModels.get(subagent);
     if (known) return known;
-    const main = session.agent === "claude" ? this.follow(session)?.file : null;
+    const main = session.agent === "claude" ? this.file(session) : null;
     if (!main) return {};
     const base = join(
       main.slice(0, -".jsonl".length),
@@ -230,7 +231,14 @@ export class TranscriptActivity implements ActivitySource {
   }
 
   file(session: Data): string | null {
-    return this.follow(session)?.file ?? null;
+    const id = session.provider_session_id;
+    if (!id) return null;
+    const known = this.files.get(id);
+    if (known && existsSync(known)) return known;
+    const file =
+      session.agent === "claude" ? this.claudeFile(id) : this.codexFile(id);
+    if (file) this.files.set(id, file);
+    return file;
   }
 
   find(session: Data, query: unknown, before: unknown) {
@@ -263,12 +271,7 @@ export class TranscriptActivity implements ActivitySource {
       .sort((a, b) => used(b) - used(a))) {
       if (said.length >= limit && said[limit - 1].at > used(session) + 60)
         break;
-      const file =
-        session.agent === "claude"
-          ? this.claudeFile(session.provider_session_id)
-          : session.agent === "codex"
-            ? this.codexFile(session.provider_session_id)
-            : null;
+      const file = this.file(session);
       if (file)
         said = [
           ...said,
@@ -429,9 +432,7 @@ export class TranscriptActivity implements ActivitySource {
     if (!followed) {
       const file = subagent
         ? this.agentFile(session, subagent)
-        : session.agent === "claude"
-          ? this.claudeFile(id)
-          : this.codexFile(id);
+        : this.file(session);
       if (!file) return null;
       followed = { file, read: 0, carry: Buffer.alloc(0), log: new BoardLog() };
       this.followed.set(key, followed);
