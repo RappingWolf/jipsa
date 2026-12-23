@@ -54,6 +54,7 @@ import {
 import { ago, date, shortTime } from "../time.js";
 import { drawConversationCounts } from "../conversations/running.js";
 import { openAttachSession } from "../conversations/attach.js";
+import { askForSection, workSections } from "./sections.js";
 export let selectedWork = null;
 export function chooseWork(workId) {
   selectedWork = workId;
@@ -182,6 +183,9 @@ export function drawWorks() {
     navigationAction(menu, t("기존 대화 연결"), () =>
       openAttachSession(work.id),
     );
+    navigationAction(menu, t("AI에게 칸 부탁하기"), () =>
+      askForSection(work.id),
+    );
     if (hasOpenDeploy(work.id)) {
       const tag = navigationAction(menu, t("배포 태그 보이기"), async () => {
         await rpc("deploy_tag", {
@@ -280,6 +284,7 @@ export function drawWorks() {
       const children = element("div", undefined, "work-sessions");
       children.dataset.work = work.id;
       children.append(
+        ...workSections(work.id),
         element("div", t("대화") + " · " + sessions.length, "nav-group-label"),
       );
       for (const session of sessions) children.append(sessionButton(session));

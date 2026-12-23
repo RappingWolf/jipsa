@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdtempSync,
@@ -8,7 +8,12 @@ import {
 } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
-import { cliName, fail, launcherArgumentsVariable } from "../contracts";
+import {
+  cliName,
+  fail,
+  launcherArgumentsVariable,
+  sectionSeconds,
+} from "../contracts";
 
 export const windows = process.platform === "win32",
   mac = process.platform === "darwin";
@@ -168,6 +173,96 @@ export function groupAlive(pid: number, exited: boolean) {
     if ((e as NodeJS.ErrnoException).code === "ESRCH") return false;
     throw e;
   }
+}
+
+export interface CommandRun {
+  out: string;
+  failed: string | null;
+}
+const outputMax = 200000;
+function shellCommand(command: string): [string, string[]] {
+  return windows
+    ? [
+        powershell(),
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "[Console]::OutputEncoding = [Text.Encoding]::UTF8\n" + command,
+        ],
+      ]
+    : ["/bin/sh", ["-c", command]];
+}
+const slow = `${sectionSeconds}초 안에 끝나지 않아 멈췄습니다`;
+const exited = (err: string, code: number | null = null) =>
+  "명령이 실패했습니다: " +
+  (err.trim().split(/\r?\n/)[0] || "exit " + code).slice(0, 200);
+export function runCommandNow(
+  command: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): CommandRun {
+  const [file, args] = shellCommand(command),
+    run = spawnSync(file, args, {
+      cwd,
+      env,
+      encoding: "utf8",
+      timeout: sectionSeconds * 1000,
+      maxBuffer: outputMax,
+      windowsHide: true,
+    });
+  return {
+    out: run.stdout ?? "",
+    failed:
+      (run.error as NodeJS.ErrnoException)?.code === "ETIMEDOUT"
+        ? slow
+        : run.status === 0
+          ? null
+          : exited(run.stderr || run.error?.message || "", run.status),
+  };
+}
+export function runCommand(
+  command: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): Promise<CommandRun> {
+  return new Promise((done) => {
+    const [file, args] = shellCommand(command),
+      child = spawn(file, args, {
+        cwd,
+        env,
+        detached: !windows,
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    let out = "",
+      err = "";
+    const end = (failed: string | null) => {
+        clearTimeout(timer);
+        done({ out, failed });
+      },
+      kill = (failed: string) => {
+        if (child.pid && windows)
+          spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
+            windowsHide: true,
+            stdio: "ignore",
+          }).on("error", () => {});
+        else if (child.pid) stopGroup(child.pid, "SIGKILL", () => {});
+        end(failed);
+      },
+      timer = setTimeout(() => kill(slow), sectionSeconds * 1000);
+    child.stdout.setEncoding("utf8").on("data", (text: string) => {
+      out += text;
+      if (out.length > outputMax) kill("명령의 결과가 너무 깁니다");
+    });
+    child.stderr.setEncoding("utf8").on("data", (text: string) => {
+      if (err.length < 2000) err += text;
+    });
+    child.on("error", (e) => end(exited(e.message)));
+    child.on("close", (code) => end(code === 0 ? null : exited(err, code)));
+  });
 }
 
 export function missingCommand(name: string, install: string): never {

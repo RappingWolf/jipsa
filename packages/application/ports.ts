@@ -23,6 +23,7 @@ export const repositoryTables = [
   "reminders",
   "daily_reports",
   "daily_notes",
+  "work_sections",
 ] as const;
 export type Table = (typeof repositoryTables)[number];
 export interface Repository {

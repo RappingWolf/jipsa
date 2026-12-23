@@ -25,6 +25,8 @@ export { WorkTasks } from "./work-tasks";
 export { namedWork } from "./works";
 export { replyOnTask, taskReply } from "./task-reply";
 export { WorkDeploys } from "./deploys";
+export { WorkSections } from "./sections";
+export { runCommandNow } from "../platform";
 export {
   afterOutside,
   deployOrderRequest,

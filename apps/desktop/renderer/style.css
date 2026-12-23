@@ -13759,3 +13759,193 @@ button.primary.danger {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+
+.work-section {
+  margin: 0 0 7px;
+  padding: 3px 0;
+  border-radius: 10px;
+  background: var(--rail);
+}
+.section-head {
+  min-height: 27px;
+  padding: 0 8px;
+}
+#navigation .section-head > .section-name {
+  flex: 1;
+  height: auto;
+  min-width: 0;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--nav-text);
+  font-weight: 600;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.section-head > small {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--nav-detail);
+  font-variant-numeric: tabular-nums;
+}
+#navigation .section-head > .section-turn-on {
+  flex: none;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--nav-detail);
+  font-weight: 600;
+}
+.work-section .section-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--nav-text);
+  font-weight: 400;
+  line-height: 20px;
+  text-align: left;
+}
+.work-section .section-row[aria-expanded]:hover {
+  background: var(--soft);
+}
+.section-row > i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.section-row > i[data-state="good"] {
+  background: var(--accent);
+}
+.section-row > i[data-state="bad"] {
+  background: var(--danger);
+}
+.section-row > i[data-state="wait"] {
+  background: var(--attention);
+}
+.section-row > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.section-row > small {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--nav-detail);
+}
+.section-detail {
+  margin: 0 10px 6px 25px;
+}
+.section-detail > p {
+  margin: 0 0 5px;
+  color: var(--muted);
+  font-size: var(--nav-detail);
+  line-height: 18px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.work-section :is(.section-actions, .section-failed) > button {
+  padding: 1px 8px;
+  font-size: var(--nav-detail);
+}
+.section-count {
+  padding: 2px 10px;
+  color: var(--muted);
+  font-size: var(--nav-detail);
+}
+.section-count > b {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.section-track {
+  height: 7px;
+  margin: 4px 10px 7px;
+  border-radius: 9px;
+  background: var(--line);
+  overflow: hidden;
+}
+.section-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.section-none {
+  margin: 0;
+  padding: 2px 10px 5px;
+  font-size: var(--nav-detail);
+}
+div.section-failed {
+  padding: 2px 10px 6px;
+}
+.section-failed > p,
+.section-head > .section-failed {
+  margin: 0 0 4px;
+  color: var(--danger);
+  font-size: var(--nav-detail);
+  overflow-wrap: anywhere;
+}
+.section-dialog h2 {
+  margin: 0 0 4px;
+}
+.section-dialog .work-section {
+  margin: 14px 0;
+  padding: 7px 0;
+  --nav-text: 13px;
+  --nav-detail: 12px;
+}
+.section-dialog dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 7px 14px;
+  margin: 0;
+  font-size: 13px;
+}
+.section-dialog dt {
+  color: var(--muted);
+}
+.section-dialog dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.section-dialog .section-command {
+  max-height: 180px;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--rail);
+  font:
+    12px/18px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+}

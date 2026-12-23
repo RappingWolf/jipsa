@@ -14,6 +14,17 @@ import {
   reportCells,
   reportListMaxColumns,
 } from "./shared";
+import {
+  sectionDetailLines,
+  sectionMinutesDefault,
+  sectionMinutesMax,
+  sectionMinutesMin,
+  sectionRowsMax,
+  sectionSeconds,
+  sectionSideMax,
+  sectionStates,
+  sectionTextMax,
+} from "./sections";
 export const guideMarker = "[Jipsa Work guide]";
 const legacyGuideMarker = "1. Several conversations handle one Work";
 export const withoutGuide = (text: string) =>
@@ -41,6 +52,14 @@ const text = { value: "TEXT" };
 const macroInstruction = {
   ...text,
   help: `What the AI should do when the macro is pressed, written to the AI (up to ${promptMaxLength.toLocaleString("en-US")} characters)`,
+};
+const sectionCommand = {
+  ...text,
+  help: `A command that only reads and prints one JSON object. Shell: /bin/sh, or PowerShell on Windows; run in the current folder, at most ${sectionSeconds} seconds, without asking for input. Print a list {"rows":[{"text":"Fix refund wording","side":"Build failed","state":"bad","detail":"2 tests failed\\nReviewer: Kim","link":"https://…","say":"Fix this build failure"}]} or a progress bar {"done":7,"total":12,"label":"passed"}. In a row only text is required: text up to ${sectionTextMax} characters, side a short status up to ${sectionSideMax}, state ${sectionStates.join("|")}, detail up to ${sectionDetailLines} lines shown when the row is clicked, link https or jipsa://, say a sentence the person can put into a conversation. Up to ${sectionRowsMax} rows; there are no other fields or columns. Never put passwords or tokens in it: the person sees the command`,
+};
+const sectionEvery = {
+  value: "MINUTES",
+  help: `How often it runs again (${sectionMinutesMin} to ${sectionMinutesMax}, default ${sectionMinutesDefault})`,
 };
 const number = { value: "N" };
 const task = { value: "N|none" };
@@ -1127,6 +1146,47 @@ export const commands = {
       },
     },
   },
+  sectionAdd: {
+    words: ["section", "add"],
+    about:
+      "Adds a small section under this Work in the left list. Jipsa runs the command and draws its JSON output, so the person sees it without asking you. It runs the command once now and refuses the section if the output does not fit; fix the command and add it again. It stays off until the person turns it on.",
+    args: ["NAME"],
+    options: {
+      "--about": {
+        ...text,
+        required: true,
+        help: "One line on what it shows and where it comes from, for the person who decides whether to turn it on",
+      },
+      "--command": { ...sectionCommand, required: true },
+      "--every": sectionEvery,
+    },
+  },
+  sectionList: {
+    words: ["section", "list"],
+    about:
+      "Shows this Work's sections with their IDs, commands, last result and the reason when the last run failed.",
+    args: [],
+    options: {},
+  },
+  sectionEdit: {
+    words: ["section", "edit"],
+    about:
+      "Changes a section of this Work. A new command is run once now, and the section stays off until the person turns it on again.",
+    args: ["ID"],
+    options: {
+      "--name": { ...text, help: "Section name" },
+      "--about": { ...text, help: "One line on what it shows" },
+      "--command": sectionCommand,
+      "--every": sectionEvery,
+    },
+    oneOf: ["--name", "--about", "--command", "--every"],
+  },
+  sectionDelete: {
+    words: ["section", "delete"],
+    about: "Deletes a section of this Work, only when the person asks.",
+    args: ["ID"],
+    options: {},
+  },
   macroDelete: {
     words: ["macro", "delete"],
     workless: true,
@@ -1190,6 +1250,11 @@ export const groups = {
     first: ["macro"],
     intro:
       "AI macros are the person's own buttons that send an instruction to the AI. Add, change or delete one only when the person asks.",
+  },
+  section: {
+    first: ["section"],
+    intro:
+      "A section is a small list or progress bar under this Work in the left list that Jipsa keeps up to date by running a command. Make one only when the person asks. Include only what leaves the person something to do or decide. The left list already has In progress, Approvals, Backlog, Card and Note reminders, PR status and Deploys across all Works (in the Korean app: '진행 중', '결재판', '백로그', '리마인더', 'PR 현황', '배포'), and a hidden one comes back from 'Choose' ('메뉴 선택') at the top: when that shows it, point there instead of making a section; for something that does not change by itself, suggest a memo.",
   },
   conversation: {
     first: ["conversation"],

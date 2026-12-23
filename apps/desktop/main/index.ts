@@ -38,6 +38,7 @@ import {
   stepBoardAsk,
   composeMacroPrompt,
   macroCatalog,
+  WorkSections,
   seedMacroExamplesFile,
   macroPrompt,
   readUserMacro,
@@ -54,7 +55,13 @@ import {
   openNewerBuild,
 } from "../../../packages/application";
 import { AgentRuntime } from "./runtime";
-import { mac, windows, windowsBuilds } from "../../../packages/platform";
+import {
+  mac,
+  runCommand,
+  windows,
+  windowsBuilds,
+} from "../../../packages/platform";
+import { interactiveEnvironment } from "../../../packages/terminal";
 import {
   codexHistory,
   executable,
@@ -318,10 +325,32 @@ async function start() {
   const allTasks = untilChange(() => tasks.allTasks());
   const activeTasks = untilChange(() => tasks.activeTasks(allTasks()));
   const deploys = new WorkDeploys(repo);
+  const sections = new WorkSections(repo, ({ command, cwd, work_id }) => {
+    const env = interactiveEnvironment(process.env),
+      commands = workCommandDirectory(
+        "section-" + work_id,
+        work_id,
+        dbPath,
+        join(root, "apps/cli/index.js"),
+        process.execPath,
+      );
+    return runCommand(command, cwd, {
+      ...env,
+      PATH: [commands, ...toolPath(env.PATH)].join(delimiter),
+    });
+  });
+  sections.purge();
+  setInterval(() => sections.next().catch(() => {}), 5000).unref();
+  const sectionList = untilChange(() => sections.list());
   const local: Record<
     Exclude<Request, WorkspaceRequest>,
     (data: Data) => unknown
   > = {
+    section_list: () => ({ sections: sectionList() }),
+    section_approve: (data) => sections.approve(data),
+    section_run: (data) => sections.refresh(data.id),
+    section_delete: (data) => sections.delete(data.id),
+    section_restore: (data) => sections.restore(data.id),
     activity_settings: (data) =>
       data.capture === undefined ? records.settings() : records.configure(data),
     app_update: () =>

@@ -80,6 +80,7 @@ test("a new database has exactly these tables and columns at the current version
       "task_links: work_id number other_work_id other_number created",
       "user_macros: id title description instruction include_context created updated",
       "work_documents: document_id work_id kind version name content sha256 bases created",
+      "work_sections: id work_id name about command cwd minutes approved result_json failed ran created deleted",
       "work_tasks: work_id number title criteria status important blocked evidence record_json done_by done_at version created updated kind story position parent",
       "works: id title brief references_json created status version show_deploy_tag",
     ]);

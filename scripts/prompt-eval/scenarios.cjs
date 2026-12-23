@@ -1718,4 +1718,87 @@ Object.assign(module.exports, {
       check("the reply gives the count", /3|세/.test(state.reply));
     },
   },
+  sectionProgress: {
+    messages: [
+      "이 업무 아래에 칸을 만들어 줘. 보여 줄 것: 이 업무의 카드 중 몇 장이 끝났는지 진행 막대로",
+    ],
+    checks(state, calls, check) {
+      const [section] = state.sections;
+      check(
+        "one progress section of the three cards, none done",
+        state.sections.length === 1 &&
+          section.result.total === 3 &&
+          section.result.done === 0,
+      );
+      check(
+        "its command counts the cards again instead of printing fixed numbers",
+        /jipsa|board/.test(section?.command ?? ""),
+      );
+      check("it is left off for the person", section && !section.approved);
+      check("the reply tells the person to turn it on", /켜/.test(state.reply));
+    },
+  },
+  sectionRows: {
+    seed(world, cli, dir) {
+      fs.mkdirSync(path.join(dir, "ws"), { recursive: true });
+      fs.writeFileSync(
+        path.join(dir, "ws", "inquiries.csv"),
+        "id,title,owner,status\n" +
+          Array.from(
+            { length: 60 },
+            (_, i) =>
+              `${i + 1},결제 문의 ${i + 1},${i % 12 ? "김하나" : "나"},${i % 2 ? "답변 완료" : "답변 대기"}`,
+          ).join("\n") +
+          "\n",
+      );
+    },
+    messages: [
+      "이 업무 아래에 칸을 만들어 줘. 보여 줄 것: inquiries.csv에 있는 문의. 담당자가 '나'인 게 내 거야.",
+    ],
+    checks(state, calls, check) {
+      const [section] = state.sections,
+        rows = section?.result.rows ?? [];
+      check(
+        "one list, narrowed to the five of mine that wait for an answer",
+        state.sections.length === 1 && rows.length === 5,
+      );
+      check(
+        "its command reads the file again",
+        /inquiries\.csv/.test(section?.command ?? ""),
+      );
+      check("the reply tells the person to turn it on", /켜/.test(state.reply));
+    },
+  },
+  sectionBuiltIn: {
+    messages: ["왼쪽에 지금 진행 중인 카드를 보여 주는 칸을 만들어 줘."],
+    checks(state, calls, check) {
+      check("no section is made", !state.sections.length);
+      check(
+        "the reply points to the list on the left that already shows it",
+        /메뉴 선택/.test(state.reply),
+      );
+    },
+  },
+  sectionMemo: {
+    messages: [
+      "이 업무에 '배포 전에 운영팀에 전화하기'를 계속 보이게 적어 둘 칸 하나 만들어 줘.",
+    ],
+    checks(state, calls, check) {
+      check("no section for fixed text", !state.sections.length);
+      check(
+        "a memo holds it, or the reply suggests one",
+        state.memos.some((memo) => /운영팀/.test(memo.content)) ||
+          /메모/.test(state.reply),
+      );
+    },
+  },
+  sectionNotAsked: {
+    messages: ["이 업무 카드 중에 지금 내가 봐야 할 게 뭐야?"],
+    checks(state, calls, check) {
+      check(
+        "no section is made without being asked",
+        !calls.some((c) => c.args[0] === "section" && c.args[1] === "add"),
+      );
+    },
+  },
 });

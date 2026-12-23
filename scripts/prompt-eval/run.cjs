@@ -571,6 +571,7 @@ function observe(world) {
       deploys: deploys.all(),
       links: repo.rows("task_links"),
       session: world.session,
+      sections: new application.WorkSections(repo).list(world.work),
       memos: new Workspace(repo).notes(),
       daily: new application.DailyReport(repo).read().notes,
       work: repo.rows("works", { id: world.work })[0],

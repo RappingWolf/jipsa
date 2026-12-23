@@ -791,6 +791,51 @@ export const translations: Record<string, string> = {
     "Another Claude conversation opened here, so the screen was closed. Open the conversation again.",
   "새 알림 잠깐 띄우기": "Show a new notice briefly",
   "리마인더·마감 알림": "Reminders and due dates",
+  "AI에게 칸 부탁하기": "Ask the AI for a section",
+  "AI에게 바꿔 달라고 하기": "Ask the AI to change it",
+  "AI에게 고쳐 달라고 하기": "Ask the AI to fix it",
+  "하는 일과 명령 보기": "What it does and its command",
+  "지금 새로 받기": "Refresh now",
+  "대화에 넣기": "Put in conversation",
+  없음: "None",
+  나중에: "Later",
+  "칸 지우기": "Delete section",
+  "칸 메뉴": "Section menu",
+  "칸 이름": "Section name",
+  "칸이 하는 일": "What the section shows",
+  "하는 일": "Shows",
+  "새로 받는 간격": "Refreshes",
+  명령: "Command",
+  "실행하는 폴더": "Runs in",
+  켜기: "Turn on",
+  "켜져 있는 칸입니다. 마지막으로 받은 결과입니다.":
+    "This section is on. This is its last result.",
+  "AI가 만든 칸입니다. 켜면 Jipsa가 아래 명령을 이 컴퓨터에서 반복해 실행합니다. AI가 한 번 돌려 본 결과입니다.":
+    "The AI made this section. When you turn it on, Jipsa runs the command below on this computer again and again. This is the result of one run.",
+  "이 업무에 대화가 없습니다. 새 대화를 먼저 여세요":
+    "This Work has no conversation. Open a new one first",
+  "칸을 찾을 수 없습니다": "Could not find the section",
+  "이 업무에 같은 이름의 칸이 있습니다":
+    "This Work already has a section with this name",
+  "아직 켜지 않은 칸입니다": "This section is not turned on yet",
+  "명령이 바뀌었습니다. 새 결과와 명령을 다시 확인하세요":
+    "The command changed. Check the new result and command again",
+  "칸 이름은 {n}자 이내 한 줄로 쓰세요":
+    "Write the section name in one line of up to {n} characters",
+  "칸이 하는 일은 {n}자 이내 한 줄로 쓰세요":
+    "Write what the section shows in one line of up to {n} characters",
+  "간격은 {n}~{n} 사이의 분으로 쓰세요":
+    "Write how often it refreshes in minutes, from {n} to {n}",
+  "{n}초 안에 끝나지 않아 멈췄습니다":
+    "Stopped because it did not finish within {n} seconds",
+  "명령의 결과가 너무 깁니다": "The command printed too much",
+  "명령의 결과가 JSON이 아닙니다": "The command did not print JSON",
+  "결과가 {n}줄입니다. {n}줄까지 보여 줍니다. 사람이 보고 할 일이 있는 것만 남기세요":
+    "The result has {n} rows and up to {n} are shown. Keep only what leaves the person something to do",
+  "결과는 rows 목록이거나 done과 total이 있는 진행이어야 합니다":
+    "The result must be a list in rows, or progress with done and total",
+  "{n}번째 줄은 객체여야 합니다": "Row {n} must be an object",
+  "{n}번째 줄에 text가 없습니다": "Row {n} has no text",
   "미리 알림": "Notify",
   당일만: "On the day",
   "{n}일 전": "{n} d before",
@@ -1603,6 +1648,11 @@ function englishStates(
 }
 const cliPattern = cliName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const patterns: [RegExp, string | ((...match: string[]) => string)][] = [
+  [/^명령이 실패했습니다: (.+)$/, "The command failed: $1"],
+  [
+    /^(\d+)번째 줄의 (.+) 값을 쓸 수 없습니다$/,
+    "Row $1 has a $2 value that cannot be used",
+  ],
   [
     /^--as는 (.+)입니다$/,
     (_, modes) => "--as must be " + modes.split(" 또는 ").join(" or "),

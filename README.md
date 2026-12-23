@@ -33,12 +33,13 @@ To start, press **＋ New work**, give it a title and a request, and start a con
 - **Step boards**: what the AI read, changed and ran while it answered, step by step.
 - **Schedules**: due dates, reminders, and weekly and daily reports. Jipsa notifies you at 9 AM on the day and, by default, the day before; change the default under the bell, or set it on one card or note.
 - **Deploys**: the changes and PRs that ship together, and the order the services ship in.
+- **Sections**: a small list or progress bar under a Work that keeps itself up to date, like the builds of its PRs or how much QA has passed. Ask the AI for one (**Ask the AI for a section** in the Work's ⋯ menu); it writes a command, and Jipsa runs that command only after you check it and click **Turn on**. Click a row for details, click the name to fold, and × deletes it.
 - **Macros**: instructions you use often, one button away. Ask the AI to add one and it does it with `jipsa macro add`. **Commands** in the macro window keep shell lines you run often (like `!git status`) as dark keys; a key puts the line in the conversation input and you press Enter.
 
 ## Good to know
 
 - **Keeping the board is your AI's job and yours.** Jipsa does not force the AI to keep it current. If it slips, tell the AI, or press the **Re-enter the Jipsa guide** macro.
-- **Jipsa keeps its data on your computer**, in `~/.jipsa` (`%USERPROFILE%\.jipsa` on Windows) and goes online only to download from GitHub Releases. Conversations go to Claude Code's and Codex's own services as usual.
+- **Jipsa keeps its data on your computer**, in `~/.jipsa` (`%USERPROFILE%\.jipsa` on Windows) and goes online only to download from GitHub Releases. A section you turned on runs its own command, which can go online too. Conversations go to Claude Code's and Codex's own services as usual.
 - **Step boards are kept as plain files on your computer**, in `~/.jipsa/activity`: what you asked, the AI's answers, and the commands, files and results it touched, which can include secrets you pasted. They are kept for the period set in **Settings › Step board**; turn off **Record step boards live** there to stop recording.
 - **The app is not signed.** The install commands clear the warning. If you download a zip by hand, macOS may need **Open Anyway** in System Settings, and Windows SmartScreen may ask first.
 - **Claude Code deletes conversations untouched for 30 days**, and Jipsa can no longer search them. To keep them longer, raise `cleanupPeriodDays` in `~/.claude/settings.json`.

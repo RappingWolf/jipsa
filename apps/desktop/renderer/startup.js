@@ -36,6 +36,7 @@ import "./said.js";
 import "./bar-fold.js";
 import { refreshDaily } from "./daily.js";
 import { refreshDeploys } from "./deploys/index.js";
+import { refreshSections } from "./works/sections.js";
 import { refreshTaskCard } from "./tasks/card.js";
 import { refreshCardFind } from "./tasks/find.js";
 import { refreshTaskBoard } from "./tasks/index.js";
@@ -206,6 +207,7 @@ setInterval(() => {
     refreshGlance().catch(error);
     refreshNotices().catch(error);
     refreshDaily().catch(error);
+    refreshSections().catch(error);
   }
 }, refreshEvery);
 (async () => {

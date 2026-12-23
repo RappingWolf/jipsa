@@ -58,6 +58,8 @@ import {
   readUserMacro,
   saveUserMacro,
   deleteUserMacro,
+  WorkSections,
+  runCommandNow,
   workStatusRules,
   type WorkStatus,
   referenceKind,
@@ -1188,7 +1190,61 @@ try {
                 ).note,
               );
     } else if (id === "macroList") result = { macros: repo.listMacros() };
-    else if (id === "macroDelete") {
+    else if (id === "sectionList")
+      result = {
+        sections: new WorkSections(repo, () => fail("")).list(work),
+      };
+    else if (id === "sectionDelete")
+      result = {
+        ...new WorkSections(repo, () => fail("")).delete(args[0], work),
+        deleted: args[0],
+      };
+    else if (id === "sectionAdd" || id === "sectionEdit") {
+      const sections = new WorkSections(repo, () => fail("")),
+        given = (name: string) => o.get(name)?.[0],
+        before =
+          id === "sectionEdit"
+            ? (sections.list(work).find((s) => s.id === args[0]) ??
+              fail("칸을 찾을 수 없습니다", "NOT_FOUND"))
+            : undefined,
+        command = given("--command"),
+        started = Date.now(),
+        env = { ...process.env };
+      delete env.ELECTRON_RUN_AS_NODE;
+      const run =
+        command === undefined
+          ? null
+          : runCommandNow(command, process.cwd(), env);
+      let section;
+      try {
+        section = sections.save(
+          work,
+          {
+            id: before?.id,
+            name: before ? (given("--name") ?? before.name) : args[0],
+            about: given("--about") ?? before?.about,
+            minutes: given("--every")
+              ? Number(given("--every"))
+              : before?.minutes,
+            command,
+            cwd: process.cwd(),
+          },
+          run,
+        );
+      } catch (error) {
+        const shown = run && !run.failed && run.out.trim().slice(0, 500);
+        if (!shown) throw error;
+        fail(
+          english((error as Error).message) +
+            "\nThe command printed:\n" +
+            shown,
+        );
+      }
+      result = withNext({ section, took_ms: Date.now() - started }, [
+        !section!.approved &&
+          "It is off until the person turns it on. Tell them it is under this Work in the left list, and that 'Turn on' (in the Korean app: '켜기') there shows this result and the command.",
+      ]);
+    } else if (id === "macroDelete") {
       deleteUserMacro(repo, args[0]);
       result = { deleted: args[0] };
     } else if (id === "macroAdd" || id === "macroEdit") {

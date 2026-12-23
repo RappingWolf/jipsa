@@ -1,4 +1,5 @@
 const undo: [number, string][] = [
+  [54, "DROP TABLE work_sections;"],
   [53, "ALTER TABLE notices DROP COLUMN target; DROP TABLE reminders;"],
   [52, "ALTER TABLE memos DROP COLUMN list_json;"],
   [

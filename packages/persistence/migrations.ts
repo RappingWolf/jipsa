@@ -593,4 +593,11 @@ export const migrations: [number, (db: DatabaseSync) => void][] = [
         "ALTER TABLE notices ADD COLUMN target TEXT; CREATE TABLE IF NOT EXISTS reminders (target TEXT PRIMARY KEY, before INTEGER, changed REAL NOT NULL, sent TEXT);",
       ),
   ],
+  [
+    54,
+    (db) =>
+      db.exec(
+        "CREATE TABLE IF NOT EXISTS work_sections (id TEXT PRIMARY KEY, work_id TEXT NOT NULL, name TEXT NOT NULL, about TEXT NOT NULL, command TEXT NOT NULL, cwd TEXT NOT NULL, minutes INTEGER NOT NULL, approved INTEGER NOT NULL DEFAULT 0, result_json TEXT NOT NULL, failed TEXT, ran REAL NOT NULL, created REAL NOT NULL, deleted REAL);",
+      ),
+  ],
 ];

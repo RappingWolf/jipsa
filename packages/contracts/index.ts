@@ -125,6 +125,11 @@ const rules = {
   document_read: {},
   document_open: {},
   document_reveal: {},
+  section_list: {},
+  section_approve: {},
+  section_run: {},
+  section_delete: {},
+  section_restore: {},
 } satisfies Record<string, RequestRules>;
 export type Request = keyof typeof rules;
 export const requests: Readonly<Record<Request, RequestRules>> = rules;
@@ -202,3 +207,4 @@ export function calendarDate(value: unknown): value is string {
 export * from "./commands";
 export * from "./shared";
 export const launcherArgumentsVariable = "JIPSA_ARGV";
+export * from "./sections";
