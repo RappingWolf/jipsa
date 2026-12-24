@@ -31,6 +31,16 @@ const timeout = setTimeout(() => app.exit(1), 170000);
   tasks.add(settle, { title: "정산 카드", criteria: "c" });
   tasks.add(orders, { title: "주문 상태 내려주기", criteria: "c" });
   tasks.add(orders, { title: "알림 글 바꾸기", criteria: "c" });
+  for (const [work, number] of [
+    [pay, 2],
+    [pay, 3],
+    [settle, 1],
+    [orders, 1],
+    [orders, 2],
+  ]) {
+    const url = "https://github.com/acme/app/pull/" + number;
+    tasks.note(work, number, { prs: [url], pr_states: [[url, "merged"]] });
+  }
   repo.close();
   const cli = (work, ...args) => {
     const out = JSON.parse(

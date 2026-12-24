@@ -32,6 +32,10 @@ const story =
     due: new Date(Date.now() + 86400000).toLocaleDateString("sv-SE"),
   });
   tasks.add(work, { title: story, criteria: "c", story: 1 });
+  for (const number of [2, 3]) {
+    const url = "https://github.com/acme/app/pull/" + number;
+    tasks.note(work, number, { prs: [url], pr_states: [[url, "merged"]] });
+  }
   repo.close();
   for (const number of ["3", "2"]) {
     const out = JSON.parse(

@@ -413,7 +413,9 @@ test("jipsa deploy --help prints the deploy group's rules and every deploy comma
   );
   for (const command of deploys)
     assert.ok(help.includes(command.about), command.words.join(" "));
-  assert.ok(!help.includes("task note"));
+  for (const command of Object.values(commands))
+    if (command.words[0] === "task")
+      assert.ok(!help.includes(command.about), command.words.join(" "));
 });
 
 test("jipsa agent list shows the subagents the app shows as running in this conversation, agent done ends them in the app by id or name, and a subagent that hands back its result counts as done", async () => {
