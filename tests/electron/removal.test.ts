@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { Workspace, WorkDeploys, WorkTasks } from "../../packages/application";
+import { Workspace, WorkTasks } from "../../packages/application";
 import { ActivityRecords, TranscriptActivity } from "../../packages/activity";
 import { SqliteRepository } from "../../packages/persistence";
 
@@ -22,6 +22,7 @@ const named = (db: DatabaseSync) =>
       )
       .all() as { tbl: string; col: string }[]
   ).filter(({ col }) => /work_id$|session/.test(col));
+import { MergedDeploys } from "./merged-pr";
 
 test("every column that names a Work or a conversation is one that deleting forgets", () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-removal-"));
@@ -85,7 +86,7 @@ test("deleting a conversation or a Work is refused while it runs, shows what goe
     const card = tasks.add(gone, { title: "카드", criteria: "c" }).number,
       there = tasks.add(kept, { title: "남는 카드", criteria: "c" }).number;
     tasks.link(kept, there, gone, card);
-    const deploys = new WorkDeploys(repo);
+    const deploys = new MergedDeploys(repo);
     deploys.add(gone, card, {
       name: "배포",
       services: [{ service: "api", merge_commit: "a1b2c3d" }],

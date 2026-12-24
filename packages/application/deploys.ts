@@ -261,6 +261,20 @@ export class WorkDeploys {
           `스토리 #${task.number}은 배포에 직접 넣지 않습니다. 이번 배포에 나가는 카드를 하나씩 넣으세요. 카드를 넣으면 스토리도 그 배포에 함께 보입니다`,
           "STORY_ITEM",
         );
+      if (["qa", "review"].includes(task.record.type))
+        fail(
+          `카드 #${task.number}은 QA·리뷰 카드라 배포에 묶지 않습니다. 변경을 실제로 한 카드를 찾거나 새로 만들어 그 카드를 묶으세요`,
+          "DEPLOY_CHECK_CARD",
+        );
+      if (
+        !task.record.prs.some(
+          (url) => prLinkState(task.record, url) === "merged",
+        )
+      )
+        fail(
+          `카드 #${task.number}에 머지한 PR이 연결되지 않아 배포에 묶을 수 없습니다. 배포에는 그 변경을 실제로 한 카드를 묶습니다. 이 카드가 그 카드면 머지한 PR을 적고 머지됨으로 표시한 뒤 다시 묶고, 확인·답변만 하는 카드면 변경을 한 카드를 찾거나 새로 만들어 묶으세요. PR 주소를 모르면 지어내지 말고 사용자에게 물으세요`,
+          "DEPLOY_NO_PR",
+        );
       const { deploy_id, created } = this.openDeploy(name, planned_on);
       const key = { deploy_id, work_id: work, number: task.number },
         saved = this.items(key)[0],

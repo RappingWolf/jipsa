@@ -712,7 +712,7 @@ export const commands = {
       "--pr": {
         value: "URL",
         repeat: true,
-        help: "PR link to attach to the card; its status starts as open",
+        help: "PR link to attach to the card that made the change (or to the review card for it), not to one that only answers a question about it; its status starts as open",
       },
       "--pr-state": {
         value: "URL STATE",
@@ -817,7 +817,7 @@ export const commands = {
     words: ["deploy", "add"],
     workless: true,
     about:
-      "Bundles card N into a deploy. Stories are not accepted; when you put in a card of a Story, the Story shows in that deploy with it. Creates the deploy if there is none, and bundling again replaces all of its services. If a service must go out after another, write the name of the service that goes first, like --service later-service:earlier-service@commit (for several, join them with + like chat:api+bot@commit; service names of other cards work too); if there is nothing to wait for, write only the name. Write only relations that really need waiting (if the card has an order the person decided, that order), and in --why write one line per arrow on what breaks if it is violated. If the card is in another Work, copy it here with task copy and put in the copy. Without N, using --note and --link, put in only a change that no card covers; this also works in a conversation without a Work. When a new deploy has a planned date, name it like 11-10 배포, and if the person says another name, use it as is.",
+      "Bundles card N into a deploy. N is the card that actually made the change, with its merged PR linked (task note N --pr URL --pr-state URL merged). A QA or review card, or one that only answers a question, does not go in, even if its notes mention the PR: use the card that made the change, or create one for it with task add. Stories are not accepted; when you put in a card of a Story, the Story shows in that deploy with it. Creates the deploy if there is none, and bundling again replaces all of its services. If a service must go out after another, write the name of the service that goes first, like --service later-service:earlier-service@commit (for several, join them with + like chat:api+bot@commit; service names of other cards work too); if there is nothing to wait for, write only the name. Write only relations that really need waiting (if the card has an order the person decided, that order), and in --why write one line per arrow on what breaks if it is violated. If the card is in another Work, copy it here with task copy and put in the copy. Without N, using --note and --link, put in only a change that no card covers; this also works in a conversation without a Work. When a new deploy has a planned date, name it like 11-10 배포, and if the person says another name, use it as is.",
     args: ["NAME", "[N]"],
     options: {
       "--service": {

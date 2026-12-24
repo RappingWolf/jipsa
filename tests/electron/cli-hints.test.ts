@@ -167,6 +167,20 @@ test("command results carry a next hint only when its condition holds, and finis
     );
     writeFileSync(file, "# a2");
     assert.equal(run("save", "plan", file).next, undefined);
+    const merged = (number: number) => {
+      const url = "https://github.com/acme/api/pull/" + number;
+      run(
+        "task",
+        "note",
+        String(number),
+        "--pr",
+        url,
+        "--pr-state",
+        url,
+        "merged",
+      );
+    };
+    merged(child);
     run(
       "deploy",
       "add",
@@ -186,6 +200,7 @@ test("command results carry a next hint only when its condition holds, and finis
       "--why",
       "w",
     ).number;
+    merged(card);
     const second = run(
       "deploy",
       "add",
@@ -307,6 +322,8 @@ test("a blank value is refused with a message naming what is missing", async () 
         }).stdout,
       );
     const card = String(run("task", "add", "카드", "--criteria", "c").number);
+    const merged = "https://github.com/acme/api/pull/1";
+    run("task", "note", card, "--pr", merged, "--pr-state", merged, "merged");
     run("deploy", "add", "11-07 배포", card, "--service", "api@a1b2c3d");
     const file = join(dir, "plan.md");
     writeFileSync(file, "# a");

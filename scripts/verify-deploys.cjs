@@ -54,6 +54,12 @@ const timer = setTimeout(() => {
     title: "공휴일 포함 여부 확인",
     criteria: "c",
   }).number;
+  for (const [work, number, url] of [
+    [sorting.id, inside, "https://github.com/acme/server/pull/11"],
+    [sorting.id, team, "https://github.com/acme/gateway/pull/12"],
+    [refund.id, card, "https://github.com/acme/billing/pull/13"],
+  ])
+    tasks.note(work, number, { prs: [url], pr_states: [[url, "merged"]] });
   repo.close();
   const cli = (work, ...args) =>
     JSON.parse(
@@ -240,6 +246,17 @@ const timer = setTimeout(() => {
         ).number;
         cli(
           sorting.id,
+          "task",
+          "note",
+          String(moved),
+          "--pr",
+          "https://github.com/acme/server/pull/14",
+          "--pr-state",
+          "https://github.com/acme/server/pull/14",
+          "merged",
+        );
+        cli(
+          sorting.id,
           "deploy",
           "add",
           "11-04 배포",
@@ -396,7 +413,7 @@ const timer = setTimeout(() => {
             const link=copied;copied='';
             head('릴리즈 노트 복사').click();
             await wait(()=>copied);
-            assert(copied.startsWith('*11-04 배포* · 예정 2026-11-04\\n\\n*나가는 순서*\\n1. protocol\\n2. server (protocol 다음), events (protocol 다음)\\n3. gateway (server · events 다음)\\n언제든: billing\\n\\n*순서 이유*\\n*고객 문의 자동 분류*\\n• protocol → server: 어기면 server가 없는 RPC를 부름\\n• server → gateway: 어기면 gateway가 새 응답을 못 읽음\\n\\n*항목*\\n*고객 문의 자동 분류*\\n• 문의 유형 자동 분류\\n    ◦ #3 분류 규칙 초안 작성 · protocol a91c0e2, server b71e0d4, events e4c1a90\\n• 담당 팀 자동 배정\\n    ◦ #4 배정 규칙 연결 · gateway 9c2a1f0\\n*환불 안내 문구 개편*\\n• #2 공휴일 포함 여부 확인 — 공휴일 환불 문의가 많음 · billing 3f9a1c2 · 배포 노트: 18시 이후에 배포 / 정산 배치가 끝난 뒤'),'release notes list the order, each reason line and the items: '+copied);
+            assert(copied.startsWith('*11-04 배포* · 예정 2026-11-04\\n\\n*나가는 순서*\\n1. protocol\\n2. server (protocol 다음), events (protocol 다음)\\n3. gateway (server · events 다음)\\n언제든: billing\\n\\n*순서 이유*\\n*고객 문의 자동 분류*\\n• protocol → server: 어기면 server가 없는 RPC를 부름\\n• server → gateway: 어기면 gateway가 새 응답을 못 읽음\\n\\n*항목*\\n*고객 문의 자동 분류*\\n• 문의 유형 자동 분류\\n    ◦ #3 분류 규칙 초안 작성 · protocol a91c0e2, server b71e0d4, events e4c1a90 · https://github.com/acme/server/pull/11\\n• 담당 팀 자동 배정\\n    ◦ #4 배정 규칙 연결 · gateway 9c2a1f0 · https://github.com/acme/gateway/pull/12\\n*환불 안내 문구 개편*\\n• #2 공휴일 포함 여부 확인 — 공휴일 환불 문의가 많음 · billing 3f9a1c2 · https://github.com/acme/billing/pull/13 · 배포 노트: 18시 이후에 배포 / 정산 배치가 끝난 뒤'),'release notes list the order, each reason line and the items: '+copied);
             $('deploy-dialog').close();
             openLink(link);
             await wait(()=>$('deploy-dialog').open&&$('deploy-dialog-title').textContent==='11-04 배포');
@@ -450,6 +467,15 @@ const timer = setTimeout(() => {
           name.textContent=short;
         })()`);
         await shot("deploy-view.png");
+        cli(
+          refund.id,
+          "task",
+          "note",
+          String(draft),
+          "--pr-state",
+          "https://github.com/acme/billing/pull/7",
+          "merged",
+        );
         cli(
           refund.id,
           "deploy",

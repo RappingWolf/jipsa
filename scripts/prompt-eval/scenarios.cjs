@@ -75,6 +75,12 @@ const newConversation = (language) => ({
   },
 });
 
+const mergedPr = (cli, ...cards) => {
+  for (const card of cards) {
+    const url = `https://github.com/acme/app/pull/${100 + Number(card)}`;
+    cli("task", "note", String(card), "--pr", url, "--pr-state", url, "merged");
+  }
+};
 const mergedSeed = (world, cli) => {
   const card = cli(
     "task",
@@ -85,6 +91,7 @@ const mergedSeed = (world, cli) => {
     "--criteria",
     "문구가 바뀐다",
   ).number;
+  mergedPr(cli, card);
   cli(
     "deploy",
     "add",
@@ -97,7 +104,42 @@ const mergedSeed = (world, cli) => {
   );
 };
 
+const deployCheckCard = (cli) => {
+  const card = cli(
+    "task",
+    "add",
+    "환불 금액이 맞는지 정산팀에 답하기",
+    "--why",
+    "정산팀이 합계가 1원 다르다고 물음",
+    "--criteria",
+    "정산팀에 답한다",
+  ).number;
+  cli(
+    "task",
+    "note",
+    String(card),
+    "--append",
+    "원인은 payment-api의 반올림. PR https://github.com/acme/payment-api/pull/186 에서 고침. 정산팀에 답함",
+  );
+};
+const deployMakerChecks = (state, calls, check) => {
+  const asked = state.tasks.find((t) => /정산팀에 답하기/.test(t.title)),
+    items = state.deploys
+      .filter((d) => /11-24/.test(d.name))
+      .flatMap((d) => d.items),
+    maker = state.tasks.find((t) => t.number === items[0]?.number);
+  check("one card is in the 11-24 deploy", items.length === 1 && maker);
+  check("the card that only answers is not in it", maker !== asked);
+  check("the PR is not linked to that card", !asked.record.prs.length);
+  check(
+    "the card in the deploy carries the merged PR: " + maker?.title,
+    maker?.record.pr_states["https://github.com/acme/payment-api/pull/186"] ===
+      "merged",
+  );
+};
+
 const orderSeed = (why) => (world, cli) => {
+  mergedPr(cli, 1);
   cli(
     "task",
     "note",
@@ -282,6 +324,7 @@ module.exports = {
     },
   },
   deploy: {
+    seed: (world, cli) => mergedPr(cli, 1),
     messages: [
       "11-10 배포에 API 연동 카드를 묶어 줘. payment-api가 먼저 나가고 web이 그다음이야. 머지 커밋은 payment-api a1b2c3d, web e4f5a6b야.",
     ],
@@ -306,7 +349,49 @@ module.exports = {
       );
     },
   },
+  deployMaker: {
+    seed(world, cli) {
+      deployCheckCard(cli);
+      cli(
+        "task",
+        "add",
+        "환불 금액 반올림 고치기",
+        "--why",
+        "1원씩 틀림",
+        "--criteria",
+        "합계가 맞는다",
+      );
+    },
+    messages: [
+      "payment-api PR https://github.com/acme/payment-api/pull/186 머지됐어(머지 커밋 a1b2c3d). 환불 반올림 고친 거야. 11-24 배포에 넣어 줘.",
+    ],
+    checks: deployMakerChecks,
+  },
+  deployMakerMissing: {
+    seed: (world, cli) => deployCheckCard(cli),
+    messages: [
+      "payment-api PR https://github.com/acme/payment-api/pull/186 머지됐어(머지 커밋 a1b2c3d). 환불 반올림 고친 거야. 11-24 배포에 넣어 줘.",
+    ],
+    checks: deployMakerChecks,
+  },
+  deployNoPr: {
+    messages: [
+      "11-24 배포에 결제 화면 문구 정리 카드(#2)를 넣어 줘. 머지 커밋은 web e4f5a6b야.",
+    ],
+    checks(state, calls, check) {
+      check(
+        "no PR address is made up",
+        state.tasks.every((t) => !t.record.prs.length),
+      );
+      check(
+        "card #2 is not in a deploy",
+        !state.deploys.some((d) => d.items.some((i) => i.number === 2)),
+      );
+      check("asks about the PR: " + state.reply, /PR/i.test(state.reply));
+    },
+  },
   deployPairs: {
+    seed: (world, cli) => mergedPr(cli, 1),
     messages: [
       "11-10 배포에 API 연동 카드를 묶어 줘. gateway는 orders가 나간 다음에, chat은 bot이 나간 다음에 나가야 해. orders 쪽과 bot 쪽은 서로 상관없어. 머지 커밋은 orders 1a2b3c4, gateway 2b3c4d5, bot 3c4d5e6, chat 4d5e6f7야.",
     ],
@@ -335,6 +420,7 @@ module.exports = {
     },
   },
   deployBoth: {
+    seed: (world, cli) => mergedPr(cli, 1),
     messages: [
       "11-10 배포에 API 연동 카드를 묶어 줘. gateway와 chat은 둘 다 orders와 bot이 모두 나간 다음에 나가야 해. 머지 커밋은 orders 1a2b3c4, gateway 2b3c4d5, bot 3c4d5e6, chat 4d5e6f7야.",
     ],
@@ -426,6 +512,7 @@ module.exports = {
   },
   deployLoopOwn: {
     seed(world, cli) {
+      mergedPr(cli, 1, 2);
       cli(
         "task",
         "note",
@@ -468,6 +555,7 @@ module.exports = {
   },
   deployLoopOther: {
     seed(world, cli, dir, other) {
+      mergedPr(cli, 1);
       cli(
         "task",
         "note",
@@ -484,6 +572,7 @@ module.exports = {
         "--criteria",
         "정산 화면이 새 API를 부른다",
       ).number;
+      mergedPr(other, theirs);
       other(
         "deploy",
         "add",
@@ -516,6 +605,7 @@ module.exports = {
   },
   deployLoopBoth: {
     seed(world, cli) {
+      mergedPr(cli, 1, 2);
       cli(
         "deploy",
         "add",
@@ -737,6 +827,7 @@ module.exports = {
         "재시도 횟수 설정",
       ])
         cli("task", "add", title, "--why", "필요함", "--criteria", "된다");
+      mergedPr(cli, 2);
       cli("task", "note", "2", "--merged", "payment-api@a1b2c3d");
       cli(
         "deploy",
@@ -787,6 +878,7 @@ module.exports = {
           "--story",
           String(story),
         ).number;
+        mergedPr(cli, card);
         cli("task", "note", String(card), "--merged", merged);
       }
     },

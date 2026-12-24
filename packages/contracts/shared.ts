@@ -1717,6 +1717,14 @@ const patterns: [RegExp, string | ((...match: string[]) => string)][] = [
     "A service without a merge commit cannot be added to a deploy: $1. After merging, write it as $2@commit; do not add it before the merge or after a revert (if it is already in, take it out of the deploy)",
   ],
   [
+    /^카드 #(\d+)은 QA·리뷰 카드라 배포에 묶지 않습니다\. 변경을 실제로 한 카드를 찾거나 새로 만들어 그 카드를 묶으세요$/,
+    "Card #$1 is a QA or review card, so it does not go into a deploy. Find the card that actually made the change, or create one with task add, and add that card",
+  ],
+  [
+    /^카드 #(\d+)에 머지한 PR이 연결되지 않아 배포에 묶을 수 없습니다\. 배포에는 그 변경을 실제로 한 카드를 묶습니다\. 이 카드가 그 카드면 머지한 PR을 적고 머지됨으로 표시한 뒤 다시 묶고, 확인·답변만 하는 카드면 변경을 한 카드를 찾거나 새로 만들어 묶으세요\. PR 주소를 모르면 지어내지 말고 사용자에게 물으세요$/,
+    "Card #$1 has no merged PR linked, so it cannot be added to a deploy. A deploy takes the card that actually made the change. If that is this card, link its merged PR with task note $1 --pr URL --pr-state URL merged and add it again; if this card only checks or answers something, do not link the PR here: find the card that made the change, or create one with task add, and add that. If you do not know the PR address, ask the person and do not make one up",
+  ],
+  [
     /^(.+) 문서에 v(\d+) 판이 없습니다\. 최신 판은 v(\d+)입니다$/,
     "Document $1 has no version v$2. The latest is v$3",
   ],

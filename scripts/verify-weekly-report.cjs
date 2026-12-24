@@ -58,6 +58,9 @@ const helpers = `
   pr(7, "https://github.com/acme/billing/pull/77");
   tasks.note(pay, 3, { merged: ["notifier@abc1234"] });
   pr(5, "https://github.com/acme/payment-api/pull/412");
+  tasks.note(pay, 5, {
+    pr_states: [["https://github.com/acme/payment-api/pull/412", "merged"]],
+  });
   deploys.add(pay, 5, {
     name: "11-10 배포",
     services: [

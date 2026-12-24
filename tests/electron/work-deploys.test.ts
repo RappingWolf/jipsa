@@ -17,6 +17,7 @@ import {
   deployOrderRequest,
 } from "../../packages/deploys/shared";
 import { cliName, english } from "../../packages/contracts";
+import { MergedDeploys, linkMergedPr } from "./merged-pr";
 import { removeTemp } from "./temp";
 
 test("cards join the open deploy of the same name, a Story itself is refused, and a deploy closes once its items are marked or the person confirms", async () => {
@@ -30,7 +31,7 @@ test("cards join the open deploy of the same name, a Story itself is refused, an
     const work = await create("Work"),
       other = await create("Other");
     const tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo);
+      deploys = new MergedDeploys(repo);
     const story = tasks.add(work, {
       title: "스토리",
       criteria: "c",
@@ -259,7 +260,7 @@ test("a deploy is marked service by service, and each story or card follows its 
     const work = await create("Work"),
       other = await create("Other");
     const tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo);
+      deploys = new MergedDeploys(repo);
     const first = tasks.add(work, {
         title: "하나",
         criteria: "c",
@@ -378,6 +379,7 @@ test("the Work CLI reads each service as name, the services it comes after and m
       title: "카드",
       criteria: "c",
     }).number;
+    linkMergedPr(new WorkTasks(repo), work.id, card);
     const cli = join(__dirname, "../../apps/cli/index.js");
     const run = (...args: string[]) => {
       const r = spawnSync(process.execPath, [cli, db, work.id, ...args], {
@@ -601,6 +603,49 @@ test("the Work CLI reads each service as name, the services it comes after and m
   }
 });
 
+test("a card goes into a deploy only with a merged PR linked to it, and a QA or review card stays out even with one", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jipsa-deploys-pr-"));
+  const repo = new SqliteRepository(join(dir, "work.db"));
+  try {
+    const { work } = await new Workspace(repo).dispatch("create_work", {
+      title: "W",
+      brief: "b",
+      references: [],
+    });
+    const tasks = new WorkTasks(repo),
+      deploys = new WorkDeploys(repo),
+      { number } = tasks.add(work.id, { title: "확인", criteria: "c" }),
+      pr = "https://github.com/acme/api/pull/7",
+      add = () =>
+        deploys.add(work.id, number, {
+          name: "11-04 배포",
+          services: [{ service: "api", merge_commit: "a1b2c3d" }],
+        }),
+      refused = () => {
+        assert.throws(add, (e: any) => {
+          assert.equal(e.code, "DEPLOY_NO_PR");
+          return true;
+        });
+        assert.deepEqual(deploys.list(work.id).deploys, []);
+      };
+    refused();
+    tasks.note(work.id, number, { prs: [pr] });
+    refused();
+    tasks.note(work.id, number, { pr_states: [[pr, "closed"]] });
+    refused();
+    tasks.note(work.id, number, { pr_states: [[pr, "merged"]] });
+    for (const type of ["qa", "review"]) {
+      tasks.note(work.id, number, { type });
+      assert.throws(add, (e: any) => e.code === "DEPLOY_CHECK_CARD");
+    }
+    tasks.note(work.id, number, { type: "dev" });
+    assert.equal((add() as any).number, number);
+  } finally {
+    repo.close();
+    removeTemp(dir);
+  }
+});
+
 test("a change without my card joins a deploy with a note and link under an L key, from a conversation with or without a Work, and counts until it is marked", async () => {
   const dir = mkdtempSync(join(tmpdir(), "jipsa-deploys-loose-"));
   const db = join(dir, "work.db");
@@ -618,6 +663,7 @@ test("a change without my card joins a deploy with a note and link under an L ke
       title: "내 카드",
       criteria: "c",
     }).number;
+    linkMergedPr(new WorkTasks(repo), work, card);
     const cli = join(__dirname, "../../apps/cli/index.js");
     const run = (given: string, ...args: string[]) => {
       const r = spawnSync(process.execPath, [cli, db, given, ...args], {
@@ -685,7 +731,7 @@ test("a change without my card joins a deploy with a note and link under an L ke
       ],
     );
     assert.ok(listed.services.includes("billing-api"));
-    const deploys = new WorkDeploys(repo);
+    const deploys = new MergedDeploys(repo);
     const shown = deploys
       .all()[0]
       .items.find((item: { key?: string }) => item.key === "L1");
@@ -742,7 +788,7 @@ test("each Work keeps one reason for its deploy order in a deploy, set with --wh
     const work = await create("W"),
       other = await create("O");
     const tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo);
+      deploys = new MergedDeploys(repo);
     const card = tasks.add(work, { title: "a", criteria: "c" }).number,
       next = tasks.add(work, { title: "b", criteria: "c" }).number,
       foreign = tasks.add(other, { title: "c", criteria: "c" }).number;
@@ -800,7 +846,7 @@ test("an open deploy is renamed in place for every Work, a name another open dep
     const work = await create("W"),
       other = await create("O");
     const tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo);
+      deploys = new MergedDeploys(repo);
     const mine = tasks.add(work, { title: "a", criteria: "c" }).number,
       theirs = tasks.add(other, { title: "b", criteria: "c" }).number;
     const api = [{ service: "api", step: null, merge_commit: "a1b2c3d" }];
@@ -852,7 +898,7 @@ test("a deploy name, date or order reason sent with the value it was read at is 
       })
     ).work.id;
     const tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo);
+      deploys = new MergedDeploys(repo);
     deploys.add(work, tasks.add(work, { title: "a", criteria: "c" }).number, {
       name: "12-10 배포",
       services: [{ service: "api", step: null, merge_commit: "a1b2c3d" }],
@@ -892,12 +938,14 @@ test("a deploy order that comes back to where it started is refused before anyth
     const work = await create("W"),
       other = await create("O");
     const tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo);
+      deploys = new MergedDeploys(repo);
     const card = (of: string) =>
       tasks.add(of, { title: "c", criteria: "c" }).number;
     const first = card(work),
       second = card(work),
       theirs = card(other);
+    for (const number of [first, second]) linkMergedPr(tasks, work, number);
+    linkMergedPr(tasks, other, theirs);
     const service = (
       name: string,
       after: string[] = [],
@@ -1057,9 +1105,11 @@ test("step numbers order services only inside their own card, a refused loop nam
       references: [],
     });
     const tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo),
+      deploys = new MergedDeploys(repo),
       card = () => tasks.add(work.id, { title: "c", criteria: "c" }).number,
       [bot, ride, hook] = [card(), card(), card()];
+    for (const number of [bot, ride, hook])
+      linkMergedPr(tasks, work.id, number);
     const add = (number: number, ...args: string[]) =>
       JSON.parse(
         spawnSync(
@@ -1174,7 +1224,7 @@ test("a merge written on a card shows as a deploy candidate across Works until a
       references: [],
     });
     const tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo),
+      deploys = new MergedDeploys(repo),
       story = tasks.add(work.id, {
         title: "스토리",
         criteria: "c",
@@ -1238,6 +1288,7 @@ test("a merge written on a card shows as a deploy candidate across Works until a
         ],
       },
     ]);
+    linkMergedPr(tasks, work.id, child);
     const added = run(
       "deploy",
       "add",
@@ -1292,6 +1343,7 @@ test("a merge written on a card shows as a deploy candidate across Works until a
     assert.equal(deploys.candidates().length, 1);
     const copy = tasks.add(work.id, { title: "복사본", criteria: "c" }).number;
     run("task", "note", String(copy), "--merged", "api@d4e5f6a");
+    linkMergedPr(tasks, work.id, copy);
     run("deploy", "add", "11-24 배포", String(copy), "--service", "api");
     assert.deepEqual(
       deploys.candidates(),
@@ -1331,7 +1383,7 @@ test("each PR on a card carries its own state that the AI writes: open at first,
       })
     ).work.id;
     const tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo),
+      deploys = new MergedDeploys(repo),
       pr = (number: number) => "https://github.com/x/y/pull/" + number,
       list = () =>
         deploys.progress().map((row) => [row.number, row.state].join(" "));
@@ -1377,10 +1429,10 @@ test("each PR on a card carries its own state that the AI writes: open at first,
       name: "11-24 배포",
       services: [{ service: "y", step: 1, merge_commit: "c0ffee1" }],
     });
-    assert.deepEqual(list(), ["1 merged"]);
+    assert.deepEqual(list(), ["1 merged", "2 waiting"]);
     tasks.add(work, { title: "c", criteria: "c" });
     tasks.note(work, 3, { merged: ["y@d00d123"] });
-    assert.deepEqual(list(), ["1 merged"]);
+    assert.deepEqual(list(), ["1 merged", "2 waiting"]);
   } finally {
     repo.close();
     rmSync(dir, { recursive: true, force: true });
@@ -1400,7 +1452,7 @@ test("a card of a Story can go out by itself: it joins a deploy as its own item,
       })
     ).work.id;
     const tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo);
+      deploys = new MergedDeploys(repo);
     tasks.add(work, { title: "스토리", criteria: "c", kind: "story" });
     tasks.add(work, { title: "먼저 나갈 카드", criteria: "c", story: 1 });
     tasks.add(work, { title: "아직인 카드", criteria: "c", story: 1 });
@@ -1450,7 +1502,7 @@ test("a merged PR waits for the deploy of its repository only when its address r
       })
     ).work.id;
     const tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo),
+      deploys = new MergedDeploys(repo),
       prs = [
         "https://example.com/team/acme/api/pull/1",
         "https://example.com/acme/api/pull/2",
@@ -1488,7 +1540,7 @@ test("the PR list follows a card from its PR to the end of its deploy: not merge
     const one = await create("One"),
       held = await create("Held");
     const tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo);
+      deploys = new MergedDeploys(repo);
     tasks.add(one, { title: "스토리", criteria: "c", kind: "story" });
     for (const title of ["a", "b", "c", "d"])
       tasks.add(one, { title, criteria: "c" });
@@ -1685,7 +1737,7 @@ test("a deploy note written on a card shows on that card's item in every deploy 
       })
     ).work.id;
     const tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo),
+      deploys = new MergedDeploys(repo),
       notes = () =>
         deploys
           .all()
@@ -1726,7 +1778,7 @@ test("a review card shows apart as a review, as Open until every PR on it is app
       })
     ).work.id;
     const tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo),
+      deploys = new MergedDeploys(repo),
       pr = (number: number) => "https://github.com/x/y/pull/" + number,
       list = () =>
         deploys
@@ -1796,7 +1848,7 @@ test("a merge follows the same service and commit through another Work's copy in
   try {
     const ws = new Workspace(repo),
       tasks = new WorkTasks(repo),
-      deploys = new WorkDeploys(repo);
+      deploys = new MergedDeploys(repo);
     const make = async (title: string, merge: string) => {
       const { work } = await ws.dispatch("create_work", {
         title,
